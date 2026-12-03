@@ -8,6 +8,13 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
+- Job heartbeat (`smeltery.liveness`, docs/jobs.md "Heartbeat"): a campaign job writes
+  `attestation/heartbeat.json` (`attestation.heartbeat/1`) at each SCF and each completed stage, and settling removes
+  it, so attestation's `runs status`/`runs watch` read idle time from real progress and can say a job's process is
+  gone. Progress points only, never a timer. A no-op until the `attestation` extra admits attestation-schema >= 0.3.
+- `tests/test_core_record_conformance.py`: every record smeltery writes (converted prebuilt runs, a job's failed
+  record) passes attestation's conformance suite, the check its ledger quarantines on. Skips on attestation-schema
+  0.1 (no suite); attestation's `cross-repo` workflow runs it against attestation's current schema.
 - A pinned compatible set and a ferric compatibility matrix (roadmap 46, docs/compatibility.md,
   docs/superpowers/specs/2026-11-20-compat-matrix-design.md). `compat/stack.toml` pins ferric, attestation-schema and
   mcp for smeltery's environment (equal to uv.lock's, enforced by tests/test_compat_stack.py) and attestation by full

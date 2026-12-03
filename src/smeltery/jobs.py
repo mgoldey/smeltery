@@ -169,7 +169,7 @@ def settle(
         raise JobNotFoundError(f"{state_path(run_dir)} does not exist")
     # the stages the run completed before it stopped, from its stage log (null: it left none, e.g. --temporal)
     ext = {EXT: {"backend": st.backend, "job_id": st.job_id, "stages_completed": read_progress(run_dir)}}
-    return _schema_settle(
+    settled = _schema_settle(
         run_dir,
         spec,
         outcome,
@@ -180,6 +180,11 @@ def settle(
         started_at=started_at,
         ended_at=ended_at,
     )
+    # a settled job is not beating, whoever beat last (smeltery.liveness)
+    from .liveness import clear
+
+    clear(run_dir)
+    return settled
 
 
 def handle_in(run_dir: str | os.PathLike[str]) -> JobHandle:

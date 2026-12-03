@@ -38,6 +38,10 @@ def append_row(out: str | Path, row: dict, name: str = CALCS) -> None:
             os.fsync(fd)
         finally:
             os.close(fd)
+    # one SCF finished: the job's progress point (smeltery.liveness; a no-op outside a campaign job)
+    from .liveness import beat
+
+    beat(out)
 
 
 def read_rows(out: str | Path, digest: str, name: str = CALCS) -> tuple[list[dict], int]:

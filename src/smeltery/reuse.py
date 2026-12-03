@@ -380,6 +380,10 @@ class RunStages:
         if self.out_dir is not None and not self.lookup_only:
             self.out_dir.mkdir(parents=True, exist_ok=True)
             append_line(self.out_dir / PROGRESS, entry)
+            # a stage completed: a progress point (smeltery.liveness; a no-op outside a campaign job)
+            from .liveness import beat
+
+            beat(self.out_dir, progressed=False)
 
     def _key(self, stage: str, kind: str, upstream: str, settings) -> tuple[str, dict]:
         doc = {"stage": stage, "kind": kind, "upstream": upstream, "settings": _plain(settings)}

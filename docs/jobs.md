@@ -56,6 +56,7 @@ RUN_DIR/run-<digest12>.json ...     what `smeltery run --out` leaves (docs/gui-c
 RUN_DIR/attestation/state.json      the job's state (below), owned by the backend
 RUN_DIR/attestation/run.json        the core record, at every terminal state
 RUN_DIR/attestation/digests.json    the manifest the record binds
+RUN_DIR/attestation/heartbeat.json  while it runs: when it last made progress (below; attestation-schema >= 0.3)
 ```
 
 `submit` refuses (JobExistsError) a run directory holding `state.json` or `run.json`: resubmission is a new run
@@ -153,6 +154,25 @@ Every terminal record carries the job's `run_id`, `family`, `arm` (the submitter
 - `ext["smeltery.job"]["stages_completed"]`: the stages the run had completed when it stopped, in order, each with
   its digest and whether it was reused (read from `RUN_DIR/stages.partial.jsonl`, below), or null when the run left
   no stage log (a Temporal job of the old `PipelineRunWorkflow` type; `CampaignRunWorkflow` logs its stages too).
+
+## Heartbeat: liveness evidence for attestation
+
+`smeltery.liveness` writes `RUN_DIR/attestation/heartbeat.json` (`attestation.heartbeat/1`, attestation-schema's
+`HeartbeatWriter`: atomic, throttled to one write per 15 s, never raising) at the job's **progress points**: each SCF
+finishing (`calc_log.append_row`, written by a plain run's checkpoint and by a `--temporal` run's activities alike;
+`step` = SCFs this process finished) and each stage completing (`reuse.RunStages`). It is removed when the job settles,
+whoever beat last. attestation's `attest runs status` and `attest runs watch` then measure a running job's idle time
+from the beat instead of file mtimes, and report a beating process that is gone (`PID-GONE`, a `died` event) when
+they run on the same host; a beat from a Temporal worker on another host reads `PID-UNCHECKED`.
+
+Not on a timer, deliberately: a supervisor loop or the Temporal activity's own heartbeat keeps beating while the SCF
+child is deadlocked, which is what the beat is evidence against. One long SCF therefore shows as an old beat, which
+attestation reports as "may be alive", never as dead.
+
+Nothing is written for a run that is not a job (no `state.json`), and nothing at all with attestation-schema < 0.3 --
+which is what `uv.lock` resolves while the `attestation` extra is capped `<0.2` (pyproject.toml). Tests:
+`tests/test_liveness.py` (skips without the module, except the no-op test); attestation's `cross-repo` workflow runs
+them, and the whole lifecycle through `attest runs status/watch/scan`, against attestation's current schema.
 
 ## Resumability: resubmitting reuses completed stages
 
