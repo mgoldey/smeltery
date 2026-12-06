@@ -143,3 +143,30 @@ def test_nonfinite_metrics_are_recorded_but_not_sent_to_mlflow(tmp_path, sink):
     assert nll != nll  # NaN round-trips
     assert "nll" not in sink.client.get_run(run.mlflow_run_id).data.metrics
     json.loads(run.run_json.read_text())  # strict JSON
+
+
+def test_a_neural_training_run_stores_curves_and_a_checkpoint_bound_by_the_manifest(tmp_path, sink):
+    pytest.importorskip("torch")
+    import numpy as np
+
+    from smeltery.propose.neural import NeuralSurrogate
+
+    hist = _history(14)
+    make = lambda: NeuralSurrogate(hidden=16, ffn_hidden=16, n_members=2, epochs=12, warmup=2, batch_size=8)  # noqa: E731
+    run, fitted = tr.track_fit(tmp_path / "runs", hist, make, parent_smiles=PARENT, sink=sink)
+    rec = schema.read(run.run_dir)
+    assert rec.family.startswith("fit:") and rec.history is not None
+    curves = {s.name: s for s in schema.read_history(run.run_dir)}
+    assert len(curves["train_loss"].points) == 12
+    assert next(m for m in rec.metrics if m.name == "final_train_loss").direction == "min"
+    manifest = json.loads((run.run_dir / "attestation" / "digests.json").read_text())
+    assert "model.pt" in json.dumps(manifest)  # the checkpoint is bound by digest
+    restored = NeuralSurrogate.load(run.run_dir / "model.pt")
+    smi = [c.smiles for c in hist]
+    from smeltery.propose.features import featurize, stack
+
+    F, D = stack([featurize(s, PARENT) for s in smi])
+    assert np.array_equal(fitted.predict(F, D, smi)[0], restored.predict(F, D, smi)[0])
+    names = [a.path for a in sink.client.list_artifacts(run.mlflow_run_id)]
+    assert "model.pt" in names
+    assert len(sink.client.get_metric_history(run.mlflow_run_id, "train_loss")) == 12

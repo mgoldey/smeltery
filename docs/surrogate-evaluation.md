@@ -100,6 +100,41 @@ Notes: the extra installs `mlflow-skinny`, which has no SQL backend, so use a tr
 byte-identical one. Checkpoints are not tracked yet: there is nothing to checkpoint until a neural surrogate exists.
 `runrecord` remains as the content-addressed form for results that must be byte-reproducible.
 
+## The neural surrogate
+
+`propose.neural.NeuralSurrogate` (`pip install 'smeltery[neural]'`, PyTorch) is a Chemprop-style directed
+message-passing network, deep-ensembled, behind the same `Surrogate` protocol as the GP. It reads the molecular graph
+from `smiles` (atoms, bonds, charges, and E/Z stereo, so an azo dye's trans and cis forms differ) plus the relative
+descriptors; the fingerprint is unused.
+
+- **Heteroscedastic loss with the measured noise built in.** Each member predicts a mean and a log-variance and is trained
+  on the Gaussian NLL with variance `exp(logvar) + sem^2`: a point with a large SEM pulls the fit less, as in the GP,
+  and the learned variance is only what the SEM does not explain.
+- **Uncertainty** is `sqrt(mean(learned var) + var(member means))` over 5 members by default, in the units of `y`;
+  it excludes the label SEM (like the GP's), which `evaluate` adds back.
+- Targets are standardised, so it is equivariant to the units of `y` (tested). Training is deterministic for a seed,
+  leaves the process RNG alone, warms the learning rate up then decays it, and early-stops on a held-out slice only when
+  there are at least 40 points (below that it trains the fixed number of epochs).
+- `save` / `load` write one checkpoint file; `GPProposer(surrogate=NeuralSurrogate(...))` uses it in the loop.
+
+`tracking.track_fit` records a training run: train and validation loss per epoch go to the history sidecar and MLflow,
+and the checkpoint (`model.pt`) is written into the run directory, so the manifest binds it by digest and MLflow keeps
+it as an artifact.
+
+**What was measured** (4-fold CV, label SEM 1, mean absolute error / interval coverage at 95%; 64 para-disubstituted
+benzenes with a purely additive synthetic label, `hidden=64`, 150 epochs, 5 members, CPU):
+
+| labelled points | GP MAE | NN MAE | GP NLL | NN NLL | NN CV time |
+|---|---|---|---|---|---|
+| 20 | 2.84 | 3.54 | 2.53 | 3.01 | 9 s |
+| 40 | 1.35 | 0.93 | 1.93 | 1.88 | 16 s |
+| 64 | 0.93 | 0.54 | 1.75 | 1.69 | 22 s |
+
+This is a plumbing check on an easy additive label, one seed and one split, not evidence about spectra. It shows the
+network trains and is calibrated enough to compare (at 20 points its `z_rms` is 1.29, over-confident, while the GP is
+conservative at 0.59), and that the crossover where it matches the GP on this toy is a few dozen labels. Whether that
+holds for measured absorption maxima is exactly what `replay` on the collaborator's dyes is for.
+
 ## What the synthetic example shows, and what it does not
 
 `examples/surrogate_replay_synthetic.py` builds 1,005 singly and doubly substituted azobenzenes with made-up
@@ -131,5 +166,5 @@ likelihood; `test_the_gp_is_equivariant_to_the_units_of_the_targets` guards it.
 
 ## Not built
 
-No neural surrogate (tracking is built, checkpoints are not), no CLI around these functions,
+No pretraining or multi-fidelity (Δ-learning) path, no 3D equivariant model, no CLI around these functions,
 and no automated retraining. Those belong with the first neural surrogate, once its needs are known.

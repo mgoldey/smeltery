@@ -55,6 +55,8 @@ DIRECTIONS = {
     "final_mean_regret": "min",
     "mean_iterations_to_best": "min",
     "n_reached_best": "max",
+    "final_train_loss": "min",
+    "final_val_loss": "min",
 }
 MLFLOW_PARAM_LIMIT = 500
 
@@ -231,10 +233,14 @@ def track_run(
     arm: str | None = None,
     run_id: str | None = None,
     sink: MlflowSink | None = None,
+    artifacts: Callable[[Path], Sequence[Path]] | None = None,
 ) -> tuple[TrackedRun, dict]:
     """Run `compute() -> (metrics, curves)` as a tracked run under `<root>/<run_id>/`. Returns the `TrackedRun` and the
     metrics dict `compute` gave. `metrics` entries that are numbers are the record's final metrics; `curves` are
     `{name: [value per step]}` logged to the history sidecar (and to MLflow as stepped metrics).
+
+    `artifacts(run_dir) -> [paths]` writes files (a checkpoint) into the run directory after `compute`: they are in the
+    manifest the record binds by digest, and are logged to MLflow as artifacts.
 
     Order: MLflow run started (its id will be recorded) -> `compute` -> history finalized -> manifest -> core record ->
     MLflow tagged with the record's sha256. If `compute` raises, MLflow is marked FAILED and nothing is recorded."""
@@ -262,6 +268,7 @@ def track_run(
         if sink is not None:
             sink.log(scalars, curves)
         run_dir.mkdir(parents=True)
+        files = list(artifacts(run_dir)) if artifacts is not None else []
         with schema.HistoryWriter(run_dir) as hist:
             for name, values in curves.items():
                 series = hist.series(name)
@@ -290,6 +297,8 @@ def track_run(
         raise
     digest = hashlib.sha256(run_json.read_bytes()).hexdigest()
     if sink is not None:
+        for f in files:
+            sink.client.log_artifact(sink.run_id, str(f))
         sink.finish({"attestation.run_sha256": digest, "attestation.run_dir": str(run_dir)})
     return TrackedRun(run_dir, run_json, digest, mlflow_info["run_id"] if mlflow_info else None), metrics
 
@@ -428,3 +437,56 @@ def leaderboard(runs: Sequence[dict], metric: str, *, lower_is_better: bool = Tr
 
     have = sorted((r for r in runs if finite(r)), key=lambda r: r["metrics"][metric], reverse=not lower_is_better)
     return have + [r for r in runs if not finite(r)]
+
+
+def track_fit(
+    root: str | Path,
+    history: Sequence[ScoredCandidate],
+    make_surrogate: Callable[[], Surrogate],
+    *,
+    parent_smiles: str,
+    extra_data: dict | None = None,
+    sink: MlflowSink | None = None,
+    arm: str | None = None,
+) -> tuple[TrackedRun, Surrogate]:
+    """Fit a surrogate on every scored point as a tracked TRAINING run. Its learning curves (`history_`: train and
+    validation loss per epoch, for a surrogate that has them) go to the history sidecar and MLflow; a surrogate with
+    `save(path)` has its checkpoint written into the run directory (`model.pt`), bound by the manifest's digest.
+    Returns `(run, fitted surrogate)`."""
+    from .features import featurize, stack
+
+    scored = [c for c in history if c.score is not None and math.isfinite(float(c.score))]
+    surrogate = make_surrogate()
+
+    def compute():
+        F, D = stack([featurize(c.smiles, parent_smiles) for c in scored])
+        y = [float(c.score) for c in scored]
+        sem = [c.uncertainty if c.uncertainty is not None else float("nan") for c in scored]
+        from .base import call_fit
+
+        call_fit(surrogate, F, D, y, sem, [c.smiles for c in scored])
+        curves = dict(getattr(surrogate, "history_", {}) or {})
+        final = {f"final_{k}": v[-1] for k, v in curves.items() if v}
+        return {"n_points": len(scored), "n_epochs": max((len(v) for v in curves.values()), default=0), **final}, curves
+
+    def checkpoint(run_dir: Path):
+        return [surrogate.save(run_dir / "model.pt")] if hasattr(surrogate, "save") else []
+
+    run, _ = track_run(
+        root,
+        kind="fit",
+        subject=identity(surrogate),
+        data={
+            "data_sha256": data_digest(history),
+            "n_points": len(scored),
+            "parent_smiles": parent_smiles,
+            **(extra_data or {}),
+        },
+        parameters={},
+        seeds={"surrogate": int(getattr(surrogate, "seed", 0))},
+        compute=compute,
+        arm=arm,
+        sink=sink,
+        artifacts=checkpoint,
+    )
+    return run, surrogate

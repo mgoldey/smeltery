@@ -82,10 +82,10 @@ Recommendations:
 
 ## Deep-learning proposer
 
-**Recommendation: do not replace the GP yet.** With tens of labels, a from-scratch network will not beat a GP with
+**Recommendation: do not replace the GP yet.** With tens of labels, a from-scratch network is not expected to beat a GP with
 a sensible kernel, and the loop's acquisition depends on well-calibrated uncertainty, which a GP gives for free.
-Use the GP as the baseline every neural surrogate must beat on the same data. Build the neural surrogate when there
-are ≥ a few hundred labels, or when it can be pretrained.
+Use the GP as the baseline every neural surrogate must beat on the same data. The neural surrogate is built so the comparison can be run; on a toy additive label it overtook the GP at a few dozen
+labels, but trust measured replays over that. Prefer it when there are ≥ a few hundred labels, or when it can be pretrained.
 
 What would make a neural surrogate worth building, in order of expected payoff:
 
@@ -122,9 +122,10 @@ The first two gaps listed here earlier are closed ([surrogate-evaluation.md](sur
 `Surrogate` protocol now passes SMILES, and `evaluate` reports calibration (negative log-likelihood, interval coverage,
 `z_rms`) alongside error, with a simulated active-learning replay as the comparison the loop is judged on.
 
-- **No neural surrogate exists** and no deep-learning dependency is installed; adding one (PyTorch plus a chemistry
-  library) belongs behind an optional extra, as `ml-potential` and `aimnet2` already are. Run tracking is built
-  (attestation core records plus MLflow, `propose.tracking`); checkpoint tracking is not.
+- **A neural surrogate exists** (`propose.neural`, an optional `neural` extra: a 2D D-MPNN ensemble with the heteroscedastic
+  loss recommended above, tracked with `propose.tracking.track_fit` including checkpoints). It has only been trained on
+  a synthetic additive label ([surrogate-evaluation.md](surrogate-evaluation.md)); pretraining, multi-fidelity (Δ)
+  learning and a 3D equivariant model are not built.
 - **The replay needs retrospective labels.** The collaborator's measured dyes are the natural set; until there are enough
   of them the only replay is the synthetic example, which says nothing about measured spectra.
 
