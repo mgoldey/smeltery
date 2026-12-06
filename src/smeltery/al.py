@@ -284,12 +284,14 @@ def _record_in(run_dir: Path) -> dict | None:
         return None
 
 
-def _scores_for(record: dict, names: list[str], iteration: int, smiles: dict[str, str]) -> list[ScoredCandidate]:
+def _scores_for(
+    record: dict, names: list[str], iteration: int, smiles: dict[str, str], quantity: str = "paired_ddE"
+) -> list[ScoredCandidate]:
     results = record.get("results") or {}
-    paired = results.get("paired_ddE") or {}
+    rows = results.get(quantity) or {}
     out = []
     for name in names:
-        row = paired.get(name) or {}
+        row = rows.get(name) or {}
         out.append(
             ScoredCandidate(
                 smiles=smiles[name],
@@ -336,6 +338,7 @@ def run_loop(
     settings,
     out_dir: str | os.PathLike[str],
     budget_cpu_h: float | None = None,
+    quantity: str = "paired_ddE",
     target_class: str | None = None,
     keep: int | None = None,
     relax_unmapped: bool | None = None,
@@ -475,7 +478,7 @@ def run_loop(
             )
             return stop("failed", f"iteration {n}: the screen ended {st.state} ({st.message})")
         record = _record_in(iter_dir)
-        scored = _scores_for(record or {}, names, n, smiles) if record else []
+        scored = _scores_for(record or {}, names, n, smiles, quantity) if record else []
         finite = [c.score for c in scored if c.score is not None and _finite(c.score)]
         batch_best = min(finite) if finite else None
         sha = core_record_sha256(iter_dir)  # read, never written: the job's record is the artifact of record
@@ -536,6 +539,12 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     run.add_argument("--seed", type=int, default=0, help="PoolProposer seed (with --pool)")
     run.add_argument("--iterations", type=int, required=True)
     run.add_argument("--batch", type=int, required=True, help="candidates proposed per iteration")
+    run.add_argument(
+        "--quantity",
+        default="paired_ddE",
+        help="the results key the proposer scores on (default paired_ddE); the funnel's own quantity for a dye/"
+        "quencher campaign, e.g. lambda_max_nm, once an excited-state funnel writes it",
+    )
     run.add_argument("--budget", type=float, default=None, help="total predicted CPU-hours for the whole loop")
     run.add_argument("--out", required=True, help="loop directory; holds al-manifest.json and iter-NNN/ run dirs")
     run.add_argument("--target-class", default=None, help="docs/mcp.md target class (default protein-pocket-rhf)")
@@ -572,6 +581,7 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
             settings=settings,
             out_dir=args.out,
             budget_cpu_h=args.budget,
+            quantity=args.quantity,
             target_class=args.target_class,
             keep=args.keep,
             relax_unmapped=args.relax_unmapped,

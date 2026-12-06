@@ -369,6 +369,22 @@ def builtin_specs() -> list[MethodSpec]:
             ),
         ),
         MethodSpec(
+            "excited_states",
+            "Excited states (TDDFT / BSE-TDA)",
+            "ab_initio",
+            "measure",
+            tier="excited_states",
+            wired=False,
+            needs=("poses",),
+            quantity="excitation",
+            why_unwired="a library tier for the active-learning proof of concept; smeltery run has no excited-state "
+            "funnel stage yet",
+            summary=(
+                "Singlet excitation energies, oscillator strengths and an absorption maximum per conformer, "
+                "via ferric run_tddft / run_bse_tda. For dye and quencher campaigns; validated against lab spectra."
+            ),
+        ),
+        MethodSpec(
             "cut",
             "Paired cut",
             "decision",
