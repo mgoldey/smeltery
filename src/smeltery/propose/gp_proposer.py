@@ -46,6 +46,9 @@ class GPProposer:
     max_candidates: int = 200
     min_core_fraction: float = DEFAULT_MIN_CORE_FRACTION
     require_same_scaffold: bool = False
+    #: E/Z (and R/S) isomers of one molecule are not congeneric ANALOGUES: for an azo dye the Z form is a different
+    #: absorber (a photoswitch question, not a substituent scan), so they are left out unless asked for.
+    include_stereo: bool = False
     maximize: bool = False
     xi: float = 0.0
     diversity_gamma: float = 1.0
@@ -76,6 +79,7 @@ class GPProposer:
             self.parent_smiles,
             substituents=self.substituents or COMMON_SUBSTITUENTS,
             site_smarts=self.site_smarts,
+            include_stereo=self.include_stereo,
             max_candidates=self.max_candidates,
         )
         report = congeneric_pool(

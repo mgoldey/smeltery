@@ -222,3 +222,27 @@ def test_results_block_feeds_arm_metrics_for_a_nonpaired_quantity():
     assert names["best_lambda_max_nm"]["value"] == pytest.approx(500.0)
     assert names["best_lambda_max_nm"]["direction"] == "max"
     assert names["best_lambda_max_nm"]["unit"] == "nm"
+
+
+def test_an_unspecified_azo_is_always_embedded_trans_and_a_stated_z_is_kept():
+    """ETKDG alone embedded a CIS azo (CNNC 0 deg) for 2 of 12 seeds on an unspecified SMILES, silently giving a cis
+    dye's wrong absorption. An unspecified N=N is defaulted to E; an explicit Z is respected."""
+    from rdkit import Chem
+    from rdkit.Chem import rdMolTransforms as T
+
+    from smeltery.excited import conformers
+
+    patt = Chem.MolFromSmarts("[c]N=N[c]")
+
+    def dihedral(smiles: str, seed: int) -> float:
+        pose = conformers(smiles, 1, seed)[0]
+        m = Chem.AddHs(Chem.MolFromSmiles(smiles))
+        conf = Chem.Conformer(m.GetNumAtoms())
+        for i, xyz in enumerate(pose.coords_ang):
+            conf.SetAtomPosition(i, tuple(float(v) for v in xyz))
+        m.AddConformer(conf)
+        return abs(T.GetDihedralDeg(m.GetConformer(), *m.GetSubstructMatch(patt)))
+
+    for seed in range(12):
+        assert dihedral("CN(C)c1ccc(N=Nc2ccc([N+](=O)[O-])cc2)cc1", seed) > 150
+    assert dihedral("c1ccccc1/N=N\\c1ccccc1", 0) < 30

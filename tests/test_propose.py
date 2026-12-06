@@ -244,3 +244,12 @@ def test_proposer_is_swappable_and_surrogates_compare():
     )
     assert set(out) == {"gp", "gp-smooth"}
     assert out["gp"]["n"] == len(history) and out["gp"]["mae"] is not None
+
+
+def test_the_pool_excludes_stereoisomers_of_the_parent_by_default():
+    """E/Z of an azo parent is a photoswitch question, not a congeneric analogue: off unless asked."""
+    parent = "CN(C)c1ccc(/N=N/c2ccc([N+](=O)[O-])cc2)cc1"
+    p = GPProposer(parent_smiles=parent, substituents={"F": "F", "Cl": "Cl"}, max_candidates=80, seed=0)
+    pool = p._ensure_pool()
+    assert not [s for s in pool if "/N=N\\" in s]  # no Z isomer of the chromophore
+    assert all("/N=N/" in s for s in pool)  # every analogue inherits the parent's explicit E

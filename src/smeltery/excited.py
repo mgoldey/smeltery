@@ -40,7 +40,10 @@ HC_EV_NM = 1239.841984
 HARTREE_TO_EV = 27.211386245988
 ABSORPTION_MAX_RULE = "brightest root with wavelength in window_nm and f >= f_bright (stick spectrum, no broadening)"
 #: How the conformers a spectrum is averaged over are made; recorded with every result.
-GEOMETRY = "ETKDGv3 + MMFF94 in vacuum, heavy-atom RMS prune 0.5 A, unweighted conformer mean"
+GEOMETRY = (
+    "ETKDGv3 + MMFF94 in vacuum, heavy-atom RMS prune 0.5 A, unweighted conformer mean; "
+    "unspecified acyclic double bonds (azo N=N, C=C, C=N) set to E"
+)
 
 #: Per-pose quantities the tier writes, and their units.
 QUANTITIES: dict[str, str] = {
@@ -104,6 +107,30 @@ def absorption_max(
     return best if best is not None else (math.nan, math.nan, math.nan)
 
 
+def _default_unspecified_double_bonds_to_e(mol) -> int:
+    """Set every unspecified, acyclic double-bond stereo (azo N=N, C=C, C=N) to E (trans). ETKDG otherwise embeds
+    either geometry by seed -- measured: 2 of 12 seeds gave a cis azo (CNNC 0 deg) for an unspecified SMILES -- and
+    a cis azo dye absorbs far from its trans form, so an unspecified bond must never be left to chance. A SMILES
+    that states the stereo (`/N=N\\`) is untouched. Returns how many bonds were defaulted."""
+    from rdkit import Chem
+
+    n = 0
+    for si in Chem.FindPotentialStereo(mol):
+        if si.type != Chem.StereoType.Bond_Double or si.specified != Chem.StereoSpecified.Unspecified:
+            continue
+        ctrl = list(si.controllingAtoms)
+        if len(ctrl) < 4:
+            continue
+        a, b = ctrl[0], ctrl[2]
+        bond = mol.GetBondWithIdx(si.centeredOn)
+        if bond.IsInRing():
+            continue
+        bond.SetStereoAtoms(int(a), int(b))
+        bond.SetStereo(Chem.BondStereo.STEREOTRANS)
+        n += 1
+    return n
+
+
 def conformers(smiles: str, n: int, seed: int, prune_rms_ang: float = 0.5) -> list[Pose]:
     """Up to `n` ETKDG + MMFF conformers (heavy-atom RMS-pruned), in `gates.mol_with_h` atom order. Deterministic in
     `seed`. Fewer than `n` come back when pruning merges them (a rigid dye has few distinct conformers)."""
@@ -115,6 +142,7 @@ def conformers(smiles: str, n: int, seed: int, prune_rms_ang: float = 0.5) -> li
         mol = mol_with_h(smiles)
     except ValueError as e:
         raise ExcitedStateError(str(e)) from None
+    _default_unspecified_double_bonds_to_e(mol)
     params = AllChem.ETKDGv3()
     params.randomSeed = int(seed)
     params.pruneRmsThresh = float(prune_rms_ang)
