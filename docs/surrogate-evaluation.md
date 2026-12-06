@@ -66,6 +66,40 @@ group by a dotted metric (`metrics.nll`, `metrics.final_mean_regret`); only reco
 Fitted state (a fitted kernel, arrays) is not configuration and is not recorded; a candidate list longer than 20 is
 recorded as its length and sha256.
 
+## Tracking runs: attestation core records and MLflow
+
+Training and evaluation runs are tracked the way every other smeltery run is: an `attestation.run/1` core record in
+its own run directory, mirrored to MLflow. `propose.tracking` is the entry point (`track_cv`, `track_replay`, or
+`track_run` around any `compute() -> (metrics, curves)`, which is what a neural surrogate's training loop will call).
+
+```
+<root>/<run_id>/attestation/{history.jsonl, digests.json, run.json}
+```
+
+| core record field | surrogate run |
+|---|---|
+| `family` | `<kind>:<data sha256[:12]>`: runs on the same labelled data, the only ones that compare |
+| `arm` | the surrogate or proposer name |
+| `config` | the surrogate's configuration and the evaluation's parameters |
+| `data` | the labels' content digest (role `input`) and the manifest |
+| `metrics` | final scalars with direction (`nll` min, `spearman` max, `final_mean_regret` min) |
+| `history` | curves in the `history.jsonl` sidecar: mean regret and best-so-far per iteration; a training loop's loss curves go here |
+| `seeds` | every seed used |
+| `code`, `dependencies` | smeltery's identity on the dependency ladder; python, numpy, rdkit, mlflow |
+| `ext["smeltery.surrogate"]` | subject identity (module source sha256), data size and parent, the MLflow run id |
+
+MLflow (`pip install 'smeltery[tracking]'`, optional) is the live view: parameters, metrics (curves as stepped
+metrics) and tags. It is not the record. The two reference each other without rewriting a finished record: the MLflow
+run is started first and its id goes into the record's `ext`; after the record is written the run is tagged
+`attestation.run_sha256` and `attestation.run_dir`. A run that raises is marked FAILED in MLflow and leaves no core
+record. `read_runs` reads the directory back through the schema reader and `leaderboard` ranks within a family.
+
+Notes: the extra installs `mlflow-skinny`, which has no SQL backend, so use a tracking server
+(`MLFLOW_TRACKING_URI=http://...`); MLflow now refuses its local file store unless `MLFLOW_ALLOW_FILE_STORE=true`
+(the tests set it). Unlike `runrecord`, tracked runs carry timestamps, so repeating an evaluation is a new run, not a
+byte-identical one. Checkpoints are not tracked yet: there is nothing to checkpoint until a neural surrogate exists.
+`runrecord` remains as the content-addressed form for results that must be byte-reproducible.
+
 ## What the synthetic example shows, and what it does not
 
 `examples/surrogate_replay_synthetic.py` builds 1,005 singly and doubly substituted azobenzenes with made-up
@@ -97,5 +131,5 @@ likelihood; `test_the_gp_is_equivariant_to_the_units_of_the_targets` guards it.
 
 ## Not built
 
-No neural surrogate, no training-run tracking for one (checkpoints, learning curves), no CLI around these functions,
+No neural surrogate (tracking is built, checkpoints are not), no CLI around these functions,
 and no automated retraining. Those belong with the first neural surrogate, once its needs are known.

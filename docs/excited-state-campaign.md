@@ -123,8 +123,8 @@ The first two gaps listed here earlier are closed ([surrogate-evaluation.md](sur
 `z_rms`) alongside error, with a simulated active-learning replay as the comparison the loop is judged on.
 
 - **No neural surrogate exists** and no deep-learning dependency is installed; adding one (PyTorch plus a chemistry
-  library) belongs behind an optional extra, as `ml-potential` and `aimnet2` already are. Training-run tracking for it
-  (checkpoints, learning curves) is not built; evaluation records are (`propose.runrecord`).
+  library) belongs behind an optional extra, as `ml-potential` and `aimnet2` already are. Run tracking is built
+  (attestation core records plus MLflow, `propose.tracking`); checkpoint tracking is not.
 - **The replay needs retrospective labels.** The collaborator's measured dyes are the natural set; until there are enough
   of them the only replay is the synthetic example, which says nothing about measured spectra.
 
