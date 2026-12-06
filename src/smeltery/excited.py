@@ -14,9 +14,15 @@ a few scalars the rest of smeltery (and a model) can use:
 Every conformer is one `per_pose` sample, so a candidate's value is a conformer MEAN with its SEM -- the per-point
 noise the proposer's Gaussian process reads. That SEM is conformer spread only: it says nothing about the method's
 systematic error, which is why `systematic_floor` is None (unmeasured) until the tier is compared against measured
-spectra. Conformers are ETKDG + MMFF in vacuum, unweighted: no Boltzmann weighting, no solvent, no geometry
+spectra. Conformers are ETKDG + MMFF in vacuum, unweighted: no Boltzmann weighting, no geometry
 optimisation at the excited-state method's own level. Each of those moves an azo dye's band by tens of nm; they are
 the known limits of this tier, not hidden ones.
+
+Solvent is opt-in: `solvent=` (a ferric solvent name or a dielectric constant) solvates the reference and, with
+`solvent_response="nonequilibrium"` (default), adds the LR-PCM response of the solvent's electrons to the excitation
+(ferric's `run_tddft`; needs a ferric build with that support). Geometries stay the vacuum conformers, there is no
+state-specific relaxation, and `bse-tda` has no solvent. A solvated and a vacuum label are different tiers: the
+solvent is part of `method_tier()["id"]`.
 
 The method TIER is a named preset (`PRESETS`) or an explicit method/functional/basis triple; `method_tier()` is the
 identity a record carries, so labels computed at different levels are never silently pooled.
@@ -57,6 +63,7 @@ QUANTITIES: dict[str, str] = {
 #: Methods the tier can run. "tda"/"casida" go to `ferric.run_tddft` (CIS/TDHF with functional=None);
 #: "bse-tda" goes to `ferric.run_bse_tda` (G0W0 quasiparticles on an RHF reference, closed shell only).
 METHODS = ("tda", "casida", "bse-tda")
+SOLVENT_RESPONSES = ("nonequilibrium", "equilibrium", "none")
 
 #: Named method tiers, cheapest first. A preset is a starting point, not a recommendation measured on dyes: no
 #: preset here has been compared against a measured absorption maximum yet.
@@ -183,6 +190,12 @@ class ExcitedStates:
     window_nm: tuple[float, float] = (250.0, 1000.0)
     f_bright: float = 0.01
     name: str = "excited_states"
+    #: Implicit solvent for `tda`/`casida`: a ferric solvent name or a dielectric constant (None = vacuum).
+    solvent: str | float | None = None
+    #: "nonequilibrium" (optical epsilon, vertical absorption), "equilibrium" (static) or "none" (reference only).
+    solvent_response: str = "nonequilibrium"
+    #: n^2 of a solvent given as a number (named solvents use ferric's table).
+    solvent_optical_epsilon: float | None = None
     #: `{candidate name: [Spectrum per pose]}`, filled by `run`.
     spectra: dict[str, list[Spectrum]] = field(default_factory=dict)
 
@@ -201,6 +214,13 @@ class ExcitedStates:
             raise ValueError("bse-tda runs on an RHF reference; it takes no functional")
         if self.n_roots < 1 or self.n_conformers < 1:
             raise ValueError("n_roots and n_conformers must be positive")
+        if self.solvent is None:
+            if self.solvent_optical_epsilon is not None or self.solvent_response != "nonequilibrium":
+                raise ValueError("solvent_response / solvent_optical_epsilon need solvent=")
+        elif self.method == "bse-tda":
+            raise ValueError("bse-tda has no implicit-solvent response; use method tda or casida")
+        elif self.solvent_response not in SOLVENT_RESPONSES:
+            raise ValueError(f"solvent_response must be one of {SOLVENT_RESPONSES}, got {self.solvent_response!r}")
 
     # ---- the Tier protocol ----------------------------------------------------------------------------------
 
@@ -208,8 +228,9 @@ class ExcitedStates:
         """The level of theory a label was computed at: what a record carries so labels from different tiers are
         never pooled by accident. `id` is a stable short key (`<method>[-<functional>]/<basis>`)."""
         fn = self.functional.lower() if self.functional else ("hf" if self.method != "bse-tda" else "g0w0@hf")
+        solv = "" if self.solvent is None else f"+{self._solvent_tag()}"
         return {
-            "id": f"{self.method}-{fn}/{self.basis.lower()}",
+            "id": f"{self.method}-{fn}/{self.basis.lower()}{solv}",
             "preset": self.preset,
             "method": self.method,
             "functional": self.functional,
@@ -217,6 +238,20 @@ class ExcitedStates:
             "auxbasis": self.auxbasis,
             "n_roots": self.n_roots,
             "spin": "singlet",
+            "solvent": self._solvent_record(),
+        }
+
+    def _solvent_tag(self) -> str:
+        return f"pcm[{str(self.solvent).lower()},{self.solvent_response}]"
+
+    def _solvent_record(self) -> dict | None:
+        if self.solvent is None:
+            return None
+        return {
+            "model": "IEF-PCM",
+            "solvent": self.solvent,
+            "response": self.solvent_response,
+            "optical_epsilon": self.solvent_optical_epsilon,
         }
 
     def settings(self) -> dict:
@@ -235,6 +270,7 @@ class ExcitedStates:
             "seed": self.seed,
             "window_nm": list(self.window_nm),
             "f_bright": self.f_bright,
+            "solvent": self._solvent_record(),
         }
 
     def produces(self) -> dict[str, str]:
@@ -283,8 +319,13 @@ class ExcitedStates:
                 e = np.asarray(res.omega, dtype=float)[: self.n_roots]
                 f = np.asarray(res.oscillator_strength, dtype=float)[: self.n_roots]
             else:
+                kw: dict = {}
+                if self.solvent is not None:
+                    kw = {"solvent": self.solvent, "solvent_response": self.solvent_response}
+                    if self.solvent_optical_epsilon is not None:
+                        kw["solvent_optical_epsilon"] = self.solvent_optical_epsilon
                 res = ferric.run_tddft(
-                    mol, bs, aux, functional=self.functional, n_roots=self.n_roots, method=self.method
+                    mol, bs, aux, functional=self.functional, n_roots=self.n_roots, method=self.method, **kw
                 )
                 e = np.asarray(res.excitation_energies, dtype=float)
                 f = np.asarray(res.oscillator_strengths, dtype=float)

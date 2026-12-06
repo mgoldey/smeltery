@@ -246,3 +246,44 @@ def test_an_unspecified_azo_is_always_embedded_trans_and_a_stated_z_is_kept():
     for seed in range(12):
         assert dihedral("CN(C)c1ccc(N=Nc2ccc([N+](=O)[O-])cc2)cc1", seed) > 150
     assert dihedral("c1ccccc1/N=N\\c1ccccc1", 0) < 30
+
+
+# ---- implicit solvent ------------------------------------------------------------------------------------------
+
+
+def test_solvent_is_part_of_the_tier_identity():
+    vac = ExcitedStates(preset="cis-sto3g")
+    sol = ExcitedStates(preset="cis-sto3g", solvent="water")
+    assert vac.method_tier()["solvent"] is None and vac.settings()["solvent"] is None
+    assert sol.method_tier()["solvent"]["solvent"] == "water"
+    assert vac.method_tier()["id"] != sol.method_tier()["id"]
+    assert "water" in sol.method_tier()["id"]
+    eq = ExcitedStates(preset="cis-sto3g", solvent="water", solvent_response="equilibrium")
+    assert eq.method_tier()["id"] != sol.method_tier()["id"]
+
+
+def test_solvent_misuse_is_refused():
+    with pytest.raises(ValueError, match="need solvent"):
+        ExcitedStates(preset="cis-sto3g", solvent_response="equilibrium")
+    with pytest.raises(ValueError, match="need solvent"):
+        ExcitedStates(preset="cis-sto3g", solvent_optical_epsilon=1.8)
+    with pytest.raises(ValueError, match="solvent_response must be"):
+        ExcitedStates(preset="cis-sto3g", solvent="water", solvent_response="bogus")
+    with pytest.raises(ValueError, match="bse-tda has no implicit-solvent"):
+        ExcitedStates(method="bse-tda", solvent="water")
+
+
+@pytest.mark.skipif(
+    "solvent" not in (getattr(getattr(ferric, "run_tddft", None), "__text_signature__", "") or "solvent"),
+    reason="ferric without run_tddft(solvent=)",
+)
+def test_solvated_tier_runs_and_moves_the_roots():
+    def s1(**kw):
+        t = ExcitedStates(preset="cis-sto3g", n_roots=3, n_conformers=1, seed=7, **kw)
+        c = Candidate(name="x", smiles="C=O")
+        t.run([c], {})
+        return c.per_pose["S1_eV"][0]
+
+    vac, ref_only, noneq = s1(), s1(solvent="water", solvent_response="none"), s1(solvent="water")
+    assert vac != ref_only  # the solvated reference moves S1
+    assert noneq < ref_only  # the optical response lowers it further

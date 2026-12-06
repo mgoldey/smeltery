@@ -26,6 +26,7 @@
 | `seed` | `61453` |
 | `window_nm` | `[250.0, 1000.0]` |
 | `f_bright` | `0.01` |
+| `solvent` | `None` |
 
 A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `bse-tda-svp`) fills method, functional, basis and auxbasis; explicit fields override it. `functional=None` runs CIS/TDHF on an RHF reference; `method="bse-tda"` runs G0W0-BSE and takes no functional.
 
@@ -53,7 +54,7 @@ A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `b
 
 - An accuracy against experiment. No preset here has been compared against a measured absorption maximum; the presets are starting points, not recommendations.
 - A broadened band maximum. `lambda_max_nm` is a stick-spectrum reading (the brightest in-window root), with no vibronic or solvent broadening.
-- A solution-phase number. Conformers are ETKDG + MMFF in vacuum, unweighted, with no solvent and no excited-state geometry optimisation; each of those moves an azo dye's band by tens of nm.
+- A calibrated solution-phase number. By default conformers are vacuum ETKDG + MMFF, unweighted, with no excited-state geometry optimisation; each of those moves an azo dye's band by tens of nm. `solvent=` (a ferric solvent name or dielectric constant) turns on IEF-PCM for the reference and, by default, the nonequilibrium LR-PCM response of the solvent in the excitation (`solvent_response="equilibrium"` or `"none"` change that; a numeric solvent needs `solvent_optical_epsilon=`). It is on tda/casida only, the solvent is part of the tier id so solvated and vacuum labels are never pooled, there is no state-specific relaxation, and the built-in n² table in ferric is approximate and unverified against a primary source.
 - A ranking. It is a descriptor with no floor, so `funnel.cut(tier=...)` refuses it.
 
 ## Evidence
