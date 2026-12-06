@@ -125,8 +125,9 @@ The first two gaps listed here earlier are closed ([surrogate-evaluation.md](sur
 - **A neural surrogate exists** (`propose.neural`, an optional `neural` extra: a 2D D-MPNN ensemble with the heteroscedastic
   loss recommended above, tracked with `propose.tracking.track_fit` including checkpoints). It has only been trained on
   a synthetic additive label ([surrogate-evaluation.md](surrogate-evaluation.md)); pretraining and multi-fidelity (Δ)
-  learning are built (`propose.neural.pretrain`, `propose.multifidelity`) but only exercised on synthetic data; solvent
-  features, a vetted public pretraining set and a 3D equivariant model are not.
+  learning are built (`propose.neural.pretrain`, `propose.multifidelity`) but only exercised on synthetic data.
+  Solvent features exist (`propose.solvent`) from an unverified table, and the QM tier itself still computes in
+  vacuum. A vetted public pretraining set and a 3D equivariant model are not built.
 - **The replay needs retrospective labels.** The collaborator's measured dyes are the natural set; until there are enough
   of them the only replay is the synthetic example, which says nothing about measured spectra.
 

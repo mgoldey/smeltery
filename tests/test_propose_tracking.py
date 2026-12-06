@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+import numpy as np
 import pytest
 
 pytest.importorskip("attestation_schema")
@@ -192,3 +193,30 @@ def test_pretraining_and_fine_tuning_are_tied_by_lineage_and_contamination_is_re
     frun, _ = tr.track_fit(tmp_path / "runs", hist, lambda: loaded, parent_smiles=PARENT, sink=sink)
     data = schema.read(frun.run_dir).ext[tr.SCHEMA_EXT]["data"]
     assert data["pretrained_on"]["data_sha256"] == big.sha256 and data["pretrain_overlap_with_data"] == 4
+
+
+def test_pretraining_on_mixed_solvents_records_them_and_fine_tunes_in_one(tmp_path):
+    pytest.importorskip("torch")
+    from smeltery.propose import labelsets as ls
+    from smeltery.propose.neural import NeuralSurrogate
+
+    pool = _pool()
+    rows = [
+        (s, _label(s) + 6.0 * k, None, so) for k, so in enumerate(["hexane", "acetonitrile", "water"]) for s in pool[:8]
+    ]
+    big = ls.make_labelset(rows)
+    assert len(big) == 24
+    make = lambda: NeuralSurrogate(hidden=16, ffn_hidden=16, n_members=2, epochs=6, pretrain_epochs=6, warmup=2)  # noqa: E731
+    prun, pre = tr.track_pretrain(tmp_path / "runs", big, make, parent_smiles=PARENT)
+    assert schema.read(prun.run_dir).ext[tr.SCHEMA_EXT]["data"]["solvents"] == ["acetonitrile", "hexane", "water"]
+    hist = [
+        ScoredCandidate(smiles=s, name=s, score=_label(s) + 6.0, uncertainty=1.0, n_poses=3, iteration=0)
+        for s in pool[8:14]
+    ]
+    frun, fitted = tr.track_fit(tmp_path / "runs", hist, lambda: pre, parent_smiles=PARENT, solvent="acetonitrile")
+    assert schema.read(frun.run_dir).ext[tr.SCHEMA_EXT]["data"]["solvent"] == "acetonitrile"
+    from smeltery.propose.features import featurize, stack
+
+    F, D = stack([featurize(c.smiles, PARENT, solvent="acetonitrile") for c in hist])
+    mean, sd = fitted.predict(F, D, [c.smiles for c in hist])
+    assert np.isfinite(mean).all() and (sd > 0).all()

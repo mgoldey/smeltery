@@ -59,6 +59,10 @@ class GPProposer:
     n_bits: int = DEFAULT_N_BITS
     seed: int = 0
     surrogate: Surrogate | None = None
+    #: The solvent the labels are for (a name in `propose.solvent`): its features join the descriptors of every history
+    #: point and candidate. One solvent per proposer, so they are constant here; they matter to a surrogate that was
+    #: pretrained on, or Δ-corrects towards, labels in several solvents.
+    solvent: str | None = None
     #: Filled lazily by `_ensure_pool`.
     _pool: list[str] | None = None
     _features: dict[str, Features] = field(default_factory=dict)
@@ -102,7 +106,7 @@ class GPProposer:
     def _feat(self, smiles: str) -> Features:
         f = self._features.get(smiles)
         if f is None:
-            f = featurize(smiles, self.parent_smiles, self.radius, self.n_bits)
+            f = featurize(smiles, self.parent_smiles, self.radius, self.n_bits, self.solvent)
             self._features[smiles] = f
         return f
 
@@ -186,6 +190,7 @@ def compare_surrogates(
     maximize: bool = False,
     radius: int = DEFAULT_RADIUS,
     n_bits: int = DEFAULT_N_BITS,
+    solvent: str | None = None,
 ) -> dict[str, dict]:
     """Leave-one-out predictive error of each surrogate on the SAME scored history -- the head-to-head the design
     calls for when an equivariant GNN is a candidate to replace the GP. Returns `{name: {n, mae, rmse}}` over the
@@ -193,7 +198,7 @@ def compare_surrogates(
     held-out point (cheap for AL-sized sets)."""
     scored = [c for c in history if c.score is not None and np.isfinite(c.score)]
     sign = -1.0 if maximize else 1.0
-    feats = [featurize(c.smiles, parent_smiles, radius, n_bits) for c in scored]
+    feats = [featurize(c.smiles, parent_smiles, radius, n_bits, solvent) for c in scored]
     F, D = stack(feats)
     y = np.array([sign * float(c.score) for c in scored])
     sem = np.array([float(c.uncertainty) if c.uncertainty is not None else np.nan for c in scored])

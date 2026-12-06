@@ -327,6 +327,7 @@ def track_cv(
     extra_data: dict | None = None,
     sink: MlflowSink | None = None,
     arm: str | None = None,
+    solvent: str | None = None,
 ) -> tuple[TrackedRun, dict]:
     """Cross-validate a surrogate (`evaluate.cross_validate`) as a tracked run. Returns `(run, metrics)`."""
     from .evaluate import cross_validate
@@ -334,7 +335,9 @@ def track_cv(
     scored = [c for c in history if c.score is not None]
 
     def compute():
-        res = cross_validate(history, make_surrogate, parent_smiles=parent_smiles, k=k, seed=seed, maximize=maximize)
+        res = cross_validate(
+            history, make_surrogate, parent_smiles=parent_smiles, k=k, seed=seed, maximize=maximize, solvent=solvent
+        )
         return res.metrics, {}
 
     return track_run(
@@ -345,6 +348,7 @@ def track_cv(
             "data_sha256": data_digest(history),
             "n_points": len(scored),
             "parent_smiles": parent_smiles,
+            "solvent": solvent,
             **_lineage(make_surrogate(), [c.smiles for c in scored]),
             **(extra_data or {}),
         },
@@ -458,6 +462,7 @@ def track_fit(
     extra_data: dict | None = None,
     sink: MlflowSink | None = None,
     arm: str | None = None,
+    solvent: str | None = None,
 ) -> tuple[TrackedRun, Surrogate]:
     """Fit a surrogate on every scored point as a tracked TRAINING run. Its learning curves (`history_`: train and
     validation loss per epoch, for a surrogate that has them) go to the history sidecar and MLflow; a surrogate with
@@ -469,7 +474,7 @@ def track_fit(
     surrogate = make_surrogate()
 
     def compute():
-        F, D = stack([featurize(c.smiles, parent_smiles) for c in scored])
+        F, D = stack([featurize(c.smiles, parent_smiles, solvent=solvent) for c in scored])
         y = [float(c.score) for c in scored]
         sem = [c.uncertainty if c.uncertainty is not None else float("nan") for c in scored]
         from .base import call_fit
@@ -490,6 +495,7 @@ def track_fit(
             "data_sha256": data_digest(history),
             "n_points": len(scored),
             "parent_smiles": parent_smiles,
+            "solvent": solvent,
             **_lineage(surrogate, [c.smiles for c in scored]),
             **(extra_data or {}),
         },
@@ -523,7 +529,9 @@ def track_pretrain(
     surrogate = make_surrogate()
 
     def compute():
-        _, D = stack([featurize(s, parent_smiles) for s in labels.smiles])
+        _, D = stack(
+            [featurize(s, parent_smiles, solvent=sol) for s, sol in zip(labels.smiles, labels.solvent, strict=True)]
+        )
         sem = [float("nan") if e is None else e for e in labels.sem]
         surrogate.pretrain(labels.smiles, labels.y, sem, D, data_sha256=labels.sha256)
         curves = dict(getattr(surrogate, "history_", {}) or {})
@@ -544,6 +552,7 @@ def track_pretrain(
         subject=identity(surrogate),
         data={
             "data_sha256": labels.sha256,
+            "solvents": sorted({s for s in labels.solvent if s is not None}),
             "n_points": len(labels),
             "parent_smiles": parent_smiles,
             **(extra_data or {}),

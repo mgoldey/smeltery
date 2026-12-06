@@ -155,7 +155,7 @@ frozen, `freeze_encoder`). `propose.labelsets` reads such a set (`load_labels`: 
 and counts unparseable or non-finite rows, content digest) and `overlap` / `without` find and remove molecules that
 are also in the set you will evaluate on. **smeltery ships no dataset and has not verified any**: obtain a public
 absorption set yourself and check its licence. Pretraining labels must be the same property as the target (λmax of
-the same kind of band); solvent can be supplied as extra columns of `D` but nothing builds them yet.
+the same kind of band); give them a solvent column (below).
 
 `tracking.track_pretrain` records a pretraining run (the label set's digest is the run's data; the checkpoint
 `pretrained.pt` is bound by the manifest). `track_fit` and `track_cv` of a pretrained surrogate record `pretrained_on`
@@ -177,6 +177,43 @@ On this toy the Δ-model wins because the cheap tier is a smooth, learnable tran
 case it is built for, and pretraining roughly halves the neural error. It is a check that the machinery does what it
 should, not evidence about TDDFT or measured spectra, where the cheap tier's error is not a constant offset (CIS can
 miss the band entirely; see the campaign doc). Whether a tier is a useful base is decided by the calibration step.
+
+## Solvent features
+
+An absorption maximum moves with the solvent, so labels measured in different solvents, or a vacuum calculation
+corrected towards a measurement in solution, need the solvent as an input. `propose.solvent` describes a solvent by six
+numbers appended to the descriptor block `D` (`features.featurize(..., solvent="MeCN")` makes `D` nine wide instead of
+three): the dielectric and refractive-index reaction-field functions `f(ε)` and `f(n)`, Reichardt's normalised
+`ET(30)`, and the Kamlet–Taft `α` (H-bond donor), `β` (acceptor) and `π*` (dipolarity). `vacuum` is all zeros, the
+origin, as the series parent is the origin of the relative descriptors.
+
+**The table is not verified.** Its 17 solvents (water, alcohols, acetonitrile, DMSO, DMF, ethers, chlorinated
+solvents, aromatics, alkanes, ethyl acetate, dioxane) are approximate values written from memory, good for ordering
+solvents by polarity and hydrogen bonding and not for quoting. Check them against a source and correct them with
+`solvent.register(Solvent(...), override=True)`. An unknown solvent name raises `UnknownSolvent`; it is never guessed,
+and a label set drops such rows and counts them (`n_unknown_solvent`, `unknown_solvents`) rather than losing them
+silently.
+
+Where it goes:
+
+- `GPProposer(solvent=...)`, `cross_validate(solvent=...)`, `track_cv` / `track_fit(solvent=...)`: the solvent the
+  history's labels are for. One solvent means constant columns, which the GP and the network standardise to nothing, so
+  nothing changes for a single-solvent campaign (tested: identical proposals).
+- `LabelSet` rows take a solvent (`load_labels(solvent_col=...)`); the same dye in two solvents is two points, repeats
+  merge only within a solvent. Mixed-solvent sets are what pretraining is for: `track_pretrain` featurises each row with
+  its own solvent and records the set's solvents, and a pretrained network keeps the pretraining descriptor scaling when
+  it is fine-tuned in one.
+- `DeltaSurrogate.set_lower(..., solvent="vacuum")`: the base is always asked in the lower level's solvent
+  (`base_solvent` when that level has several), and the delta sees the target solvent, so what it learns is "measured in
+  acetonitrile − computed in vacuum", the correction a calculation needs to match the lab.
+
+Toy check (synthetic, as above): 7 substituents' worth of para-disubstituted benzenes in 6 solvents with an additive
+label plus a solvent shift of `40·ET_N + 10·π*`, 126 training and 42 held-out points; a GP given the solvent features
+has a mean absolute error of 0.48 on the held-out points against 14.1 without them (label standard deviation 20.9). That
+shows the features carry the information and the plumbing delivers it; it does not show that these six numbers
+capture a real dye's solvatochromism, which depends on the dye's own ground- and excited-state dipoles (a specific
+interaction a table of solvent constants cannot see). Whether they do is a question for the collaborator's data in
+more than one solvent.
 
 ## What the synthetic example shows, and what it does not
 
@@ -209,5 +246,5 @@ likelihood; `test_the_gp_is_equivariant_to_the_units_of_the_targets` guards it.
 
 ## Not built
 
-No solvent features, no bundled pretraining dataset, no 3D equivariant model, no CLI around these functions,
+No verified solvent table and no explicit solvent in the Smeltery tier's own calculation (it is vacuum), no bundled pretraining dataset, no 3D equivariant model, no CLI around these functions,
 and no automated retraining. Those belong with the first neural surrogate, once its needs are known.

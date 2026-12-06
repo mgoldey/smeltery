@@ -143,6 +143,7 @@ def cross_validate(
     include_label_noise: bool = True,
     radius: int = DEFAULT_RADIUS,
     n_bits: int = DEFAULT_N_BITS,
+    solvent: str | None = None,
 ) -> CVResult:
     """K-fold out-of-fold predictions of a surrogate on a scored history, with a fresh surrogate per fold
     (`make_surrogate`), folds assigned by a seeded shuffle. `k=None` (or `k >= n`) is leave-one-out. Targets are
@@ -155,7 +156,7 @@ def cross_validate(
     if k < 2:
         raise ValueError("k must be at least 2")
     sign = -1.0 if maximize else 1.0
-    F, D = stack([featurize(c.smiles, parent_smiles, radius, n_bits) for c in pts])
+    F, D = stack([featurize(c.smiles, parent_smiles, radius, n_bits, solvent) for c in pts])
     y = np.array([sign * float(c.score) for c in pts])
     sem = np.array([float(c.uncertainty) if c.uncertainty is not None else np.nan for c in pts])
     smi = [c.smiles for c in pts]
