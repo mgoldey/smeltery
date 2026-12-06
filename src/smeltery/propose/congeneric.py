@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from smeltery.tiers import mcs_core_fraction  # the one module that runs an MCS search (tests pin that)
+
 DEFAULT_MIN_CORE_FRACTION = 0.6
 
 
@@ -46,24 +48,6 @@ def _murcko(smiles: str) -> str | None:
     except Exception:  # noqa: BLE001
         return None
     return Chem.MolToSmiles(scaf) if scaf is not None and scaf.GetNumAtoms() else None
-
-
-def mcs_core_fraction(parent_smiles: str, smiles: str, timeout_s: int = 5) -> float:
-    """Heavy-atom fraction of the PARENT covered by its maximum common substructure with `smiles` (0.0 on no match
-    or a parse failure)."""
-    from rdkit import Chem
-    from rdkit.Chem import rdFMCS
-
-    p = Chem.MolFromSmiles(parent_smiles)
-    m = Chem.MolFromSmiles(smiles)
-    if p is None or m is None or not p.GetNumHeavyAtoms():
-        return 0.0
-    res = rdFMCS.FindMCS(
-        [p, m], timeout=timeout_s, matchValences=True, ringMatchesRingOnly=True, completeRingsOnly=True
-    )
-    if res.canceled or res.numAtoms == 0:
-        return 0.0
-    return res.numAtoms / p.GetNumHeavyAtoms()
 
 
 def congeneric_pool(
