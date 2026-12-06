@@ -29,7 +29,7 @@ import numpy as np
 
 from ..al import ScoredCandidate
 from . import acquisition
-from .base import Surrogate
+from .base import Surrogate, call_fit, call_predict
 from .congeneric import DEFAULT_MIN_CORE_FRACTION, congeneric_pool
 from .features import DEFAULT_N_BITS, DEFAULT_RADIUS, Features, featurize, stack
 from .gp import GaussianProcess
@@ -49,6 +49,9 @@ class GPProposer:
     #: E/Z (and R/S) isomers of one molecule are not congeneric ANALOGUES: for an azo dye the Z form is a different
     #: absorber (a photoswitch question, not a substituent scan), so they are left out unless asked for.
     include_stereo: bool = False
+    #: A fixed candidate list that replaces enumeration (a retrospective replay over a labelled set, or a hand-picked
+    #: series). Still filtered to the congeneric pool, so what is proposed is what a loop could have enumerated.
+    candidates: list[str] | None = None
     maximize: bool = False
     xi: float = 0.0
     diversity_gamma: float = 1.0
@@ -72,19 +75,23 @@ class GPProposer:
     def _ensure_pool(self) -> list[str]:
         if self._pool is not None:
             return self._pool
-        from ..generate.enumerate import enumerate_with_report
-        from ..generate.substitutional import COMMON_SUBSTITUENTS
+        if self.candidates is not None:
+            raw = list(self.candidates)
+        else:
+            from ..generate.enumerate import enumerate_with_report
+            from ..generate.substitutional import COMMON_SUBSTITUENTS
 
-        isomers, _ = enumerate_with_report(
-            self.parent_smiles,
-            substituents=self.substituents or COMMON_SUBSTITUENTS,
-            site_smarts=self.site_smarts,
-            include_stereo=self.include_stereo,
-            max_candidates=self.max_candidates,
-        )
+            isomers, _ = enumerate_with_report(
+                self.parent_smiles,
+                substituents=self.substituents or COMMON_SUBSTITUENTS,
+                site_smarts=self.site_smarts,
+                include_stereo=self.include_stereo,
+                max_candidates=self.max_candidates,
+            )
+            raw = [iso.canonical for iso in isomers]
         report = congeneric_pool(
             self.parent_smiles,
-            [iso.canonical for iso in isomers],
+            raw,
             min_core_fraction=self.min_core_fraction,
             require_same_scaffold=self.require_same_scaffold,
         )
@@ -114,7 +121,7 @@ class GPProposer:
         sign = -1.0 if self.maximize else 1.0
         y = np.array([sign * float(c.score) for c in scored])
         sem = np.array([float(c.uncertainty) if c.uncertainty is not None else np.nan for c in scored])
-        self._fitted = self._new_surrogate().fit(F, D, y, sem)
+        self._fitted = call_fit(self._new_surrogate(), F, D, y, sem, [c.smiles for c in scored])
 
     def propose(self, history: list[ScoredCandidate], n: int) -> list[str]:
         """Up to `n` SMILES from the unscored congeneric pool, chosen by diverse expected improvement."""
@@ -137,7 +144,7 @@ class GPProposer:
             # no model yet: explore. EI uniform, so select_batch returns the most diverse spread.
             ei = np.ones(len(candidates))
         else:
-            mean, sd = self._fitted.predict(F, D)
+            mean, sd = call_predict(self._fitted, F, D, candidates)
             finite = [sign_fix(self.maximize, c.score) for c in history if c.score is not None and np.isfinite(c.score)]
             y_best = min(finite) if finite else float(mean.min())
             ei = acquisition.expected_improvement(mean, sd, y_best, xi=self.xi)
@@ -155,7 +162,9 @@ class GPProposer:
         f = self._feat(smiles)
         F, D = stack([f])
         model = self._new_surrogate() if self._fitted is None else self._fitted
-        mean, sd = model.predict(F, D) if self._fitted is not None else (np.zeros(1), np.full(1, np.nan))
+        mean, sd = (
+            call_predict(model, F, D, [smiles]) if self._fitted is not None else (np.zeros(1), np.full(1, np.nan))
+        )
         m = float(mean[0]) * (-1.0 if self.maximize else 1.0)
         return {
             "quantity": quantity,
@@ -195,8 +204,11 @@ def compare_surrogates(
             mask = np.arange(len(scored)) != i
             if mask.sum() < 1:
                 continue
-            fit = _clone(surr).fit(F[mask], D[mask], y[mask], sem[mask])
-            mean, _ = fit.predict(F[i : i + 1], D[i : i + 1])
+            smi = [c.smiles for c in scored]
+            fit = call_fit(
+                _clone(surr), F[mask], D[mask], y[mask], sem[mask], [s for s, m in zip(smi, mask, strict=True) if m]
+            )
+            mean, _ = call_predict(fit, F[i : i + 1], D[i : i + 1], [smi[i]])
             errs.append(abs(float(mean[0]) - y[i]))
         if errs:
             e = np.asarray(errs)

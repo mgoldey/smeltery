@@ -1,0 +1,101 @@
+# Evaluating and recording a surrogate
+
+The ML-ops layer around the active-learning proposer ([active-learning.md](active-learning.md)): how to tell whether a
+surrogate is any good, how to compare two of them on the metric the loop is judged by, and how to keep a reproducible
+record of the result. Everything is in `smeltery.propose` and needs only numpy and RDKit.
+
+The data side already exists: [dataset-export.md](dataset-export.md) pins a table by content digest and `export split`
+versions its splits. This is the model side: it records what was done with a labelled set. Pass the dataset's content
+digest as `extra_data={"dataset_sha256": ...}` to link the two.
+
+## The surrogate protocol takes molecules
+
+```python
+class Surrogate(Protocol):
+    def fit(self, F, D, y, sem=None, smiles=None): ...  # F fingerprints, D relative descriptors
+    def predict(self, F, D, smiles=None): ...  # -> (mean, sd)
+```
+
+`smiles` is the canonical SMILES of each row, in row order, so a network that builds a graph or reads conformers is
+handed the molecules. It is optional: a surrogate whose methods take only the arrays still works (`base.call_fit` passes
+`smiles` only to one that accepts it). `GaussianProcess` ignores it.
+
+## Predictive metrics, with calibration
+
+`evaluate.predictive_metrics(y, mean, sd, label_sem)` reports `mae`, `rmse` and `spearman`, and also what the loop's
+acquisition depends on: `nll` (Gaussian negative log-likelihood), `coverage_68` / `coverage_95` (the fraction of labels
+inside ±1 and ±1.96 predicted sd) and `z_rms` (about 1 when calibrated; above 1 is over-confident). Error alone cannot
+tell an honest model from an over-confident one with the same error; `tests/test_propose_mlops.py` shows two predictors
+with identical MAE and RMSE whose `nll` differs by more than one nat.
+
+The label's own SEM is added to the predicted variance before scoring (`include_label_noise`, default on), because a
+surrogate's `sd` is the uncertainty of the underlying function and the label also carries measurement noise.
+
+`evaluate.cross_validate(history, make_surrogate, parent_smiles=..., k=5)` returns out-of-fold predictions and these
+metrics (`k=None` is leave-one-out), with a fresh surrogate per fold and a seeded split.
+
+## Simulated active learning
+
+The loop is judged on how fast it finds a good molecule, so `evaluate.replay` runs a real proposer against a
+retrospective labelled set `{smiles: (value, sem)}`, "buying" labels a batch at a time from a fixed initial batch, and
+reports the best value after each iteration and the regret against the best label in the set.
+`compare_replays(labels, {"name": factory(seed)}, seeds=..., n_initial=..., iterations=..., batch=...)` gives every
+proposer the same initial batch for each seed, so a difference is the proposer and not the start. Build a proposer's
+pool from the labelled set with `GPProposer(candidates=list(labels))`; a proposed molecule with no label is dropped,
+never invented. The collaborator's measurements can serve as such a set once there are enough of them.
+
+## Run records
+
+`runrecord.record_cv(...)` and `runrecord.record_replay(...)` run an evaluation and write a record to a directory:
+
+| field | content |
+|---|---|
+| `subject` | the surrogate or proposer: module, class, sha256 of its module source, its config |
+| `data` | `data_sha256` of the labelled points (order-independent), their count, the parent |
+| `parameters`, `seeds` | the evaluation's settings and every seed |
+| `metrics` | the results |
+| `environment` | python, numpy, rdkit, smeltery and ferric versions |
+| `record_id` | sha256 of everything above |
+
+There is no timestamp and no host name, so the same evaluation of the same data by the same code is byte-identical:
+`examples/surrogate_replay_synthetic.py` run twice into two directories gives the same three files. Writing a record
+that already exists is a no-op; `read_records` recomputes every id and raises on an edited file, so a hand-tuned number
+cannot be read back as a measured one. `group_by_data` groups records by data digest, and `leaderboard` ranks within a
+group by a dotted metric (`metrics.nll`, `metrics.final_mean_regret`); only records on the same data are comparable.
+
+Fitted state (a fitted kernel, arrays) is not configuration and is not recorded; a candidate list longer than 20 is
+recorded as its length and sha256.
+
+## What the synthetic example shows, and what it does not
+
+`examples/surrogate_replay_synthetic.py` builds 1,005 singly and doubly substituted azobenzenes with made-up
+absorption maxima (additive substituent effects plus a donor-acceptor synergy, noise 3 nm), buys 6 + 6 × 4 = 30 labels,
+and averages 10 paired seeds:
+
+| | regret by iteration (nm, mean over seeds) | reached the best |
+|---|---|---|
+| GP proposer | 40.5, 37.3, 32.2, 22.2, 18.5, 14.9, 10.9 | 2 / 10 |
+| random | 40.5, 37.6, 33.8, 31.1, 25.5, 25.5, 24.9 | 0 / 10 |
+
+and 5-fold cross-validation of the GP on 50 labels gives MAE 10.3 nm, Spearman 0.91, `z_rms` 0.64 and 100% of labels
+inside the 95% interval: it ranks well, and its `sd` is **conservative** (too wide), which makes it explore more than
+it needs to.
+
+This is a synthetic, additive signal that a fingerprint model can capture by construction. It shows that the harness
+works and that the GP learns a real signal. It does not show how the GP will do on measured spectra, and ten seeds is
+a small sample.
+
+## Gaps this closed
+
+- The surrogate protocol now carries SMILES.
+- Calibration is reported, not only error.
+- A simulated-replay comparison exists, so a neural surrogate can be judged on the loop's own metric.
+
+The GP was also fixed here: it used a fixed kernel amplitude and no target scaling, so on labels in nm it collapsed
+toward the mean. Targets are now standardised inside `fit` and `sigma_f` and the length scale are chosen by marginal
+likelihood; `test_the_gp_is_equivariant_to_the_units_of_the_targets` guards it.
+
+## Not built
+
+No neural surrogate, no training-run tracking for one (checkpoints, learning curves), no CLI around these functions,
+and no automated retraining. Those belong with the first neural surrogate, once its needs are known.

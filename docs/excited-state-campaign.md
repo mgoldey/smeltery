@@ -116,20 +116,17 @@ Starting configs (untuned; a baseline to be compared, not a recommendation backe
 - **Use the SEM the records already carry** as the per-point noise in the loss, as the GP does. Single-conformer
   labels have none; they fall to a floor.
 
-### Gaps in what is built (to close before a neural surrogate can be dropped in)
+### Gaps in what is built
 
-- **The `Surrogate` protocol passes fingerprints and descriptors, not molecules.** A GNN needs SMILES (and, for 3D,
-  poses). `fit(F, D, y, sem)` / `predict(F, D)` should also receive the SMILES of each row. The `base.py` docstring
-  suggests a GNN can read SMILES "at construction", which is a workaround, not a design. This is a small, backward
-  compatible change and the first thing to do.
-- **`compare_surrogates` reports only leave-one-out MAE/RMSE.** EI depends on the predicted `sd`, so also report
-  calibration (mean negative log-likelihood, 68%/95% interval coverage). A surrogate with a lower MAE and a
-  miscalibrated `sd` will lose the loop.
-- **Compare by simulated active learning, not only LOO error.** Replay a labelled set: same initial batch, same
-  seeds, count how many iterations each surrogate needs to reach the best known molecule. That is the metric the
-  loop is judged on and it needs retrospective labels, which the collaborator's measurements can supply.
-- **No neural surrogate exists yet** and no deep-learning dependency is installed; adding one (PyTorch plus a
-  chemistry library) belongs behind an optional extra, as `ml-potential` and `aimnet2` already are.
+The first two gaps listed here earlier are closed ([surrogate-evaluation.md](surrogate-evaluation.md)): the
+`Surrogate` protocol now passes SMILES, and `evaluate` reports calibration (negative log-likelihood, interval coverage,
+`z_rms`) alongside error, with a simulated active-learning replay as the comparison the loop is judged on.
+
+- **No neural surrogate exists** and no deep-learning dependency is installed; adding one (PyTorch plus a chemistry
+  library) belongs behind an optional extra, as `ml-potential` and `aimnet2` already are. Training-run tracking for it
+  (checkpoints, learning curves) is not built; evaluation records are (`propose.runrecord`).
+- **The replay needs retrospective labels.** The collaborator's measured dyes are the natural set; until there are enough
+  of them the only replay is the synthetic example, which says nothing about measured spectra.
 
 ## What is not claimed
 

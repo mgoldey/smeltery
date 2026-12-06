@@ -17,6 +17,7 @@ missing, or from a single conformer (`n < 2`, SEM undefined).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -41,15 +42,31 @@ class TanimotoRBFKernel:
 
 @dataclass
 class GaussianProcess:
-    """GP regression with heteroscedastic (per-point) noise. `fit` then `predict` return posterior mean and sd."""
+    """GP regression with heteroscedastic (per-point) noise. `fit` then `predict` return posterior mean and sd, in the
+    units of `y`. `smiles` is accepted for the `Surrogate` protocol and ignored: the kernel reads the fingerprints.
+
+    Targets are standardised inside `fit` (zero mean, unit variance) and the posterior is scaled back, so the kernel
+    amplitude `sigma_f` is in standard deviations of the data and means the same thing for an absorption maximum in nm
+    as for an energy in kcal/mol. Without that a fixed `sigma_f` cannot express a label spread of tens of nm: the GP
+    collapses to the mean and its `sd` is meaningless. `sem` and `noise_floor` are in the units of `y` and are scaled
+    with it.
+
+    With `optimize` (the default) `sigma_f` and the length scale are chosen from `sigma_grid` x `length_grid` by the
+    log marginal likelihood of the data being fit, the per-point noise held fixed (it is measured, not learned).
+    `kernel` is then the starting point and `kernel_` the one used. `optimize=False` uses `kernel` as given."""
 
     kernel: TanimotoRBFKernel = field(default_factory=TanimotoRBFKernel)
     noise_floor: float = 1.0
+    optimize: bool = True
+    sigma_grid: tuple[float, ...] = (0.3, 1.0, 3.0)
+    length_grid: tuple[float, ...] = (0.5, 1.0, 2.0, 4.0)
     #: Set by `fit`.
+    kernel_: TanimotoRBFKernel | None = None
     _F: np.ndarray | None = None
     _Dz: np.ndarray | None = None
     _y_mean: float = 0.0
-    _alpha: np.ndarray | None = None  # K^{-1} (y - y_mean)
+    _y_scale: float = 1.0
+    _alpha: np.ndarray | None = None  # K^{-1} (y - y_mean) / y_scale
     _L: np.ndarray | None = None  # Cholesky of (K + noise)
     _d_mean: np.ndarray | None = None
     _d_std: np.ndarray | None = None
@@ -61,7 +78,23 @@ class GaussianProcess:
             self._d_std = np.where(std > 0, std, 1.0)
         return (D - self._d_mean) / self._d_std
 
-    def fit(self, F: np.ndarray, D: np.ndarray, y: np.ndarray, sem: np.ndarray | None = None) -> "GaussianProcess":
+    @staticmethod
+    def _log_marginal_likelihood(K: np.ndarray, yz: np.ndarray) -> tuple[float, np.ndarray | None]:
+        try:
+            L = np.linalg.cholesky(K)
+        except np.linalg.LinAlgError:
+            return -np.inf, None
+        a = np.linalg.solve(L.T, np.linalg.solve(L, yz))
+        return float(-0.5 * yz @ a - np.log(np.diag(L)).sum() - 0.5 * len(yz) * np.log(2 * np.pi)), L
+
+    def fit(
+        self,
+        F: np.ndarray,
+        D: np.ndarray,
+        y: np.ndarray,
+        sem: np.ndarray | None = None,
+        smiles: Sequence[str] | None = None,
+    ) -> "GaussianProcess":
         """Condition on `F` (fingerprints), `D` (descriptors), targets `y`, and per-point SEMs `sem`
         (None -> all at the floor). A non-finite SEM (single-conformer point) falls back to the floor."""
         F = np.asarray(F, dtype=np.float64)
@@ -73,28 +106,45 @@ class GaussianProcess:
         self._F = F
         self._Dz = self._standardize(D, fit=True)
         self._y_mean = float(y.mean())
+        spread = float(y.std()) if n > 1 else 0.0
+        self._y_scale = spread if spread > 0 else 1.0
+        yz = (y - self._y_mean) / self._y_scale
         if sem is None:
             var = np.full(n, self.noise_floor**2)
         else:
             sem = np.asarray(sem, dtype=np.float64).ravel()
             var = np.where(np.isfinite(sem) & (sem > self.noise_floor), sem**2, self.noise_floor**2)
-        K = self.kernel(F, self._Dz, F, self._Dz) + np.diag(var)
-        self._L = np.linalg.cholesky(K)
-        self._alpha = np.linalg.solve(self._L.T, np.linalg.solve(self._L, y - self._y_mean))
+        var = var / self._y_scale**2
+        candidates = (
+            [TanimotoRBFKernel(sg, ln) for sg in self.sigma_grid for ln in self.length_grid]
+            if self.optimize
+            else [self.kernel]
+        )
+        best = (-np.inf, None, None)
+        for kern in candidates:
+            lml, L = self._log_marginal_likelihood(kern(F, self._Dz, F, self._Dz) + np.diag(var), yz)
+            if lml > best[0]:
+                best = (lml, kern, L)
+        if best[1] is None:  # no candidate factorised (pathological input): fall back to the given kernel, jittered
+            kern = self.kernel
+            best = (-np.inf, kern, np.linalg.cholesky(kern(F, self._Dz, F, self._Dz) + np.diag(var) + 1e-6 * np.eye(n)))
+        _, self.kernel_, self._L = best
+        self._alpha = np.linalg.solve(self._L.T, np.linalg.solve(self._L, yz))
         return self
 
-    def predict(self, F: np.ndarray, D: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Posterior `(mean, sd)` at the query points. Before `fit`, the prior: the empty-data mean 0 and the
-        kernel's prior sd `sigma_f`."""
+    def predict(
+        self, F: np.ndarray, D: np.ndarray, smiles: Sequence[str] | None = None
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Posterior `(mean, sd)` at the query points, in the units of `y`. Before `fit`, the prior: mean 0 and sd
+        `kernel.sigma_f` (the data's scale is not known yet)."""
         F = np.asarray(F, dtype=np.float64)
         D = np.asarray(D, dtype=np.float64)
         if self._alpha is None:
-            prior_sd = np.full(len(F), float(self.kernel.sigma_f))
-            return np.zeros(len(F)), prior_sd
+            return np.zeros(len(F)), np.full(len(F), float(self.kernel.sigma_f))
         Dz = self._standardize(D, fit=False)
-        Ks = self.kernel(self._F, self._Dz, F, Dz)  # (n_train, n_query)
-        mean = self._y_mean + Ks.T @ self._alpha
+        Ks = self.kernel_(self._F, self._Dz, F, Dz)  # (n_train, n_query)
+        mean = self._y_mean + self._y_scale * (Ks.T @ self._alpha)
         v = np.linalg.solve(self._L, Ks)
-        kss = (self.kernel.sigma_f**2) * np.ones(len(F))  # diag of k(x, x): Tanimoto(x,x)=1, RBF(0)=1
+        kss = (self.kernel_.sigma_f**2) * np.ones(len(F))  # diag of k(x, x): Tanimoto(x,x)=1, RBF(0)=1
         var = np.maximum(kss - np.sum(v * v, axis=0), 0.0)
-        return mean, np.sqrt(var)
+        return mean, self._y_scale * np.sqrt(var)
