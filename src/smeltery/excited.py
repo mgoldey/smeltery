@@ -18,10 +18,11 @@ spectra. Conformers are ETKDG + MMFF in vacuum, unweighted: no Boltzmann weighti
 optimisation at the excited-state method's own level. Each of those moves an azo dye's band by tens of nm; they are
 the known limits of this tier, not hidden ones.
 
-Solvent is opt-in: `solvent=` (a ferric solvent name or a dielectric constant) solvates the reference and, with
-`solvent_response="nonequilibrium"` (default), adds the LR-PCM response of the solvent's electrons to the excitation
-(ferric's `run_tddft`; needs a ferric build with that support). Geometries stay the vacuum conformers, there is no
-state-specific relaxation, and `bse-tda` has no solvent. A solvated and a vacuum label are different tiers: the
+Solvent is opt-in: `solvent=` (a ferric solvent name or a dielectric constant) solvates the reference and adds the
+IEF-PCM linear response of the solvent to the excitation (`solvent_response="nonequilibrium"`, the default, at the
+optical dielectric; `"equilibrium"` at the static one; ferric's `run_tddft(solvent=, pcm_solvation=,
+pcm_eps_optical=)`). Geometries stay the vacuum conformers, there is no state-specific relaxation, and `bse-tda` has
+no solvent. A solvated and a vacuum label are different tiers: the
 solvent is part of `method_tier()["id"]`.
 
 The method TIER is a named preset (`PRESETS`) or an explicit method/functional/basis triple; `method_tier()` is the
@@ -63,7 +64,7 @@ QUANTITIES: dict[str, str] = {
 #: Methods the tier can run. "tda"/"casida" go to `ferric.run_tddft` (CIS/TDHF with functional=None);
 #: "bse-tda" goes to `ferric.run_bse_tda` (G0W0 quasiparticles on an RHF reference, closed shell only).
 METHODS = ("tda", "casida", "bse-tda")
-SOLVENT_RESPONSES = ("nonequilibrium", "equilibrium", "none")
+SOLVENT_RESPONSES = ("nonequilibrium", "equilibrium")
 
 #: Named method tiers, cheapest first. A preset is a starting point, not a recommendation measured on dyes: no
 #: preset here has been compared against a measured absorption maximum yet.
@@ -192,7 +193,7 @@ class ExcitedStates:
     name: str = "excited_states"
     #: Implicit solvent for `tda`/`casida`: a ferric solvent name or a dielectric constant (None = vacuum).
     solvent: str | float | None = None
-    #: "nonequilibrium" (optical epsilon, vertical absorption), "equilibrium" (static) or "none" (reference only).
+    #: "nonequilibrium" (optical epsilon, vertical absorption), "equilibrium" (static).
     solvent_response: str = "nonequilibrium"
     #: n^2 of a solvent given as a number (named solvents use ferric's table).
     solvent_optical_epsilon: float | None = None
@@ -321,9 +322,9 @@ class ExcitedStates:
             else:
                 kw: dict = {}
                 if self.solvent is not None:
-                    kw = {"solvent": self.solvent, "solvent_response": self.solvent_response}
+                    kw = {"solvent": self.solvent, "pcm_solvation": self.solvent_response}
                     if self.solvent_optical_epsilon is not None:
-                        kw["solvent_optical_epsilon"] = self.solvent_optical_epsilon
+                        kw["pcm_eps_optical"] = self.solvent_optical_epsilon
                 res = ferric.run_tddft(
                     mol, bs, aux, functional=self.functional, n_roots=self.n_roots, method=self.method, **kw
                 )

@@ -274,8 +274,8 @@ def test_solvent_misuse_is_refused():
 
 
 @pytest.mark.skipif(
-    "solvent" not in (getattr(getattr(ferric, "run_tddft", None), "__text_signature__", "") or "solvent"),
-    reason="ferric without run_tddft(solvent=)",
+    "pcm_solvation" not in (getattr(getattr(ferric, "run_tddft", None), "__text_signature__", "") or ""),
+    reason="ferric without run_tddft(solvent=, pcm_solvation=)",
 )
 def test_solvated_tier_runs_and_moves_the_roots():
     def s1(**kw):
@@ -284,6 +284,6 @@ def test_solvated_tier_runs_and_moves_the_roots():
         t.run([c], {})
         return c.per_pose["S1_eV"][0]
 
-    vac, ref_only, noneq = s1(), s1(solvent="water", solvent_response="none"), s1(solvent="water")
-    assert vac != ref_only  # the solvated reference moves S1
-    assert noneq < ref_only  # the optical response lowers it further
+    vac, noneq, eq = s1(), s1(solvent="water"), s1(solvent="water", solvent_response="equilibrium")
+    assert vac != noneq  # the solvated run moves S1
+    assert noneq != eq  # the response dielectric is part of the answer
