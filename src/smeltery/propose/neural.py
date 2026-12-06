@@ -227,6 +227,13 @@ class NeuralSurrogate:
     noise_floor: float = 1.0
     use_descriptors: bool = True
     seed: int = 0
+    #: Pretraining (`pretrain`): epochs and batch size on the large set; then `fit` fine-tunes from those weights at
+    #: `finetune_lr` with `finetune_warmup` epochs of warmup, optionally with the message-passing encoder frozen.
+    pretrain_epochs: int = 60
+    pretrain_batch_size: int = 64
+    finetune_lr: float = 3e-4
+    finetune_warmup: int = 3
+    freeze_encoder: bool = False
     #: Set by `fit`.
     history_: dict = field(default_factory=dict, repr=False)
     _members: list = field(default_factory=list, repr=False)
@@ -235,6 +242,7 @@ class NeuralSurrogate:
     _d_mean: np.ndarray | None = None
     _d_std: np.ndarray | None = None
     _graphs: dict = field(default_factory=dict, repr=False)
+    _pre: dict | None = field(default=None, repr=False)
 
     # -- internals ---------------------------------------------------------------------------------------------------
 
@@ -257,13 +265,29 @@ class NeuralSurrogate:
     def _new_net(self, n_desc: int) -> DMPNN:
         return DMPNN(n_desc, self.hidden, self.depth, self.ffn_hidden, self.dropout)
 
-    def _lr_at(self, epoch: int) -> float:
-        if epoch < self.warmup:
-            return self.lr * (epoch + 1) / self.warmup
-        t = (epoch - self.warmup) / max(1, self.epochs - self.warmup)
-        return self.lr * (0.5 * (1 + math.cos(math.pi * t)) * 0.99 + 0.01)
+    @staticmethod
+    def _lr_at(epoch: int, lr: float, epochs: int, warmup: int) -> float:
+        if epoch < warmup:
+            return lr * (epoch + 1) / max(1, warmup)
+        t = (epoch - warmup) / max(1, epochs - warmup)
+        return lr * (0.5 * (1 + math.cos(math.pi * t)) * 0.99 + 0.01)
 
-    def _train_member(self, member: int, graphs, desc, yz, var, history: dict) -> DMPNN:
+    def _train_member(
+        self,
+        member: int,
+        graphs,
+        desc,
+        yz,
+        var,
+        history: dict,
+        *,
+        epochs: int,
+        lr: float,
+        warmup: int,
+        batch_size: int,
+        init: dict | None = None,
+        freeze: bool = False,
+    ) -> DMPNN:
         n = len(graphs)
         rng = np.random.default_rng(self.seed * 1000 + member)
         order = rng.permutation(n)
@@ -272,17 +296,23 @@ class NeuralSurrogate:
         with torch.random.fork_rng():
             torch.manual_seed(self.seed * 1000 + member)
             net = self._new_net(desc.shape[1])
-            opt = torch.optim.Adam(net.parameters(), lr=self.lr, weight_decay=self.weight_decay)
+            if init is not None:
+                net.load_state_dict(init)
+            if freeze:
+                for layer in (net.w_in, net.w_msg, net.w_out):
+                    layer.requires_grad_(False)
+            params = [q for q in net.parameters() if q.requires_grad]
+            opt = torch.optim.Adam(params, lr=lr, weight_decay=self.weight_decay)
             best, best_state, stale = math.inf, None, 0
             tr_curve, va_curve = [], []
-            for epoch in range(self.epochs):
+            for epoch in range(epochs):
                 for g in opt.param_groups:
-                    g["lr"] = self._lr_at(epoch)
+                    g["lr"] = self._lr_at(epoch, lr, epochs, warmup)
                 net.train()
                 perm = rng.permutation(train)
                 total = 0.0
-                for i in range(0, len(perm), self.batch_size):
-                    idx = perm[i : i + self.batch_size]
+                for i in range(0, len(perm), batch_size):
+                    idx = perm[i : i + batch_size]
                     if len(idx) < 2 and len(perm) > 1:  # a batch of one has no dropout noise worth stepping on
                         continue
                     mu, lv = net(collate([graphs[j] for j in idx]), desc[idx])
@@ -330,28 +360,133 @@ class NeuralSurrogate:
     ) -> "NeuralSurrogate":
         if smiles is None:
             raise ValueError("NeuralSurrogate learns from the molecular graph: `smiles` is required")
+        y, sem, smiles = self._check_labels(y, sem, smiles)
+        pre = self._pre
+        self._y_mean, self._y_scale, yz, var = self._standardize_targets(y, sem)
+        graphs = [self._graph(m) for m in smiles]
+        if pre is not None:  # the encoder was trained against the pretraining set's descriptor scaling: keep it
+            self._d_mean, self._d_std = pre["d_mean"], pre["d_std"]
+        desc = self._desc(D, fit=pre is None)
+        hist: dict = {}
+        lr, warmup = (self.finetune_lr, self.finetune_warmup) if pre is not None else (self.lr, self.warmup)
+        self._members = [
+            self._train_member(
+                m,
+                graphs,
+                desc,
+                yz,
+                var,
+                hist,
+                epochs=self.epochs,
+                lr=lr,
+                warmup=warmup,
+                batch_size=self.batch_size,
+                init=None if pre is None else pre["members"][m % len(pre["members"])],
+                freeze=pre is not None and self.freeze_encoder,
+            )
+            for m in range(self.n_members)
+        ]
+        self.history_ = {k: self._mean_curve(v) for k, v in hist.items()}
+        return self
+
+    def _check_labels(self, y, sem, smiles) -> tuple[np.ndarray, np.ndarray | None, list[str]]:
+        if smiles is None:
+            raise ValueError("NeuralSurrogate learns from the molecular graph: `smiles` is required")
         y = np.asarray(y, dtype=np.float64).ravel()
-        n = len(y)
-        if n == 0:
+        if len(y) == 0:
             raise ValueError("cannot fit on no points")
-        if len(smiles) != n:
-            raise ValueError(f"{len(smiles)} SMILES for {n} labels")
-        self._y_mean = float(y.mean())
+        if len(smiles) != len(y):
+            raise ValueError(f"{len(smiles)} SMILES for {len(y)} labels")
+        return y, sem, list(smiles)
+
+    def _standardize_targets(self, y: np.ndarray, sem) -> tuple[float, float, torch.Tensor, torch.Tensor]:
+        """`(mean, scale, standardised y, known variance)`. The SEM is floored at `noise_floor` and rescaled with y."""
+        n = len(y)
+        mean = float(y.mean())
         spread = float(y.std()) if n > 1 else 0.0
-        self._y_scale = spread if spread > 0 else 1.0
-        yz = torch.from_numpy(((y - self._y_mean) / self._y_scale).astype(np.float32))
+        scale = spread if spread > 0 else 1.0
+        yz = torch.from_numpy(((y - mean) / scale).astype(np.float32))
         if sem is None:
             s = np.full(n, self.noise_floor)
         else:
             s = np.asarray(sem, dtype=np.float64).ravel()
             s = np.where(np.isfinite(s) & (s > self.noise_floor), s, self.noise_floor)
-        var = torch.from_numpy(((s / self._y_scale) ** 2).astype(np.float32))
-        graphs = [self._graph(m) for m in smiles]
+        return mean, scale, yz, torch.from_numpy(((s / scale) ** 2).astype(np.float32))
+
+    # -- pretraining ---------------------------------------------------------------------------------------------------
+
+    def pretrain(
+        self,
+        smiles: Sequence[str],
+        y: Sequence[float],
+        sem: Sequence[float] | None = None,
+        D: np.ndarray | None = None,
+        *,
+        data_sha256: str | None = None,
+    ) -> "NeuralSurrogate":
+        """Train the ensemble on a LARGE labelled set first (public absorption data, a cheap method tier), then keep
+        the weights: the next `fit` starts every member from them and fine-tunes on the small target set at
+        `finetune_lr`. `D` is the descriptor block the target set will use (None only with `use_descriptors=False`).
+        Calling it again replaces the pretraining. Hold the target molecules OUT of this set, or an evaluation of the
+        fine-tuned model is contaminated: `pretrain_overlap` counts them, `tracking` records the count.
+
+        `y` need not share the target's offset or units (fine-tuning re-standardises and moves the head), but it must be
+        the same property, or the encoder learns the wrong thing."""
+        y_arr, sem_arr, smi = self._check_labels(y, sem, smiles)
+        if self.use_descriptors and D is None:
+            raise ValueError("pretrain needs the descriptor block `D` (or use_descriptors=False)")
+        if D is None:
+            D = np.zeros((len(smi), 0))
+        mean, scale, yz, var = self._standardize_targets(y_arr, sem_arr)
+        graphs = [self._graph(m) for m in smi]
         desc = self._desc(D, fit=True)
         hist: dict = {}
-        self._members = [self._train_member(m, graphs, desc, yz, var, hist) for m in range(self.n_members)]
+        nets = [
+            self._train_member(
+                m,
+                graphs,
+                desc,
+                yz,
+                var,
+                hist,
+                epochs=self.pretrain_epochs,
+                lr=self.lr,
+                warmup=self.warmup,
+                batch_size=self.pretrain_batch_size,
+            )
+            for m in range(self.n_members)
+        ]
+        canon = sorted({Chem.MolToSmiles(Chem.MolFromSmiles(m)) for m in smi})
+        self._pre = {
+            "members": [{k: t.clone() for k, t in n.state_dict().items()} for n in nets],
+            "d_mean": self._d_mean,
+            "d_std": self._d_std,
+            "n_desc": desc.shape[1],
+            "info": {
+                "n_points": len(smi),
+                "epochs": self.pretrain_epochs,
+                "data_sha256": data_sha256,
+                "y_mean": mean,
+                "y_scale": scale,
+                "final_train_loss": float(np.mean([c[-1] for c in hist["train_loss"]])),
+            },
+            "smiles": canon,
+        }
+        self._members = []  # a pretrained model is not a fitted one
         self.history_ = {k: self._mean_curve(v) for k, v in hist.items()}
         return self
+
+    def lineage(self) -> dict | None:
+        """What this model was pretrained on (None when it was not): enough to tie a fine-tuned model to its source."""
+        return None if self._pre is None else dict(self._pre["info"])
+
+    def pretrain_overlap(self, smiles: Sequence[str]) -> int:
+        """How many of `smiles` (canonicalised) are in the pretraining set: nonzero means an evaluation on them is
+        contaminated."""
+        if self._pre is None:
+            return 0
+        seen = set(self._pre["smiles"])
+        return sum(1 for m in smiles if Chem.MolToSmiles(Chem.MolFromSmiles(m)) in seen)
 
     def predict(
         self, F: np.ndarray, D: np.ndarray, smiles: Sequence[str] | None = None
@@ -378,8 +513,8 @@ class NeuralSurrogate:
     def save(self, path: str | Path) -> Path:
         """Write the fitted ensemble (weights, scalers, configuration) to one file; `NeuralSurrogate.load` restores it
         to predict identically."""
-        if not self._members:
-            raise ValueError("nothing to save: the surrogate is not fitted")
+        if not self._members and self._pre is None:
+            raise ValueError("nothing to save: the surrogate is neither fitted nor pretrained")
         config = {k: getattr(self, k) for k in _CONFIG_FIELDS}
         torch.save(
             {
@@ -389,9 +524,10 @@ class NeuralSurrogate:
                 "y_scale": self._y_scale,
                 "d_mean": self._d_mean,
                 "d_std": self._d_std,
-                "n_desc": 0 if not self.use_descriptors else len(self._d_mean),
+                "n_desc": 0 if not self.use_descriptors else len(self._d_mean),  # the encoder's descriptor width
                 "members": [m.state_dict() for m in self._members],
                 "history": self.history_,
+                "pre": self._pre,
             },
             path,
         )
@@ -406,6 +542,7 @@ class NeuralSurrogate:
         self._y_mean, self._y_scale = blob["y_mean"], blob["y_scale"]
         self._d_mean, self._d_std = blob["d_mean"], blob["d_std"]
         self.history_ = blob["history"]
+        self._pre = blob.get("pre")
         for state in blob["members"]:
             net = self._new_net(blob["n_desc"])
             net.load_state_dict(state)
@@ -430,4 +567,9 @@ _CONFIG_FIELDS = (
     "noise_floor",
     "use_descriptors",
     "seed",
+    "pretrain_epochs",
+    "pretrain_batch_size",
+    "finetune_lr",
+    "finetune_warmup",
+    "freeze_encoder",
 )

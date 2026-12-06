@@ -135,6 +135,49 @@ network trains and is calibrated enough to compare (at 20 points its `z_rms` is 
 conservative at 0.59), and that the crossover where it matches the GP on this toy is a few dozen labels. Whether that
 holds for measured absorption maxima is exactly what `replay` on the collaborator's dyes is for.
 
+## Pretraining and multi-fidelity learning
+
+Two ways to spend cheap labels so that few costly ones are needed.
+
+**Multi-fidelity (Δ) learning**, `propose.multifidelity`. `DeltaSurrogate(base=model, parent_smiles=...)` is a
+`Surrogate` that fits `base` on a lower level (`set_lower(smiles, y, sem)`: a cheap method tier) and a delta model on
+`high - base`, predicting `base(x) + delta(x)` with `sd = sqrt(sd_base^2 + sd_delta^2)`. A top-level molecule that has
+a lower label uses the difference of the two labels directly; one that does not uses the base prediction, and the
+base's own uncertainty goes into that point's noise. `chain(levels, model, parent)` stacks cheap -> TDDFT -> lab.
+`levels_from_records` groups `smeltery.excited/1` records by `method_tier.id`, with the measured values as the top
+level. It drops into `GPProposer(surrogate=...)`, `cross_validate` and `replay` unchanged.
+A cross-validation of it holds out top-level points only, so the cheap label stays available for every molecule: that
+is the situation it is for (the cheap tier runs on every candidate), and should be stated when quoting a number.
+
+**Pretraining**, `NeuralSurrogate.pretrain(smiles, y, sem, D)`. Trains the ensemble on a large set; the next `fit`
+starts every member from those weights and fine-tunes on the target set at `finetune_lr` (optionally with the encoder
+frozen, `freeze_encoder`). `propose.labelsets` reads such a set (`load_labels`: canonicalises, merges repeats, drops
+and counts unparseable or non-finite rows, content digest) and `overlap` / `without` find and remove molecules that
+are also in the set you will evaluate on. **smeltery ships no dataset and has not verified any**: obtain a public
+absorption set yourself and check its licence. Pretraining labels must be the same property as the target (λmax of
+the same kind of band); solvent can be supplied as extra columns of `D` but nothing builds them yet.
+
+`tracking.track_pretrain` records a pretraining run (the label set's digest is the run's data; the checkpoint
+`pretrained.pt` is bound by the manifest). `track_fit` and `track_cv` of a pretrained surrogate record `pretrained_on`
+(its set's digest) and `pretrain_overlap_with_data`: how many of the molecules being trained or judged on were in the
+pretraining set. A nonzero count means the evaluation is contaminated; the record says so rather than hiding it.
+
+**What was measured** (synthetic, as above: 78 para-disubstituted benzenes over 12 substituents with an additive
+label; 6 costly labels, 12 test molecules, mean absolute error, 5 seeds; the cheap tier is the same trend with a
+−35 offset and a 0.9 slope, 60 molecules, disjoint from the test set):
+
+| model | mean MAE |
+|---|---|
+| GP on the 6 costly labels | 7.58 |
+| Neural ensemble on the 6 costly labels | 7.54 |
+| Neural ensemble pretrained on the 60 cheap labels, fine-tuned on 6 | 3.13 |
+| GP Δ-model (cheap base + delta on 6) | 1.96 |
+
+On this toy the Δ-model wins because the cheap tier is a smooth, learnable transform of the costly one, which is the
+case it is built for, and pretraining roughly halves the neural error. It is a check that the machinery does what it
+should, not evidence about TDDFT or measured spectra, where the cheap tier's error is not a constant offset (CIS can
+miss the band entirely; see the campaign doc). Whether a tier is a useful base is decided by the calibration step.
+
 ## What the synthetic example shows, and what it does not
 
 `examples/surrogate_replay_synthetic.py` builds 1,005 singly and doubly substituted azobenzenes with made-up
@@ -166,5 +209,5 @@ likelihood; `test_the_gp_is_equivariant_to_the_units_of_the_targets` guards it.
 
 ## Not built
 
-No pretraining or multi-fidelity (Δ-learning) path, no 3D equivariant model, no CLI around these functions,
+No solvent features, no bundled pretraining dataset, no 3D equivariant model, no CLI around these functions,
 and no automated retraining. Those belong with the first neural surrogate, once its needs are known.

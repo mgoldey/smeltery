@@ -303,6 +303,15 @@ def track_run(
     return TrackedRun(run_dir, run_json, digest, mlflow_info["run_id"] if mlflow_info else None), metrics
 
 
+def _lineage(surrogate, eval_smiles: Sequence[str]) -> dict:
+    """What a pretrained surrogate was pretrained on, and how many of the molecules it is being trained or judged on
+    were in that set. A nonzero count means the evaluation is contaminated: the record says so, it does not hide it."""
+    info = surrogate.lineage() if hasattr(surrogate, "lineage") else None
+    if not info:
+        return {}
+    return {"pretrained_on": info, "pretrain_overlap_with_data": surrogate.pretrain_overlap(list(eval_smiles))}
+
+
 # ---- evaluate and track ------------------------------------------------------------------------------------------
 
 
@@ -336,6 +345,7 @@ def track_cv(
             "data_sha256": data_digest(history),
             "n_points": len(scored),
             "parent_smiles": parent_smiles,
+            **_lineage(make_surrogate(), [c.smiles for c in scored]),
             **(extra_data or {}),
         },
         parameters={"k": k, "maximize": maximize, "include_label_noise": True},
@@ -479,6 +489,62 @@ def track_fit(
         data={
             "data_sha256": data_digest(history),
             "n_points": len(scored),
+            "parent_smiles": parent_smiles,
+            **_lineage(surrogate, [c.smiles for c in scored]),
+            **(extra_data or {}),
+        },
+        parameters={},
+        seeds={"surrogate": int(getattr(surrogate, "seed", 0))},
+        compute=compute,
+        arm=arm,
+        sink=sink,
+        artifacts=checkpoint,
+    )
+    return run, surrogate
+
+
+def track_pretrain(
+    root: str | Path,
+    labels,
+    make_surrogate: Callable[[], Surrogate],
+    *,
+    parent_smiles: str,
+    extra_data: dict | None = None,
+    sink: MlflowSink | None = None,
+    arm: str | None = None,
+) -> tuple[TrackedRun, Surrogate]:
+    """Pretrain a surrogate on a `labelsets.LabelSet` as a tracked run: the set's content digest is the run's data (so
+    the fine-tuned model's `lineage` ties back to it), the pretraining loss curve goes to the history sidecar and
+    MLflow,
+    and the pretrained checkpoint (`pretrained.pt`, weights only; load it and `fit`) is written into the run directory.
+    The surrogate must have `pretrain(smiles, y, sem, D, data_sha256=)`. Returns `(run, pretrained surrogate)`."""
+    from .features import featurize, stack
+
+    surrogate = make_surrogate()
+
+    def compute():
+        _, D = stack([featurize(s, parent_smiles) for s in labels.smiles])
+        sem = [float("nan") if e is None else e for e in labels.sem]
+        surrogate.pretrain(labels.smiles, labels.y, sem, D, data_sha256=labels.sha256)
+        curves = dict(getattr(surrogate, "history_", {}) or {})
+        return {
+            "n_points": len(labels),
+            "n_unparseable": labels.n_unparseable,
+            "n_nonfinite": labels.n_nonfinite,
+            "n_duplicates_merged": labels.n_duplicates_merged,
+            **{f"final_{k}": v[-1] for k, v in curves.items() if v},
+        }, curves
+
+    def checkpoint(run_dir: Path):
+        return [surrogate.save(run_dir / "pretrained.pt")]
+
+    run, _ = track_run(
+        root,
+        kind="pretrain",
+        subject=identity(surrogate),
+        data={
+            "data_sha256": labels.sha256,
+            "n_points": len(labels),
             "parent_smiles": parent_smiles,
             **(extra_data or {}),
         },

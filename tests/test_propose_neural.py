@@ -158,7 +158,7 @@ def test_a_checkpoint_round_trips_to_identical_predictions(tmp_path):
     assert np.array_equal(m.predict(F, D, pool)[0], again.predict(F, D, pool)[0])
     assert np.array_equal(m.predict(F, D, pool)[1], again.predict(F, D, pool)[1])
     assert again.history_ == m.history_ and again.hidden == 32
-    with pytest.raises(ValueError, match="not fitted"):
+    with pytest.raises(ValueError, match="neither fitted nor pretrained"):
         _small().save(tmp_path / "x.pt")
 
 
@@ -182,3 +182,97 @@ def test_it_drops_into_the_loop_and_the_evaluation():
     assert len(batch) == 3 and not set(batch) & {c.smiles for c in hist}
     rec = prop.predict_record(batch[0], "lambda_max_nm")
     assert rec["model"]["surrogate"] == "NeuralSurrogate"
+
+
+# ---- pretraining ---------------------------------------------------------------------------------------------------
+
+
+def _para():
+    """Para-disubstituted benzenes over 12 substituents (78 molecules) with an additive label, as `(smiles, effect)`."""
+    from smeltery.propose.labelsets import canonical
+
+    subs = {  # name: (prefix spelling, branch spelling, effect)
+        "F": ("F", "F", 12.0),
+        "Cl": ("Cl", "Cl", -6.0),
+        "Br": ("Br", "Br", -9.0),
+        "Me": ("C", "C", 3.0),
+        "OH": ("O", "O", 7.0),
+        "NH2": ("N", "N", 15.0),
+        "CN": ("N#C", "C#N", 10.0),
+        "OMe": ("CO", "OC", 9.0),
+        "NMe2": ("CN(C)", "N(C)C", 22.0),
+        "Et": ("CC", "CC", 4.0),
+        "SMe": ("CS", "SC", -2.0),
+        "NO2": ("[O-][N+](=O)", "[N+](=O)[O-]", 20.0),
+    }
+    seen, out = set(), []
+    for pa, _, ea in subs.values():
+        for _, bb, eb in subs.values():
+            smi = f"{pa}c1ccc({bb})cc1"
+            if canonical(smi) not in seen:
+                seen.add(canonical(smi))
+                out.append((smi, ea + eb))
+    return out
+
+
+def test_pretraining_helps_a_tiny_target_set_and_records_its_lineage():
+    from smeltery.propose import labelsets as ls
+
+    rows = _para()
+    rng = np.random.default_rng(0)
+    order = rng.permutation(len(rows))
+    pre_rows = [rows[i] for i in order[:60]]  # the big set (a stand-in), disjoint from the target molecules
+    tgt = [rows[i] for i in order[60:]]  # the rest
+    fine, test = tgt[:5], tgt[5:]
+    lab = lambda e: 400.0 + e  # noqa: E731
+    pre = ls.make_labelset([(s, lab(e), None) for s, e in pre_rows])
+    feats = lambda smi: stack([featurize(s, PARENT) for s in smi])  # noqa: E731
+    Fp, Dp = feats(pre.smiles)
+    Ft, Dt = feats([s for s, _ in fine])
+    Fq, Dq = feats([s for s, _ in test])
+    kw = dict(hidden=48, ffn_hidden=48, epochs=60, pretrain_epochs=150, n_members=3, warmup=3)
+    scratch = NeuralSurrogate(**kw).fit(Ft, Dt, [lab(e) for _, e in fine], None, [s for s, _ in fine])
+    pretrained = NeuralSurrogate(**kw)
+    pretrained.pretrain(pre.smiles, pre.y, pre.sem, Dp, data_sha256=pre.sha256)
+    assert pretrained.lineage()["n_points"] == len(pre) and pretrained.lineage()["data_sha256"] == pre.sha256
+    pretrained.fit(Ft, Dt, [lab(e) for _, e in fine], None, [s for s, _ in fine])
+    truth = np.array([lab(e) for _, e in test])
+    err = lambda m: np.abs(m.predict(Fq, Dq, [s for s, _ in test])[0] - truth).mean()  # noqa: E731
+    assert err(pretrained) < 0.7 * err(scratch)
+    assert pretrained.pretrain_overlap([s for s, _ in pre_rows[:3]]) == 3
+    assert pretrained.pretrain_overlap([s for s, _ in test]) == 0
+
+
+def test_a_pretrained_checkpoint_round_trips_before_and_after_fine_tuning(tmp_path):
+    pool, F, D, y = _data(14)
+    m = _small(epochs=10, pretrain_epochs=10)
+    m.pretrain(pool, y, None, D)
+    again = NeuralSurrogate.load(m.save(tmp_path / "pre.pt"))  # pretrained, not fitted
+    assert again.lineage() == m.lineage() and again.pretrain_overlap(pool[:2]) == 2
+    a = m.fit(F[:8], D[:8], y[:8], None, pool[:8])
+    b = again.fit(F[:8], D[:8], y[:8], None, pool[:8])
+    assert np.array_equal(a.predict(F, D, pool)[0], b.predict(F, D, pool)[0])  # same start, same fine-tune
+    fitted = NeuralSurrogate.load(a.save(tmp_path / "ft.pt"))
+    assert fitted.lineage() == a.lineage() and np.array_equal(fitted.predict(F, D, pool)[0], a.predict(F, D, pool)[0])
+
+
+def test_the_frozen_encoder_does_not_move():
+    import torch
+
+    pool, F, D, y = _data(14)
+    m = _small(epochs=8, pretrain_epochs=8, freeze_encoder=True, n_members=1)
+    m.pretrain(pool, y, None, D)
+    before = {k: v.clone() for k, v in m._pre["members"][0].items()}
+    m.fit(F[:8], D[:8], y[:8], None, pool[:8])
+    after = m._members[0].state_dict()
+    assert torch.equal(before["w_in.weight"], after["w_in.weight"]) and torch.equal(
+        before["w_out.weight"], after["w_out.weight"]
+    )
+    assert not torch.equal(before["ffn.3.weight"], after["ffn.3.weight"])  # the head did train
+
+
+def test_pretrain_needs_descriptors_unless_told_otherwise():
+    pool, F, D, y = _data(10)
+    with pytest.raises(ValueError, match="descriptor"):
+        _small().pretrain(pool, y)
+    _small(use_descriptors=False, pretrain_epochs=3).pretrain(pool, y)

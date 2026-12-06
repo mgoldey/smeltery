@@ -170,3 +170,25 @@ def test_a_neural_training_run_stores_curves_and_a_checkpoint_bound_by_the_manif
     names = [a.path for a in sink.client.list_artifacts(run.mlflow_run_id)]
     assert "model.pt" in names
     assert len(sink.client.get_metric_history(run.mlflow_run_id, "train_loss")) == 12
+
+
+def test_pretraining_and_fine_tuning_are_tied_by_lineage_and_contamination_is_recorded(tmp_path, sink):
+    pytest.importorskip("torch")
+    from smeltery.propose import labelsets as ls
+    from smeltery.propose.neural import NeuralSurrogate
+
+    pool = _pool()
+    big = ls.make_labelset([(s, _label(s), None) for s in pool[:12]])
+    make = lambda: NeuralSurrogate(hidden=16, ffn_hidden=16, n_members=2, epochs=6, pretrain_epochs=6, warmup=2)  # noqa: E731
+    prun, pre = tr.track_pretrain(tmp_path / "runs", big, make, parent_smiles=PARENT, sink=sink)
+    prec = schema.read(prun.run_dir)
+    assert prec.family.startswith("pretrain:") and (prun.run_dir / "pretrained.pt").exists()
+    assert any(d.sha256 == big.sha256 for d in prec.data)  # the run's data IS the label set's digest
+    assert "pretrained.pt" in (prun.run_dir / "attestation" / "digests.json").read_text()
+    loaded = NeuralSurrogate.load(prun.run_dir / "pretrained.pt")
+    hist = [
+        ScoredCandidate(smiles=s, name=s, score=_label(s), uncertainty=1.0, n_poses=3, iteration=0) for s in pool[8:16]
+    ]  # four of these were in the pretraining set
+    frun, _ = tr.track_fit(tmp_path / "runs", hist, lambda: loaded, parent_smiles=PARENT, sink=sink)
+    data = schema.read(frun.run_dir).ext[tr.SCHEMA_EXT]["data"]
+    assert data["pretrained_on"]["data_sha256"] == big.sha256 and data["pretrain_overlap_with_data"] == 4
