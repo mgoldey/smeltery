@@ -15,20 +15,28 @@ defensible (see "Order of work").
 
 ## Method tier
 
-Measured here, one vacuum conformer, 4 threads, `n_roots=6`, trans-azobenzene (24 atoms; literature π→π* ≈ 320 nm,
-which is my recollection of the literature, not a number checked in this repo):
+Measured here, one vacuum conformer, 4 threads, `n_roots=6`. Trans-azobenzene (24 atoms) has a literature π→π* near
+320 nm, which is my recollection and not a number checked in this repo:
 
-| preset | wall time | λmax | f | S1 (eV) |
-|---|---|---|---|---|
-| `cis-sto3g` | 2.3 s | none in window | – | 3.32 (f 0.007) |
-| `tda-b3lyp-svp` | 24 s | 288 nm | 0.13 | 3.06 (f 0.040) |
-| `tda-camb3lyp-svp` | 38 s | 252 nm | 0.33 | 3.17 (f 0.021) |
+| preset | molecule | wall time | λmax | f | S1 (eV) |
+|---|---|---|---|---|---|
+| `cis-sto3g` | azobenzene | 2.3 s | none in window | – | 3.32 (f 0.007) |
+| `tda-b3lyp-svp` | azobenzene | 24 s | 288 nm | 0.13 | 3.06 (f 0.040) |
+| `tda-camb3lyp-svp` | azobenzene | 38 s | 252 nm | 0.33 | 3.17 (f 0.021) |
+| `cis-sto3g` | push-pull azo (`CN(C)c1ccc(N=Nc2ccc([N+](=O)[O-])cc2)cc1`, 32 atoms) | 6.8 s | 374 nm | 0.01 | 3.32 (f 0.012) |
+| `tda-b3lyp-svp` | push-pull azo | 78 s | 483 nm | 0.16 | 2.57 (f 0.164) |
+| `tda-camb3lyp-svp` | push-pull azo | 133 s | 316 nm | 0.25 | 3.10 (f 0.089) |
+
+For the push-pull dye I recall a visible absorption in the mid-400s nm in common solvents (from memory, not checked
+here), so TDA-B3LYP's 483 nm is plausible for a vacuum calculation and CAM-B3LYP's 316 nm is far too blue (it also
+moves S1 from 2.57 eV, the bright charge-transfer state, to 3.10 eV).
 
 - **`cis-sto3g` is a plumbing tier only.** CIS pushes the π→π* band out of the 250–1000 nm window, so λmax is NaN.
   Use it for tests and dry runs, never for labels.
 - **Start with `tda-b3lyp-svp`, and include `tda-camb3lyp-svp` in the calibration, not instead of it.** The
-  range-separated functional is the usual advice for charge-transfer bands, but on azobenzene it was further from the
-  literature value than B3LYP (252 vs 288 nm). One molecule is not evidence about the series; the calibration step is.
+  range-separated functional is the usual advice for charge-transfer bands, but it was further from the literature
+  value than B3LYP on both dyes (252 vs 288 nm on azobenzene; 316 vs 483 nm on the push-pull dye). Two molecules in
+  vacuum are not evidence about the series; the calibration step is.
 - Both TDA variants run on a single vacuum conformer here. Solvent and conformer averaging are not modelled beyond
   the unweighted ETKDG/MMFF conformer mean, and each moves an azo band by tens of nm.
 - A dark S1 below a bright band is the normal case (azobenzene's n→π*), which is why the tier records `S1_eV`/`f_S1`
@@ -58,10 +66,11 @@ Recommendations:
 
 - **Substituent palette that spans the push–pull axis:** donors `OMe`, `Me`, `NH2`, `OH`; acceptors `CN`, `CF3`, `F`,
   `Cl`. This is a Hammett-style spread chosen for chemistry, not tuned; add `NMe2`/`NO2` if the parent lacks them.
-- **Start with the full CH scan on the chromophore model, then narrow.** The only B3LYP timing so far is
-  azobenzene (24 s per conformer on 4 threads). The push-pull parent is larger, so its cost is not yet measured and
-  32 analogues × 3 conformers should be timed on it before committing to the full sweep. Narrow to the
-  donor/acceptor-adjacent sites once the first labels show where λmax actually moves.
+- **Start with the full CH scan on the chromophore model, then narrow, and mind the cost.** On the push-pull
+  parent TDA-B3LYP takes 78 s per conformer on 4 threads, so 32 analogues × 3 conformers is about 7,500 s, roughly
+  two hours of wall time (CAM-B3LYP: about 3.5 hours). That is fine for one sweep and too slow to repeat every loop
+  iteration on one machine, so use `n_conformers=1` for exploration and narrow to the donor/acceptor-adjacent sites
+  (8–16 analogues) once the first labels show where λmax actually moves.
 - **Model the chromophore, not the whole quencher.** A BHQ-type molecule carries a linker for oligo attachment: cap it
   (hydroxyethyl → methyl/ethyl) for the calculation, and exclude the attachment atom from `site_smarts` so no
   analogue changes the part the lab cannot change. Cost grows steeply with atom count.
