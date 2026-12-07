@@ -711,6 +711,11 @@ TIER_PLAN: dict[str, Reach] = {
         ),
     ),
     "qmmm": Reach("library", _qmmm_engine_gap, note="tests/data/gly3_ff14sb.json supplies the MM parameters"),
+    # The other pairing scheme: every candidate keeps its OWN conformer and pose k is one shared rigid
+    # motion of all of them, so no common core is needed. `smeltery run` selects it with [given_poses]
+    # (the CDK8 case in docs/methods.md), but the golden CLI trace uses the core-copying [poses], so here
+    # it is reached from the library on two tiny molecules that share no core.
+    "given_poses": Reach("library", note="methane and ammonia: no common core, paired by a shared motion"),
 }
 
 #: Sub-paths of a reached tier that the smoke test does NOT exercise, with the reason (reviewed, not silent).
@@ -763,6 +768,32 @@ def run_library_tiers() -> None:
         # E_d3 is geometry-only and must stay OUT of dE_int, so the two cannot be the same number.
         assert np.isfinite([c.per_pose["dE_int"], c.per_pose["E_d3"]]).all()
         assert c.per_pose["dE_int"][0] != c.per_pose["E_d3"][0]
+
+    if TIER_PLAN["given_poses"].needs() is None:
+        # Two molecules with NO common core (methane, ammonia): PairedPoses would refuse this pair, while
+        # a shared rigid motion places both. The anchor is that nothing is copied between them -- each
+        # keeps its own pose 0 -- and that both ensembles come out the same length, index-aligned, which
+        # is the contract funnel.paired_delta pairs on.
+        from smeltery.methods.given_poses import SharedMotionPoses
+
+        meth = Pose(
+            ("C", "H", "H", "H", "H"),
+            np.array(
+                [[0.0, 0.0, 0.0], [0.63, 0.63, 0.63], [-0.63, -0.63, 0.63], [-0.63, 0.63, -0.63], [0.63, -0.63, -0.63]]
+            ),
+        )
+        amm = Pose(
+            ("N", "H", "H", "H"),
+            np.array([[0.0, 0.0, 0.0], [0.94, 0.0, -0.33], [-0.47, 0.81, -0.33], [-0.47, -0.81, -0.33]]),
+        )
+        p, a = Candidate("parent", "C"), Candidate("a", "N")
+        tier = SharedMotionPoses({"parent": meth, "a": amm}, n_poses=3, seed=5)
+        run_checked(tier, [p, a], {"parent": p})
+        assert len(p.poses) == len(a.poses) == 3, "both ensembles must be the same length, index-aligned"
+        assert tier.scaffold_maps == {}, "no core is copied, so no scaffold map is recorded"
+        assert tier.settings()["pairing"] == "shared_rigid_motion"
+        np.testing.assert_allclose(p.poses[0].coords_ang, meth.coords_ang)  # pose 0 is the given conformer
+        np.testing.assert_allclose(a.poses[0].coords_ang, amm.coords_ang)
 
     if TIER_PLAN["designability"].needs() is None:
         # Descriptors from the SMILES alone, so no pose tier is needed. Pairing a molecule with ITSELF
