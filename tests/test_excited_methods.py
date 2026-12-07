@@ -247,6 +247,26 @@ def test_delta_scf_collapse_and_nonconvergence_name_the_conformer(fake):
 
 
 @pytest.mark.parametrize(
+    ("functional", "solver", "missing"),
+    [(None, "run_uhf", "dm0 and mom_reference"), ("b3lyp", "run_uks", "mom_reference"), ("b3lyp", None, "run_uks")],
+)
+def test_delta_scf_refuses_a_ferric_without_its_keywords_before_any_scf(fake, functional, solver, missing):
+    # rc10's run_uhf takes neither keyword and it has no run_uks; rc12's run_uks lacks mom_reference.
+    calls = fake()
+    f = sys.modules["ferric"]
+    f.__version__ = "0.1.0rc10"
+    if solver is None:
+        del f.run_uks
+    elif missing == "mom_reference":
+        f.run_uks = lambda mol, basis, functional=None, dm0=None: None
+    else:
+        f.run_uhf = lambda mol, basis, max_iter=None: None
+    with pytest.raises(ExcitedStateError, match=f"delta-scf failed: .*{missing}.*0.1.0rc10"):
+        ExcitedStates(method="delta-scf", functional=functional).run([_cand()])
+    assert calls == []
+
+
+@pytest.mark.parametrize(
     ("name", "ferric_method"), [("cis", "tda"), ("rpa", "casida"), ("tda", "tda"), ("casida", "casida")]
 )
 def test_linear_response_methods_call_run_tddft_with_ferrics_method(fake, name, ferric_method):

@@ -58,6 +58,7 @@ A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `b
 - Its own guards: an unparseable SMILES or a failed embedding raises `ExcitedStateError`; a conformer whose ferric solve fails raises `ExcitedStateError` naming that conformer.
 - It passes the SMILES' net formal charge to ferric and a multiplicity of 1, so it scores a closed-shell singlet at that charge; ferric refuses an odd electron count.
 - `delta-scf` raises `ExcitedStateError` for an SCF that does not converge and for a mixed state that collapsed to the ground state.
+- `delta-scf` raises `ExcitedStateError` before any SCF when the installed ferric's open-shell solver does not take `dm0` and `mom_reference`. ferric 0.1.0rc10, the version uv.lock pins, has neither on `run_uhf` and no `run_uks`. 0.1.0rc12 runs HF ΔSCF; its `run_uks` has no `mom_reference`, so DFT ΔSCF needs a later ferric.
 
 ## Systematic floor
 

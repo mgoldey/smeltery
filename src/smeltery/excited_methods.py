@@ -14,6 +14,7 @@ UHF/UKS solvers with MOM against the starting orbitals. No RDKit, and ferric onl
 
 from __future__ import annotations
 
+import inspect
 from dataclasses import dataclass
 
 import numpy as np
@@ -245,6 +246,27 @@ def _converged(res, what: str) -> None:
         raise DeltaScfError(f"the {what} SCF did not converge")
 
 
+def _open_shell_solver(ferric, name: str):
+    """`ferric.<name>`, refused unless it takes the `dm0` start density and `mom_reference` that ΔSCF needs.
+
+    ferric 0.1.0rc10 (uv.lock's pin) has neither keyword and no `run_uks`; 0.1.0rc12 has both on `run_uhf` but
+    `run_uks` lacks `mom_reference`. Checked before the ground-state SCF, so a ferric without them fails at once."""
+    version = getattr(ferric, "__version__", "unknown")
+    fn = getattr(ferric, name, None)
+    if fn is None:
+        raise DeltaScfError(f"ΔSCF needs ferric.{name}, which ferric {version} does not have")
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return fn
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        return fn
+    missing = [k for k in ("dm0", "mom_reference") if k not in params]
+    if missing:
+        raise DeltaScfError(f"ΔSCF needs ferric.{name} to take {' and '.join(missing)}; ferric {version} does not")
+    return fn
+
+
 def run_delta_scf(
     ferric,
     xyz: str,
@@ -259,6 +281,7 @@ def run_delta_scf(
     Ground: `run_rhf` (functional None) or `run_dft`. Mixed (multiplicity 1) and triplet (multiplicity 3):
     `run_uhf` / `run_uks` from `delta_scf_start_densities`, with `mom_reference="initial"` so MOM holds the starting
     occupation from the first iteration."""
+    solve = _open_shell_solver(ferric, "run_uhf" if functional is None else "run_uks")
     mol = ferric.Molecule.from_xyz_string(xyz, charge=charge)
     nelec = int(ferric.AoIntegrals(mol, basis).nelec)
     if nelec % 2:
@@ -269,8 +292,8 @@ def run_delta_scf(
 
     def open_shell(m, dm0):
         if functional is None:
-            return ferric.run_uhf(m, basis, dm0=dm0, mom_reference="initial")
-        return ferric.run_uks(m, basis, functional=functional, dm0=dm0, mom_reference="initial")
+            return solve(m, basis, dm0=dm0, mom_reference="initial")
+        return solve(m, basis, functional=functional, dm0=dm0, mom_reference="initial")
 
     mixed = open_shell(mol, starts["mixed"])
     _converged(mixed, "mixed-state")
