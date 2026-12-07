@@ -1,13 +1,11 @@
 # The pinned compatible set of ferric, smeltery and attestation (roadmap 46; docs/compatibility.md#the-pinned-stack,
 # docs/superpowers/specs/2026-11-20-compat-matrix-design.md).
 #
-# TWO environments, because no single one can hold all three today. Both sides now agree on mcp (2.3.0: smeltery's
-# `mcp` extra needs >=2.3, attestation pins ==2.3.0 since 8c67578); the ONE remaining conflict is attestation-schema:
-#   * smeltery's `attestation` extra caps attestation-schema below 0.2 (0.2.0 is not on PyPI yet);
-#   * attestation at the pinned rev requires attestation-schema>=0.2.0.
-# No version satisfies both, so attestation runs in its own environment and the two share only the run directory --
-# the arrangement the `cross-server` CI job already tests. Once attestation-schema 0.2.0 is on PyPI and the extra
-# admits it, the two environments can become one.
+# TWO environments, still. Both sides agree on mcp (2.3.0: smeltery's `mcp` extra needs >=2.3, attestation pins
+# ==2.3.0) and, since attestation-schema 0.3.0 reached PyPI (2026-12-07), on attestation-schema too: smeltery's
+# `attestation` extra admits >=0.3.0,<0.4 and attestation 0.5.1 requires >=0.3.0. Nothing now forces them apart, but
+# attestation still runs in its own environment and the two share only the run directory -- the arrangement the
+# `cross-server` CI job tests and the one the stack documents (docs/stack.md). Merging them is a separate change.
 #
 # How each pin is verified (tests/test_compat_stack.py, plus the `stack` CI job):
 #   * every [smeltery-env.pins] version equals uv.lock's, so EVERY `uv sync` job in .github/workflows/test.yml
@@ -19,7 +17,7 @@
 # constraints, and let CI run. docs/compatibility.md shows which other ferric versions pass.
 
 schema = 1
-updated = "2026-11-20"
+updated = "2026-12-07"
 
 [smeltery-env]
 python = ">=3.11,<3.13"
@@ -33,9 +31,9 @@ source = "pypi"
 why = "what uv.lock pins and every CI job runs; 0.1.0rc11 and 0.1.0rc12 also pass the compatibility matrix"
 
 [smeltery-env.pins.attestation-schema]
-version = "0.1.0"
+version = "0.3.0"
 source = "pypi"
-why = "the only release on PyPI; the `attestation` extra caps <0.2 (0.2.0, with attestation.dataset/1, is unreleased)"
+why = "the `attestation` extra's floor: the first release on PyPI with attestation.dataset/1 and attestation.heartbeat/1"
 
 [smeltery-env.pins.mcp]
 version = "2.3.0"
@@ -44,10 +42,10 @@ why = "the `mcp` extra's floor is >=2.3 (mcp.server.mcpserver.MCPServer)"
 
 [attestation-env]
 python = ">=3.12"
-# attestation from git at a full commit, not PyPI: PyPI's attestation 0.5.0 (2026-10-06) predates the ledger's
-# core-record reader and runs.status, which read what smeltery writes; the repository's v0.5.1 tag points at a commit
-# whose pyproject still says 0.5.0, and nothing newer is on PyPI. attestation-schema 0.2.0 and mcp come from that
-# commit's own requirements (a git install builds the schema from the same checkout).
-attestation = { source = "git", url = "https://github.com/mgoldey/attestation", rev = "8c67578802d51f772fc526faea58b2b5aec834f2", version = "0.5.1" }
-attestation-schema = { source = "git (same checkout)", version = "0.2.0" }
+# attestation from git at a full commit: the release commit of attestation 0.5.1 and attestation-schema 0.3.0 (tags
+# v0.5.1 and schema-v0.3.0, both on PyPI 2026-12-07). 0.5.1 is the first PyPI release whose ledger reads core records
+# and whose runs.status reads state.json and heartbeat.json, which smeltery writes. attestation-schema and mcp come from
+# that commit's own requirements (a git install builds the schema from the same checkout).
+attestation = { source = "git", url = "https://github.com/mgoldey/attestation", rev = "3a554f5060425f97a963e62c311fa0e1a9ff09dc", version = "0.5.1" }
+attestation-schema = { source = "git (same checkout)", version = "0.3.0" }
 mcp = { source = "pypi", version = "2.3.0", why = "attestation pins mcp==2.3.0 at this rev, the same mcp as smeltery-env" }

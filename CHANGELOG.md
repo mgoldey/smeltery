@@ -7,6 +7,13 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+### Changed
+- The `attestation` extra moves to attestation-schema 0.3.0 (`>=0.3.0,<0.4`, was `>=0.1.0,<0.2`), published on PyPI
+  2026-12-07 with attestation 0.5.1. It is the first release on PyPI with attestation.dataset/1, so `smeltery export
+  dataset` works from a plain install and tests/test_dataset_record.py no longer skips in CI, and it carries the draft
+  attestation.heartbeat/1 sidecar the job runners can write. compat/stack.toml and compat/constraints.txt pin 0.3.0, and
+  the stack's attestation moves to the 0.5.1 release commit (3a554f5).
+
 ### Added
 - `smeltery floor measure RESULTS... [--models A B] [--json OUT] [--provisional]` (`smeltery.floor_measure`,
   docs/superpowers/specs/2026-11-28-measure-field-floor-design.md): the charge-model sensitivity floor of the paired

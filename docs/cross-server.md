@@ -73,11 +73,10 @@ there.
 
 ## Why attestation comes from git in CI
 
-PyPI's `attestation` is 0.5.0 (2026-10-06), which is older than both pieces this test needs: the ledger's
-core-record reader and `runs.status`. attestation main also requires `attestation-schema>=0.2.0`, and PyPI has only
-0.1.0, so even a newer attestation from the index would not resolve. A git install builds both from the same
-checkout. The job tracks `main` on purpose, because it exists to check that the two repositories' heads still fit
-together. Set `ATTESTATION_REF` in the job to pin a tag once a release with both pieces is on PyPI. The install
+attestation 0.5.1 and attestation-schema 0.3.0 reached PyPI on 2026-12-07, the first releases with both pieces this
+test needs: the ledger's core-record reader and `runs.status`. The job still installs from git, because it exists to
+check that the two repositories' heads still fit together, so it tracks `main` on purpose. The `stack` job pins the
+release commit instead (compat/stack.toml). Set `ATTESTATION_REF` in this job to pin a tag. The install
 uses `uv tool install`, which creates a separate environment with its own Python (>= 3.12, attestation's floor,
 while smeltery's CI runs 3.11). A job step asserts that `attestation` is not importable from smeltery's
 environment.

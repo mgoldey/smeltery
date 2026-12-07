@@ -70,8 +70,8 @@ uv pip install -c https://raw.githubusercontent.com/mgoldey/smeltery/$REF/compat
 ```
 
 attestation is NOT installed into that environment: it runs in its own (Python >= 3.12), at the commit
-`compat/stack.toml` pins, because no single environment can hold both today (stack.toml says why, per
-member):
+`compat/stack.toml` pins. Since attestation-schema 0.3.0 reached PyPI nothing forces the two apart, but
+the stack keeps them separate and shares only the run directory (stack.toml says why, per member):
 
 ```sh
 uv tool install --python 3.12 'git+https://github.com/mgoldey/attestation@<[attestation-env] rev>'
