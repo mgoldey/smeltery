@@ -131,4 +131,4 @@ def test_no_extra_requires_an_unpublished_or_direct_url_dependency():
 
 def test_the_attestation_extra_is_the_pypi_release_capped_below_the_next_pre_1_0_minor():
     extras = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["optional-dependencies"]
-    assert extras["attestation"] == ["attestation-schema>=0.1.0,<0.2"]
+    assert extras["attestation"] == ["attestation-schema>=0.3.0,<0.4"]
