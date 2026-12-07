@@ -176,6 +176,11 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   workflow's start and close times to settle. `ext["smeltery.job"]` is `{backend, job_id, stages_completed}`: the
   message lives in `state.json` only. Without `flock` (Windows) state writes are refused. Docs: `docs/jobs.md`.
 
+### Fixed
+- A Temporal campaign job's `state.json` is written before its workflow starts. A worker that picked the workflow up
+  first found no job, so `campaign_begin` skipped submitted -> running and the history read submitted -> failed (or
+  complete). A workflow that fails to start takes the state away again, so the directory can be submitted again.
+
 ## [0.1.0] - 2026-11-09
 
 The first release with the migrated tiers (#31). Everything below landed since 0.0.1.
