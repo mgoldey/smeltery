@@ -110,11 +110,11 @@ wheels = [
 
 [[package]]
 name = "attestation-schema"
-version = "0.1.0"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/75/37/ce2a4ea2e62731b28c8dfb8ce066d189e5cf31f74b4da0386e8578775232/attestation_schema-0.1.0.tar.gz", hash = "sha256:4cb5818285ca9e956e87ba84104531908abe4847f3d8f4d26836d596e70436cd", size = 49615, upload-time = "2026-11-19T18:02:01.207Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a7/77/72c113338ada0347f9824555e230b95b325f833dde037eff4f57d58d54cd/attestation_schema-0.3.0.tar.gz", hash = "sha256:9581ac302c99f97b17e585f12941a248706c4dea719d199254e079402d98b626", size = 144644, upload-time = "2026-12-07T16:58:15.352Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/05/a8/3620191cc23e1d024524cab8f3b17d5a3324d2eb50a280080a6723bdfea2/attestation_schema-0.1.0-py3-none-any.whl", hash = "sha256:6e83a09c00b418fc065beee22efdde5a0e05c43c7e5379d81123ff5059f92de1", size = 37901, upload-time = "2026-11-19T18:01:59.41Z" },
+    { url = "https://files.pythonhosted.org/packages/31/78/2557ade312bc70d3d6cc1221f80dbf9d4b7ca4aa6cc19d9b729f14298500/attestation_schema-0.3.0-py3-none-any.whl", hash = "sha256:8d8fe084732c39e6527a76c4a0d95467c36bcfbb5f76e22d649b7a97dbafc7cb", size = 99880, upload-time = "2026-12-07T16:58:13.919Z" },
 ]
 
 [[package]]
@@ -619,17 +619,21 @@ wheels = [
 
 [[package]]
 name = "ferric"
-version = "0.1.0rc10"
+version = "0.1.0rc12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "gemmi" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/68/f1/ebba4a0bef15a95bcfa7e92105c6fc1626645f23f717f3b8f3ba9eb6ed65/ferric-0.1.0rc10.tar.gz", hash = "sha256:41260b7b91ae656e193886ec89b80550fee655c2c4ac3288218cdeb8e3703e5d", size = 14608729, upload-time = "2026-11-06T16:44:55.675Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fa/f6/9f121b2d7f37f4d1d779cd2fd12c5991e40e298ae1fe268919811ff259f7/ferric-0.1.0rc12.tar.gz", hash = "sha256:c3d720920eca1340c9a8c10e90b8b6236f56fe9bedc7912458a61c77f3a55536", size = 16463213, upload-time = "2026-11-16T22:51:13.823Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/36/84/de85a28af159b7b82ca78a73bccec9aca4ffe05400e7009975a4963dcbba/ferric-0.1.0rc10-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:b8d45a7dcbe9b2b26ad85bd3a8c132687f90aa918e65c8c70b2a7374993e2c40", size = 102736719, upload-time = "2026-11-06T16:44:41.531Z" },
-    { url = "https://files.pythonhosted.org/packages/20/cf/a1bb0f0c7f0643f05ecc2a91466e38d8be8e55a2cc37b7b28fc7dc3c98ed/ferric-0.1.0rc10-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:d86820a90ba7de756a336957e8086f9542bad1da93d176f1de48f5dd698f5f66", size = 102733453, upload-time = "2026-11-06T16:44:47.13Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/47/797b6d8ba9c5ad0de1442519e2986e93c79ea72a81055de9a3a9332df7c6/ferric-0.1.0rc12-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:8d4d5f5a1126dbed3ef816a82cbbb2a12601eba6cfdda7ae895b4ac73fc0a474", size = 91368487, upload-time = "2026-11-16T22:50:32.822Z" },
+    { url = "https://files.pythonhosted.org/packages/80/30/a92bdec742dceb90693468b9f84a92cc947e438b8572d89a880a461928d2/ferric-0.1.0rc12-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:47cf414b55d8d1015d8321c41d712d798cc1256b08f17fedaaedea4ee801c501", size = 103615485, upload-time = "2026-11-16T22:50:37.609Z" },
+    { url = "https://files.pythonhosted.org/packages/48/2b/1eeeae0f3ebdec68dd5e22eea4b057174c87eb2159f7e91327ccb8dd7712/ferric-0.1.0rc12-cp311-cp311-win_amd64.whl", hash = "sha256:46cf584d8e02a6abcdb9955dd96a61d596e6598073ecdd3fc4e3fd707f55c362", size = 91888010, upload-time = "2026-11-16T22:50:42.175Z" },
+    { url = "https://files.pythonhosted.org/packages/4a/96/7617d2689e153dbe99364193cf37abc05f95c85a8e479dcc10166bfeae66/ferric-0.1.0rc12-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:eb1653616156f449615ccbe554bcae1580b72afdd1131906517a0ef0932c130d", size = 91357821, upload-time = "2026-11-16T22:50:46.47Z" },
+    { url = "https://files.pythonhosted.org/packages/6f/3a/c6f42aff0f415cb5fe0e666cbadae9862d1ac48b284838f425ca2228c969/ferric-0.1.0rc12-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:8f2e3ee5f06c3a96e153a6e01b5d81d5c3187dee381785a73b2b9b5e6accd692", size = 103605303, upload-time = "2026-11-16T22:50:52.031Z" },
+    { url = "https://files.pythonhosted.org/packages/06/fc/fa8f538f2d36d6a183f114cbb07f8318cd7a5e2c9a3e63c34feb31c42a58/ferric-0.1.0rc12-cp312-cp312-win_amd64.whl", hash = "sha256:aaab7469bc98e64a9cb196d449f98c9779380abe0852c6b26c7d1c8a0a1789e5", size = 91888382, upload-time = "2026-11-16T22:50:57.092Z" },
 ]
 
 [[package]]
@@ -2699,7 +2703,7 @@ requires-dist = [
     { name = "aimnet", marker = "extra == 'aimnet2'", specifier = ">=0.2.0" },
     { name = "anywidget", marker = "extra == 'desktop'", specifier = ">=0.11" },
     { name = "anywidget", marker = "extra == 'gui'", specifier = ">=0.11" },
-    { name = "attestation-schema", marker = "extra == 'attestation'", specifier = ">=0.1.0,<0.2" },
+    { name = "attestation-schema", marker = "extra == 'attestation'", specifier = ">=0.3.0,<0.4" },
     { name = "fastapi", marker = "extra == 'bench'", specifier = ">=0.120" },
     { name = "ferric", specifier = ">=0.1.0rc10" },
     { name = "gemmi", marker = "extra == 'docking'" },
