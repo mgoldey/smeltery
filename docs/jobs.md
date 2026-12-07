@@ -154,6 +154,25 @@ Every terminal record carries the job's `run_id`, `family`, `arm` (the submitter
   its digest and whether it was reused (read from `RUN_DIR/stages.partial.jsonl`, below), or null when the run left
   no stage log (a Temporal job of the old `PipelineRunWorkflow` type; `CampaignRunWorkflow` logs its stages too).
 
+### `heartbeat.json`
+
+`state.json` changes only on a transition, so a job hours into its measurement looks the same as a hung one. Since
+attestation-schema 0.3.0 a running job also has `RUN_DIR/attestation/heartbeat.json` (`attestation.heartbeat/1`, a
+draft sidecar), written by `smeltery.liveness` through the schema's `HeartbeatWriter` from the process doing the work,
+in both backends:
+
+- a first beat when the job moves to running (the local runner, or the Temporal `campaign_begin` activity);
+- a beat as each SCF line is logged (a plain run's `calcs.partial.jsonl`, a Temporal activity's `calcs.jsonl`), with
+  `step` = the SCF lines this process has logged for the job;
+- a beat as each stage completes (`stages.partial.jsonl`).
+
+Writes are throttled to one per 15 s and never raise. The process removes its own beat when it is done with the job
+(the local runner after the run, the Temporal `campaign_settle` activity); a beat another worker wrote is left, and
+`attest runs status` reads beats only for jobs in flight. There is no timer thread: an old beat means the run has not
+reached its next SCF or stage, which during one long SCF is expected, so it is evidence, never a verdict. A plain
+`smeltery run --out OUT` (no `state.json`) gets no heartbeat. `attest runs status` uses a fresh beat as its
+`idle_basis` and reports `pid_alive`; `attest runs watch` reports `went_stale` / `resumed` / `died` from it.
+
 ## Resumability: resubmitting reuses completed stages
 
 A local job runs `smeltery run ... --stage-cache ROOT/.smeltery/stages`: resubmitting an identical campaign (into a
