@@ -650,8 +650,8 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
         "--direction",
         choices=("min", "max"),
         default=None,
-        help="whether lower or higher --quantity is better (default: the quantity's known direction; required for "
-        "a quantity without one, e.g. lambda_max_nm)",
+        help="whether lower or higher --quantity is better (default: the quantity's known direction; a quantity "
+        "without one is MINIMISED, so for a wavelength such as lambda_max_nm you usually want --target-value)",
     )
     goal.add_argument(
         "--target-value",
