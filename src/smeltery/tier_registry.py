@@ -26,6 +26,7 @@ TIER_MODULES: tuple[str, ...] = (
     "smeltery.tiers",
     "smeltery.docking.tier",
     "smeltery.scoring",
+    "smeltery.methods.given_poses",
 )
 
 #: The methods and the attribute that make a class a tier (the `Tier` protocol).

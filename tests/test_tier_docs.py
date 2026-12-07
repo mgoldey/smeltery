@@ -122,6 +122,8 @@ FACTORIES = {
     "docking": lambda cls: cls(_FakeDockingProvider()),
     "rescoring": lambda cls: _rescoring(),
     "qmmm": _qmmm,
+    # `given_poses` takes the supplied poses it is to place; `seed` has no default (a run states its motion).
+    "given_poses": lambda cls: cls({}, seed=1),
 }
 
 

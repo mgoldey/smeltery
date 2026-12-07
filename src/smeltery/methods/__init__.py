@@ -16,6 +16,8 @@ Slots with a hook protocol, consulted by `smeltery.planning.build_plan` / `run_p
 config and its `hook` is set (a builtin with `hook=None` keeps its own code path in `smeltery.planning`):
 
 * `pose_source`: `PoseSource.parent_poses(cfg, parent, ctx)` gives the parent's poses; analogues are paired to them.
+* `candidate_poses`: `CandidatePoses.candidate_poses(cfg, candidates, parent, ctx)` gives the pose stage for EVERY
+  candidate, replacing the common-core pairing (`[given_poses]`); no pairing stage runs after it.
 * `field_source`: `FieldSource.field(cfg, parent, ctx)` gives the point charges.
 * `measure`: `Measure.tier(cfg)` gives the dE_int tier.
 * `analysis`: `Analysis.run(plan, rec, ctx)` runs after the measurement; its dict is merged into `results[key]`.
@@ -36,7 +38,7 @@ if TYPE_CHECKING:
     from ..model import Candidate, PointCharge, Pose
 
 #: Execution slots. `None` (no slot) is a stage whose code lives in `smeltery.planning` (gates, pairing, the cut).
-SLOTS = ("pose_source", "field_source", "measure", "analysis")
+SLOTS = ("pose_source", "candidate_poses", "field_source", "measure", "analysis")
 
 #: The steps of the pipeline drawing (`smeltery.gui.steps`) a method may be placed in.
 STEP_KEYS = ("active_site", "ligands", "poses", "checks", "measure", "cut")
@@ -47,6 +49,13 @@ class PoseSource(Protocol):
     """Gives the parent's poses (in the field's frame); the analogues are paired to them."""
 
     def parent_poses(self, cfg: dict, parent: Candidate, ctx: dict) -> list[Pose]: ...
+
+
+@runtime_checkable
+class CandidatePoses(Protocol):
+    """Gives the pose stage that places EVERY candidate, in place of the common-core pairing."""
+
+    def candidate_poses(self, cfg: dict, candidates: list[Candidate], parent: Candidate, ctx: dict) -> Any: ...
 
 
 @runtime_checkable
@@ -70,7 +79,13 @@ class Analysis(Protocol):
     def run(self, plan: Any, rec: Any, ctx: dict) -> dict: ...
 
 
-_PROTOCOL = {"pose_source": PoseSource, "field_source": FieldSource, "measure": Measure, "analysis": Analysis}
+_PROTOCOL = {
+    "pose_source": PoseSource,
+    "candidate_poses": CandidatePoses,
+    "field_source": FieldSource,
+    "measure": Measure,
+    "analysis": Analysis,
+}
 
 
 @dataclass(frozen=True)

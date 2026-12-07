@@ -21,6 +21,7 @@ smeltery has no grade scheme of its own. These three facts are the smallest hone
 | Tier | Anchor | Cost | Floor |
 |---|---|---|---|
 | [paired_poses](paired_poses.md) | yes | measured | n/a |
+| [given_poses](given_poses.md) | yes | UNMEASURED | n/a |
 | [field_interaction](field_interaction.md) | yes | measured | UNMEASURED |
 | [field_dft_interaction](field_dft_interaction.md) | yes | measured | UNMEASURED |
 | [designability](designability.md) | yes | UNMEASURED | UNMEASURED |
