@@ -221,6 +221,20 @@ runs; on a miss the measurement runs with `OUT/calcs.partial.jsonl` (`smeltery.c
 interrupted measurement of the same OUT leg by leg; once it completes it is stored. A crash mid-measurement costs only
 its unfinished SCFs on a rerun into the same OUT; a resubmission after the measurement finished costs none.
 
+**Per SCF, across runs** (`smeltery.scf_reuse`). The stage key covers every candidate at once, so one candidate more
+(an active-learning iteration: the reference plus a new batch) used to rerun every SCF, the reference's included, and
+a measurement interrupted in one run directory was lost to a resubmission into another. On a stage miss each SCF leg
+is now looked up on its own key: the sha256 of the molecule exactly as ferric reads it (the xyz text, comment line
+included, and the net charge), a field leg's point charges (a vacuum leg has none, so it is shared across pockets),
+the rung, the tier's settings (without the field's provenance: the charges themselves are keyed), and the same code
+identity and refusal as a stage. Same key, same SCF: it is not run. Legs live in the stage store's `scf/` directory,
+in the same entry format, written the moment each SCF finishes, so a killed job's finished SCFs are reused by the
+resubmission into a new run directory. Order: the run's own checkpoint, then the leg store, then ferric. The record
+says what was reused and from where in `results.reuse.scf` (`ext.smeltery.reuse.scf`): `computed`, `stored`,
+`reused`, and per reused leg its candidate, pose, leg, rung, key and `reused_from` (the entry's digest, run_id, run
+directory and time). A reused line in `calcs.jsonl` is the line first logged, with this run's candidate and pose, and
+the original computation's `seconds`.
+
 ## Cancellation
 
 `smeltery cancel RUN_DIR` (or `cancel` on the backend):

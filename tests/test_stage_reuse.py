@@ -19,7 +19,7 @@ import pytest
 from golden_path import results_without_timing
 from test_cli import SMALL
 
-from smeltery import reuse
+from smeltery import reuse, scf_reuse
 from smeltery.cli import main
 
 BUILD = {"git_sha": "a" * 40, "dirty": False}
@@ -98,7 +98,7 @@ def _without_provenance(rec: dict) -> dict:
     rec = {k: v for k, v in rec.items() if k not in ("record_sha256", "started_utc")}
     results = results_without_timing(rec["results"])
     results["reuse"] = {
-        **results["reuse"],
+        **{k: v for k, v in results["reuse"].items() if k != "scf"},  # per-SCF reuse: what this run took, from where
         "reused": None,
         "stages": [
             {k: v for k, v in e.items() if k not in ("reused", "reused_from")} for e in results["reuse"]["stages"]
@@ -163,6 +163,16 @@ def test_without_a_stage_store_the_record_keeps_its_shape(tmp_path, engine):
 # ---- invalidation ----------------------------------------------------------------------------------------------
 
 
+def _change_id(change, text: str) -> str | None:
+    """Which of the parametrized changes `change` is, by what it does to the config."""
+    changed = change(text)
+    if "energy_conv" in changed and "energy_conv" not in text:
+        return "measurement"
+    if "n_poses = 2" in changed:
+        return "poses"
+    return None
+
+
 @pytest.mark.parametrize(
     "change, measured, rechecked",
     [
@@ -187,7 +197,15 @@ def test_a_changed_setting_invalidates_its_stage_and_every_stage_after_it(
     assert _run(_config(tmp_path, text), tmp_path / "a", store) == 0
     engine.reset()
     assert _run(_config(tmp_path, change(text), "d.toml"), tmp_path / "b", store) == 0
-    assert (engine.measurement_calls() > 0) is measured
+    if not measured:
+        assert engine.measurement_calls() == 0
+    # a recomputed measurement still takes every SCF leg an earlier run computed with the same molecule, field and
+    # settings (smeltery.scf_reuse): a new setting of its own reruns them all
+    which = _change_id(change, text)
+    if which == "measurement":
+        assert engine.measurement_calls() == N_SCFS
+    elif which == "poses":  # 3 candidates x 2 poses x 2 legs at most; any pose that came out the same is reused
+        assert engine.measurement_calls() <= 12
     assert (engine.recheck_calls() > 0) is rechecked
     a, b = _stages(tmp_path / "a"), _stages(tmp_path / "b")
     assert b["field_interaction"]["reused"] is (not measured)
@@ -206,7 +224,8 @@ def test_a_different_ferric_build_invalidates(tmp_path, engine):
     assert _run(cfg, tmp_path / "b", store) == 0
     assert engine.measurement_calls() == N_SCFS
     assert _stages(tmp_path / "b")["field_interaction"]["reused"] is False
-    assert len(list(store.rglob("*.json"))) == 2  # one measurement per build
+    assert len(_entries(store)) == 2  # one measurement per build
+    assert len(_legs(store)) == 2 * N_SCFS  # and every SCF leg once per build
 
 
 def test_a_dirty_build_is_never_reused_nor_stored(tmp_path, engine, capsys):
@@ -226,7 +245,12 @@ def test_a_dirty_build_is_never_reused_nor_stored(tmp_path, engine, capsys):
 
 
 def _entries(store: Path) -> list[Path]:
-    return sorted(p for p in store.rglob("*.json"))
+    """The stage entries (`<k[:2]>/<k>.json`), not the SCF legs in `scf/`."""
+    return sorted(store.glob("??/*.json"))
+
+
+def _legs(store: Path) -> list[Path]:
+    return sorted((store / scf_reuse.SCF_DIR).rglob("*.json"))
 
 
 @pytest.mark.parametrize("damage", ["output", "truncated", "key"])
@@ -246,7 +270,9 @@ def test_a_corrupted_entry_is_detected_by_digest_and_recomputed(tmp_path, engine
     engine.reset()
     capsys.readouterr()
     assert _run(cfg, tmp_path / "b", store) == 0
-    assert engine.measurement_calls() == N_SCFS  # recomputed, never trusted
+    # the stage entry is not trusted; its SCFs come back leg by leg from their own (intact) entries
+    assert engine.measurement_calls() == 0
+    assert _record(tmp_path / "b")["results"]["reuse"]["scf"]["reused"] == N_SCFS
     assert "is corrupt" in capsys.readouterr().err
     assert list(store.rglob("*.corrupt-*"))  # set aside, not deleted: someone may want to see it
     assert _stages(tmp_path / "b")["field_interaction"]["reused"] is False
@@ -308,6 +334,7 @@ def test_an_interrupted_measurement_resumes_from_its_checkpoint_then_is_stored_f
         m.setattr(FieldInteraction, "scf", dies_after_7)
         assert _run(cfg, out, store) == 3
     assert not _entries(store)  # a measurement that did not finish is not a stage anyone may reuse
+    assert len(_legs(store)) == 7  # but each SCF it finished is a leg any run may reuse
     logged = [e["stage"] for e in reuse.read_progress(out)]
     assert "poses" in logged and "field_interaction" not in logged
     engine.reset()
@@ -317,6 +344,49 @@ def test_an_interrupted_measurement_resumes_from_its_checkpoint_then_is_stored_f
     engine.reset()
     assert _run(cfg, tmp_path / "b", store) == 0  # a new OUT: the stored stage, no SCF at all
     assert engine.calls() == []
+
+
+def test_an_interrupted_measurement_resubmitted_into_a_new_out_reruns_only_its_unfinished_scfs(
+    tmp_path, engine, monkeypatch
+):
+    from smeltery.tiers import FieldInteraction
+
+    cfg, store = _config(tmp_path, SMALL.format(floor=0.0)), tmp_path / "store"
+    real, calls = FieldInteraction.scf, [0]
+
+    def dies_after_7(self, *a):
+        if calls[0] >= 7:
+            raise RuntimeError("killed")
+        calls[0] += 1
+        return real(self, *a)
+
+    with monkeypatch.context() as m:
+        m.setattr(FieldInteraction, "scf", dies_after_7)
+        assert _run(cfg, tmp_path / "killed", store) == 3
+    engine.reset()
+    assert _run(cfg, tmp_path / "fresh", store) == 0  # what a job resubmission does: a new run directory
+    assert engine.measurement_calls() == N_SCFS - 7
+    scf = _record(tmp_path / "fresh")["results"]["reuse"]["scf"]
+    assert (scf["reused"], scf["computed"]) == (7, N_SCFS - 7)
+    assert {leg["reused_from"]["run_dir"] for leg in scf["legs"]} == {str(tmp_path / "killed")}
+
+
+def test_a_new_candidate_runs_only_its_own_scfs(tmp_path, engine):
+    """An active-learning iteration is the parent plus a new batch: the parent's SCFs, and every candidate's an earlier
+    run measured against the same pocket, are not run again."""
+    store = tmp_path / "store"
+    small = SMALL.format(floor=0.0)
+    assert _run(_config(tmp_path, small), tmp_path / "a", store) == 0
+    engine.reset()
+    more = small.replace('butanol = "CCCCO"', 'butanol = "CCCCO"\npentanol = "CCCCCO"')
+    assert _run(_config(tmp_path, more, "more.toml"), tmp_path / "b", store) == 0
+    assert _stages(tmp_path / "b")["field_interaction"]["reused"] is False  # another plan: the stage is new
+    assert engine.measurement_calls() == 2 * 3  # pentanol's 3 poses x (vacuum + field), nothing else
+    scf = _record(tmp_path / "b")["results"]["reuse"]["scf"]
+    assert (scf["reused"], scf["computed"]) == (N_SCFS, 6)
+    assert {leg["candidate"] for leg in scf["legs"]} == {"ethanol", "propanol", "butanol"}
+    a, b = _record(tmp_path / "a")["results"]["per_pose"], _record(tmp_path / "b")["results"]["per_pose"]
+    assert {k: b[k] for k in a} == a  # the reused SCFs give the numbers they gave before
 
 
 # ---- cancellation, through the local job backend ---------------------------------------------------------------
