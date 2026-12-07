@@ -1,0 +1,281 @@
+"""The excited-state methods `ExcitedStates` dispatches to, and which of them ferric backs today.
+
+One row (`ExcitedMethod`) per method name a tier accepts, grouped into the five families a chemist asks for:
+TDDFT, RPA, CIS, GW-BSE and ΔSCF. A row says which ferric call backs it, whether it takes a functional, whether it
+returns the lowest `n_roots` roots or one targeted state, whether it gives oscillator strengths and implicit solvent,
+and the per-pose quantities it produces. A row ferric cannot back yet is still listed, with `implemented=False` and
+the reason; asking for it raises `ExcitedMethodUnavailable` instead of returning nothing or falling back to another
+method. See docs/superpowers/specs/2026-12-07-excited-state-methods-design.md.
+
+ΔSCF is the one method built here rather than in ferric: the start densities and the Ziegler spin purification are
+pure numpy (`delta_scf_start_densities`, `delta_scf_excitations`), and `run_delta_scf` drives ferric's RHF/RKS and
+UHF/UKS solvers with MOM against the starting orbitals. No RDKit, and ferric only inside `run_delta_scf`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+HARTREE_TO_EV = 27.211386245988
+
+#: The method families, in the order the user named them.
+FAMILIES = ("tddft", "rpa", "cis", "gw-bse", "delta-scf")
+
+#: Every per-pose quantity an excited-state tier can write (the full set a roots method with oscillator strengths
+#: produces); `ExcitedMethod.quantities` is the subset one method fills.
+ALL_QUANTITIES = ("lambda_max_nm", "E_max_eV", "f_max", "S1_eV", "f_S1")
+
+FUNCTIONAL_RULES = ("optional", "forbidden", "required")
+
+
+class ExcitedMethodUnavailable(ValueError):
+    """The method is known but nothing backs it yet; the message says why."""
+
+
+class DeltaScfError(RuntimeError):
+    """A ΔSCF state could not be reached: an SCF did not converge, or the excited state collapsed to the ground."""
+
+
+@dataclass(frozen=True)
+class ExcitedMethod:
+    """One method an excited-state tier can be asked for. See the module docstring."""
+
+    name: str
+    family: str
+    implemented: bool
+    summary: str
+    #: The ferric call behind it, as text (None when unimplemented).
+    ferric_call: str | None = None
+    #: `run_tddft`'s own `method=` for the linear-response rows; None otherwise.
+    ferric_method: str | None = None
+    functional: str = "optional"
+    #: "roots": the lowest n_roots; "state": one targeted state per conformer.
+    states: str = "roots"
+    oscillator_strengths: bool = True
+    solvent: bool = False
+    quantities: tuple[str, ...] = ALL_QUANTITIES
+    why_unimplemented: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.family not in FAMILIES:
+            raise ValueError(f"{self.name}: family must be one of {FAMILIES}, got {self.family!r}")
+        if self.functional not in FUNCTIONAL_RULES:
+            raise ValueError(f"{self.name}: functional rule must be one of {FUNCTIONAL_RULES}")
+        if self.implemented == (self.why_unimplemented is not None):
+            raise ValueError(f"{self.name}: an unimplemented method needs a reason, an implemented one none")
+        unknown = set(self.quantities) - set(ALL_QUANTITIES)
+        if unknown:
+            raise ValueError(f"{self.name}: unknown quantities {sorted(unknown)}")
+
+    def as_dict(self) -> dict:
+        return {
+            "name": self.name,
+            "family": self.family,
+            "implemented": self.implemented,
+            "summary": self.summary,
+            "ferric_call": self.ferric_call,
+            "functional": self.functional,
+            "states": self.states,
+            "oscillator_strengths": self.oscillator_strengths,
+            "solvent": self.solvent,
+            "quantities": list(self.quantities),
+            "why_unimplemented": self.why_unimplemented,
+        }
+
+
+_TABLE: tuple[ExcitedMethod, ...] = (
+    ExcitedMethod(
+        "tda",
+        "tddft",
+        True,
+        "Tamm-Dancoff linear response (TDA-TDDFT with a functional, CIS without one)",
+        ferric_call='run_tddft(method="tda")',
+        ferric_method="tda",
+        solvent=True,
+    ),
+    ExcitedMethod(
+        "casida",
+        "tddft",
+        True,
+        "full (A, B) linear response (Casida TDDFT with a functional, TDHF without one)",
+        ferric_call='run_tddft(method="casida")',
+        ferric_method="casida",
+        solvent=True,
+    ),
+    ExcitedMethod(
+        "cis",
+        "cis",
+        True,
+        "configuration interaction singles on an RHF reference (the TDA of TDHF)",
+        ferric_call='run_tddft(method="tda", functional=None)',
+        ferric_method="tda",
+        functional="forbidden",
+        solvent=True,
+    ),
+    ExcitedMethod(
+        "rpa",
+        "rpa",
+        True,
+        "RPA in the quantum-chemistry sense: full (A, B) response on an RHF reference, i.e. TDHF",
+        ferric_call='run_tddft(method="casida", functional=None)',
+        ferric_method="casida",
+        functional="forbidden",
+        solvent=True,
+    ),
+    ExcitedMethod(
+        "drpa",
+        "rpa",
+        False,
+        "direct RPA (TD-Hartree): Coulomb-only response, the polarizability under GW's screened interaction",
+        functional="forbidden",
+        why_unimplemented=(
+            "ferric's run_tddft has no Hartree-only (exchange-free) kernel, and run_drpa is a ground-state "
+            "correlation energy, not an excitation solver"
+        ),
+    ),
+    ExcitedMethod(
+        "bse-tda",
+        "gw-bse",
+        True,
+        "Bethe-Salpeter equation in the Tamm-Dancoff approximation on G0W0@HF quasiparticles (closed shell)",
+        ferric_call="run_bse_tda",
+        functional="forbidden",
+    ),
+    ExcitedMethod(
+        "bse",
+        "gw-bse",
+        False,
+        "full Bethe-Salpeter equation (with the B block) on GW quasiparticles",
+        functional="forbidden",
+        why_unimplemented="ferric offers run_bse_tda only; there is no full (non-Tamm-Dancoff) BSE solver",
+    ),
+    ExcitedMethod(
+        "delta-scf",
+        "delta-scf",
+        True,
+        "ΔSCF: a MOM-held HOMO->LUMO determinant, spin-purified (Ziegler 2E_mix - E_T) against the ground state",
+        ferric_call="run_rhf/run_dft, then run_uhf/run_uks(dm0=, mom_reference='initial')",
+        states="state",
+        oscillator_strengths=False,
+        quantities=("S1_eV",),
+    ),
+)
+
+#: Every method name the tier knows, implemented or not.
+METHODS: dict[str, ExcitedMethod] = {m.name: m for m in _TABLE}
+
+
+def implemented_methods() -> tuple[str, ...]:
+    """The names a tier can run, in table order."""
+    return tuple(m.name for m in _TABLE if m.implemented)
+
+
+def by_family(family: str) -> tuple[ExcitedMethod, ...]:
+    """Every row of one family, implemented or not."""
+    if family not in FAMILIES:
+        raise ValueError(f"family must be one of {FAMILIES}, got {family!r}")
+    return tuple(m for m in _TABLE if m.family == family)
+
+
+def resolve(name: str) -> ExcitedMethod:
+    """The row for `name`. Unknown is a ValueError listing the known names; known but unimplemented raises
+    `ExcitedMethodUnavailable` with the reason."""
+    m = METHODS.get(name)
+    if m is None:
+        raise ValueError(f"method must be one of the known methods {sorted(METHODS)}, got {name!r}")
+    if not m.implemented:
+        raise ExcitedMethodUnavailable(f"excited-state method {name!r} is not implemented: {m.why_unimplemented}")
+    return m
+
+
+# ---- ΔSCF -------------------------------------------------------------------------------------------------------
+
+
+def occupied_density(c: np.ndarray, occupied: list[int]) -> np.ndarray:
+    """The one-spin AO density C[:, occ] C[:, occ]^T."""
+    co = np.asarray(c, dtype=float)[:, occupied]
+    return co @ co.T
+
+
+def delta_scf_start_densities(
+    c: np.ndarray, nocc: int, transition: tuple[int, int] = (0, 0)
+) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    """Start densities `(D_alpha, D_beta)` for the ΔSCF mixed and triplet determinants of the promotion
+    HOMO-h -> LUMO+p, `transition=(h, p)`, from closed-shell orbitals `c` (columns ascending in energy) with `nocc`
+    doubly occupied.
+
+    `"mixed"` (Ms = 0): alpha keeps the ground occupation, beta has the hole orbital swapped for the particle one.
+    `"triplet"` (Ms = 1): alpha gains the particle orbital, beta loses the hole one."""
+    c = np.asarray(c, dtype=float)
+    h, p = (int(x) for x in transition)
+    nmo = c.shape[1]
+    hole, particle = nocc - 1 - h, nocc + p
+    if nocc < 1 or h < 0 or p < 0 or hole < 0 or particle >= nmo:
+        raise ValueError(f"transition HOMO-{h} -> LUMO+{p} is outside {nocc} occupied of {nmo} orbitals")
+    occ = list(range(nocc))
+    excited = [i for i in occ if i != hole] + [particle]
+    return {
+        "mixed": (occupied_density(c, occ), occupied_density(c, excited)),
+        "triplet": (occupied_density(c, [*occ, particle]), occupied_density(c, [i for i in occ if i != hole])),
+    }
+
+
+def ziegler_singlet(e_mixed: float, e_triplet: float) -> float:
+    """The open-shell singlet energy from the Ms = 0 mixed determinant and the Ms = 1 triplet: 2 E_mix - E_T."""
+    return 2.0 * float(e_mixed) - float(e_triplet)
+
+
+def delta_scf_excitations(
+    e_ground: float, e_mixed: float, e_triplet: float, collapse_eV: float = 0.05
+) -> tuple[float, float]:
+    """`(S1, T1)` in Hartree. Raises `DeltaScfError` when the mixed state lies within `collapse_eV` of the ground
+    state: MOM lost the promotion and the SCF fell back to the aufbau determinant."""
+    if (float(e_mixed) - float(e_ground)) * HARTREE_TO_EV < collapse_eV:
+        raise DeltaScfError(
+            f"the excited determinant collapsed to the ground state (E_mix - E0 = "
+            f"{(float(e_mixed) - float(e_ground)) * HARTREE_TO_EV:.4f} eV < {collapse_eV} eV)"
+        )
+    return ziegler_singlet(e_mixed, e_triplet) - float(e_ground), float(e_triplet) - float(e_ground)
+
+
+def _converged(res, what: str) -> None:
+    if not bool(getattr(res, "converged", True)):
+        raise DeltaScfError(f"the {what} SCF did not converge")
+
+
+def run_delta_scf(
+    ferric,
+    xyz: str,
+    charge: int,
+    basis,
+    functional: str | None,
+    transition: tuple[int, int] = (0, 0),
+    collapse_eV: float = 0.05,
+) -> dict:
+    """ΔSCF for one geometry. Returns `{E0, E_mixed, E_triplet, S1, T1}` in Hartree.
+
+    Ground: `run_rhf` (functional None) or `run_dft`. Mixed (multiplicity 1) and triplet (multiplicity 3):
+    `run_uhf` / `run_uks` from `delta_scf_start_densities`, with `mom_reference="initial"` so MOM holds the starting
+    occupation from the first iteration."""
+    mol = ferric.Molecule.from_xyz_string(xyz, charge=charge)
+    nelec = int(ferric.AoIntegrals(mol, basis).nelec)
+    if nelec % 2:
+        raise DeltaScfError(f"ΔSCF here needs a closed-shell ground state; {nelec} electrons")
+    ground = ferric.run_rhf(mol, basis) if functional is None else ferric.run_dft(mol, basis, functional=functional)
+    _converged(ground, "ground-state")
+    starts = delta_scf_start_densities(np.asarray(ground.mo_coefficients()), nelec // 2, transition)
+
+    def open_shell(m, dm0):
+        if functional is None:
+            return ferric.run_uhf(m, basis, dm0=dm0, mom_reference="initial")
+        return ferric.run_uks(m, basis, functional=functional, dm0=dm0, mom_reference="initial")
+
+    mixed = open_shell(mol, starts["mixed"])
+    _converged(mixed, "mixed-state")
+    triplet = open_shell(ferric.Molecule.from_xyz_string(xyz, charge=charge, multiplicity=3), starts["triplet"])
+    _converged(triplet, "triplet")
+    e0, em, et = float(ground.energy), float(mixed.energy), float(triplet.energy)
+    s1, t1 = delta_scf_excitations(e0, em, et, collapse_eV)
+    return {"E0": e0, "E_mixed": em, "E_triplet": et, "S1": s1, "T1": t1}

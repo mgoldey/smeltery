@@ -1,4 +1,8 @@
-"""Excited states: a tier that wraps ferric's linear-response solvers (`run_tddft`, `run_bse_tda`).
+"""Excited states: a tier over five method families (TDDFT, RPA, CIS, GW-BSE, ΔSCF) backed by ferric.
+
+The methods, which ferric call backs each, and the ones declared but not implemented are in
+`smeltery.excited_methods` (`METHODS`). Linear-response methods go to ferric's `run_tddft` / `run_bse_tda` and give
+the lowest `n_roots` roots with oscillator strengths; ΔSCF is built from ferric's SCF solvers and gives S1 only.
 
 The near-term use is the absorption of dyes and dark quenchers (BHQ-type azo chromophores), checked against a
 collaborator's measured absorption maxima. The tier computes, per candidate and per conformer, the lowest
@@ -40,6 +44,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import excited_methods
+from .excited_methods import ExcitedMethod, implemented_methods, resolve, run_delta_scf
 from .model import Candidate, Pose
 
 #: eV * nm for a photon (hc), so lambda[nm] = HC_EV_NM / E[eV].
@@ -61,9 +67,11 @@ QUANTITIES: dict[str, str] = {
     "f_S1": "dimensionless",
 }
 
-#: Methods the tier can run. "tda"/"casida" go to `ferric.run_tddft` (CIS/TDHF with functional=None);
-#: "bse-tda" goes to `ferric.run_bse_tda` (G0W0 quasiparticles on an RHF reference, closed shell only).
-METHODS = ("tda", "casida", "bse-tda")
+#: Methods the tier can run (`excited_methods.METHODS` has every row, with the unimplemented ones and why).
+#: "tda"/"casida"/"cis"/"rpa" go to `ferric.run_tddft` ("cis" and "rpa" are its HF-reference TDA and full response);
+#: "bse-tda" goes to `ferric.run_bse_tda` (G0W0 quasiparticles on an RHF reference, closed shell only);
+#: "delta-scf" is `excited_methods.run_delta_scf`.
+METHODS = implemented_methods()
 SOLVENT_RESPONSES = ("nonequilibrium", "equilibrium")
 
 #: Named method tiers, cheapest first. A preset is a starting point, not a recommendation measured on dyes: no
@@ -81,6 +89,10 @@ PRESETS: dict[str, dict] = {
         "auxbasis": "def2-universal-jkfit",
     },
     "bse-tda-svp": {"method": "bse-tda", "functional": None, "basis": "def2-svp", "auxbasis": "def2-svp-ri"},
+    "rpa-svp": {"method": "rpa", "functional": None, "basis": "def2-svp", "auxbasis": "def2-universal-jkfit"},
+    # state-specific: S1 only, no oscillator strength
+    "delta-scf-hf-sto3g": {"method": "delta-scf", "functional": None, "basis": "sto-3g", "auxbasis": None},
+    "delta-scf-b3lyp-svp": {"method": "delta-scf", "functional": "b3lyp", "basis": "def2-svp", "auxbasis": None},
 }
 
 
@@ -197,8 +209,14 @@ class ExcitedStates:
     solvent_response: str = "nonequilibrium"
     #: n^2 of a solvent given as a number (named solvents use ferric's table).
     solvent_optical_epsilon: float | None = None
+    #: ΔSCF only: the promotion HOMO-h -> LUMO+p as `(h, p)`; `(0, 0)` is HOMO -> LUMO.
+    delta_scf_transition: tuple[int, int] = (0, 0)
+    #: ΔSCF only: a mixed state closer than this to the ground state (eV) has collapsed and is refused.
+    delta_scf_collapse_eV: float = 0.05
     #: `{candidate name: [Spectrum per pose]}`, filled by `run`.
     spectra: dict[str, list[Spectrum]] = field(default_factory=dict)
+    #: ΔSCF only: `{candidate name: [{E0_Ha, E_mixed_Ha, E_triplet_Ha, S1_eV, T1_eV} per pose]}`, filled by `run`.
+    delta_scf: dict[str, list[dict]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.preset is not None and self.preset not in PRESETS:
@@ -208,37 +226,61 @@ class ExcitedStates:
         if self.functional is None:
             self.functional = base.get("functional")
         self.basis = self.basis or base.get("basis") or "def2-svp"
-        self.auxbasis = self.auxbasis or base.get("auxbasis") or "def2-universal-jkfit"
-        if self.method not in METHODS:
-            raise ValueError(f"method must be one of {METHODS}, got {self.method!r}")
-        if self.method == "bse-tda" and self.functional is not None:
-            raise ValueError("bse-tda runs on an RHF reference; it takes no functional")
+        spec = resolve(self.method)  # unknown: ValueError; declared but unimplemented: ExcitedMethodUnavailable
+        if spec.states == "state":
+            self.auxbasis = None  # an SCF-only method fits no auxiliary basis of its own
+        else:
+            self.auxbasis = self.auxbasis or base.get("auxbasis") or "def2-universal-jkfit"
+        if spec.functional == "forbidden" and self.functional is not None:
+            raise ValueError(f"{self.method} runs on an RHF reference; it takes no functional")
+        if spec.functional == "required" and self.functional is None:
+            raise ValueError(f"{self.method} needs a functional")
         if self.n_roots < 1 or self.n_conformers < 1:
             raise ValueError("n_roots and n_conformers must be positive")
+        h, p = self.delta_scf_transition
+        if int(h) < 0 or int(p) < 0:
+            raise ValueError("delta_scf_transition is (h, p) for HOMO-h -> LUMO+p, both >= 0")
+        self.delta_scf_transition = (int(h), int(p))
+        if spec.name != "delta-scf" and (self.delta_scf_transition != (0, 0) or self.delta_scf_collapse_eV != 0.05):
+            raise ValueError("delta_scf_transition / delta_scf_collapse_eV are for method delta-scf")
         if self.solvent is None:
             if self.solvent_optical_epsilon is not None or self.solvent_response != "nonequilibrium":
                 raise ValueError("solvent_response / solvent_optical_epsilon need solvent=")
-        elif self.method == "bse-tda":
-            raise ValueError("bse-tda has no implicit-solvent response; use method tda or casida")
+        elif not spec.solvent:
+            supported = sorted(m.name for m in excited_methods.METHODS.values() if m.implemented and m.solvent)
+            raise ValueError(f"{self.method} has no implicit-solvent response; use one of {supported}")
         elif self.solvent_response not in SOLVENT_RESPONSES:
             raise ValueError(f"solvent_response must be one of {SOLVENT_RESPONSES}, got {self.solvent_response!r}")
 
     # ---- the Tier protocol ----------------------------------------------------------------------------------
 
+    @property
+    def spec(self) -> ExcitedMethod:
+        """This tier's row in `excited_methods.METHODS`."""
+        return excited_methods.METHODS[self.method]
+
     def method_tier(self) -> dict:
         """The level of theory a label was computed at: what a record carries so labels from different tiers are
-        never pooled by accident. `id` is a stable short key (`<method>[-<functional>]/<basis>`)."""
-        fn = self.functional.lower() if self.functional else ("hf" if self.method != "bse-tda" else "g0w0@hf")
+        never pooled by accident. `id` is a stable short key (`<calculation>-<functional>/<basis>`) naming the
+        calculation ferric runs, so `cis` and `tda` without a functional (one and the same call) share an id, as do
+        `rpa` and `casida` without one. `method` keeps the name that was asked for, `family` its family."""
+        spec = self.spec
+        calc = spec.ferric_method or self.method
+        fn = self.functional.lower() if self.functional else ("g0w0@hf" if self.method == "bse-tda" else "hf")
+        if spec.name == "delta-scf" and self.delta_scf_transition != (0, 0):
+            calc = "delta-scf[h-{}->l+{}]".format(*self.delta_scf_transition)
         solv = "" if self.solvent is None else f"+{self._solvent_tag()}"
         return {
-            "id": f"{self.method}-{fn}/{self.basis.lower()}{solv}",
+            "id": f"{calc}-{fn}/{self.basis.lower()}{solv}",
             "preset": self.preset,
             "method": self.method,
+            "family": spec.family,
             "functional": self.functional,
             "basis": self.basis,
             "auxbasis": self.auxbasis,
-            "n_roots": self.n_roots,
+            "n_roots": self.n_roots if spec.states == "roots" else None,
             "spin": "singlet",
+            "transition": list(self.delta_scf_transition) if spec.name == "delta-scf" else None,
             "solvent": self._solvent_record(),
         }
 
@@ -272,35 +314,42 @@ class ExcitedStates:
             "window_nm": list(self.window_nm),
             "f_bright": self.f_bright,
             "solvent": self._solvent_record(),
+            "delta_scf_transition": list(self.delta_scf_transition),
+            "delta_scf_collapse_eV": self.delta_scf_collapse_eV,
         }
 
     def produces(self) -> dict[str, str]:
-        return dict(QUANTITIES)
+        """The quantities this method fills; the rest of `QUANTITIES` stay NaN (ΔSCF has no oscillator strength, so
+        it produces `S1_eV` only)."""
+        return {q: QUANTITIES[q] for q in self.spec.quantities}
 
     def systematic_floor(self, quantity: str) -> float | None:
-        if quantity not in QUANTITIES:
-            raise KeyError(f"tier {self.name!r} does not produce {quantity!r}; produces {sorted(QUANTITIES)}")
+        produced = self.produces()
+        if quantity not in produced:
+            raise KeyError(f"tier {self.name!r} does not produce {quantity!r}; produces {sorted(produced)}")
         return None  # not yet compared against measured spectra: unmeasured, never guessed
 
     def estimate_cost(self, candidates: list[Candidate]) -> dict:
-        return {
-            "quantity": "wall_time",
-            "unit": "s",
-            "predicted": None,
-            "basis": f"unmeasured: one SCF plus a {self.method} solve for {self.n_roots} roots per conformer",
-        }
+        work = (
+            "three SCFs (ground, MOM-held mixed, triplet)"
+            if self.spec.states == "state"
+            else f"one SCF plus a {self.method} solve for {self.n_roots} roots"
+        )
+        return {"quantity": "wall_time", "unit": "s", "predicted": None, "basis": f"unmeasured: {work} per conformer"}
 
     def run(self, candidates: list[Candidate], ctx: dict | None = None) -> None:
         import ferric
 
         bs = ferric.BasisSet.bundled(self.basis)
-        aux = ferric.BasisSet.bundled(self.auxbasis)
+        aux = ferric.BasisSet.bundled(self.auxbasis) if self.auxbasis is not None else None
         for cand in candidates:
             if not cand.poses:
                 cand.poses = conformers(cand.smiles, self.n_conformers, self.seed)
             charge = _net_charge(cand.smiles)
+            self.delta_scf.pop(cand.name, None)
             spectra = [
-                self._one(ferric, pose, bs, aux, charge, f"{cand.name} pose {i}") for i, pose in enumerate(cand.poses)
+                self._one(ferric, pose, bs, aux, charge, f"{cand.name} pose {i}", cand.name)
+                for i, pose in enumerate(cand.poses)
             ]
             self.spectra[cand.name] = spectra
             if ctx is not None:
@@ -312,7 +361,9 @@ class ExcitedStates:
             cand.per_pose["S1_eV"] = [s.energies_eV[0] if s.energies_eV else math.nan for s in spectra]
             cand.per_pose["f_S1"] = [s.oscillator_strengths[0] if s.energies_eV else math.nan for s in spectra]
 
-    def _one(self, ferric, pose: Pose, bs, aux, charge: int, label: str) -> Spectrum:
+    def _one(self, ferric, pose: Pose, bs, aux, charge: int, label: str, cand_name: str | None = None) -> Spectrum:
+        if self.method == "delta-scf":
+            return self._delta_scf(ferric, pose, bs, charge, label, cand_name)
         mol = ferric.Molecule.from_xyz_string(pose.to_xyz(label), charge=charge)
         try:
             if self.method == "bse-tda":
@@ -326,13 +377,60 @@ class ExcitedStates:
                     if self.solvent_optical_epsilon is not None:
                         kw["pcm_eps_optical"] = self.solvent_optical_epsilon
                 res = ferric.run_tddft(
-                    mol, bs, aux, functional=self.functional, n_roots=self.n_roots, method=self.method, **kw
+                    mol, bs, aux, functional=self.functional, n_roots=self.n_roots, method=self.spec.ferric_method, **kw
                 )
                 e = np.asarray(res.excitation_energies, dtype=float)
                 f = np.asarray(res.oscillator_strengths, dtype=float)
         except Exception as exc:  # noqa: BLE001 - ferric raises a generic error; name the conformer it failed on
             raise ExcitedStateError(f"{label}: {self.method} failed: {exc}") from exc
         return Spectrum(tuple(float(x) * HARTREE_TO_EV for x in e), tuple(float(x) for x in f))
+
+    def _delta_scf(self, ferric, pose: Pose, bs, charge: int, label: str, cand_name: str | None) -> Spectrum:
+        """One conformer's ΔSCF S1 as a one-root spectrum with no oscillator strength (NaN)."""
+        try:
+            out = run_delta_scf(
+                ferric,
+                pose.to_xyz(label),
+                charge,
+                bs,
+                self.functional,
+                self.delta_scf_transition,
+                self.delta_scf_collapse_eV,
+            )
+        except Exception as exc:  # noqa: BLE001 - name the conformer, keep the reason (collapse, no convergence)
+            raise ExcitedStateError(f"{label}: delta-scf failed: {exc}") from exc
+        s1_ev, t1_ev = out["S1"] * HARTREE_TO_EV, out["T1"] * HARTREE_TO_EV
+        if cand_name is not None:
+            self.delta_scf.setdefault(cand_name, []).append(
+                {
+                    "E0_Ha": out["E0"],
+                    "E_mixed_Ha": out["E_mixed"],
+                    "E_triplet_Ha": out["E_triplet"],
+                    "S1_eV": s1_ev,
+                    "T1_eV": t1_ev,
+                }
+            )
+        return Spectrum((s1_ev,), (math.nan,))
+
+
+def broadened_spectrum(spectra: list[Spectrum], nm_grid, fwhm_eV: float = 0.3) -> np.ndarray:
+    """The conformer-averaged absorption band on `nm_grid`: each root a Gaussian in ENERGY of full width `fwhm_eV`
+    and area its oscillator strength, summed over roots, averaged over conformers, sampled at the energies of the
+    wavelengths in `nm_grid`. Units: oscillator strength per eV. Roots with no oscillator strength (NaN, e.g. ΔSCF)
+    contribute nothing. A reading of the stick spectra to lay over a measured band, not a vibronic band shape."""
+    grid_e = HC_EV_NM / np.asarray(nm_grid, dtype=float)
+    if fwhm_eV <= 0:
+        raise ValueError("fwhm_eV must be positive")
+    sigma = fwhm_eV / (2.0 * math.sqrt(2.0 * math.log(2.0)))
+    norm = 1.0 / (sigma * math.sqrt(2.0 * math.pi))
+    out = np.zeros_like(grid_e)
+    if not spectra:
+        return out
+    for spec in spectra:
+        for e, f in zip(spec.energies_eV, spec.oscillator_strengths, strict=True):
+            if math.isfinite(e) and math.isfinite(f) and e > 0:
+                out += f * norm * np.exp(-0.5 * ((grid_e - e) / sigma) ** 2)
+    return out / len(spectra)
 
 
 def ferric_version() -> str | None:
