@@ -9,7 +9,7 @@ It must also be reachable from the README.
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-STACK_HEADER = "<!-- stack-overview v1 2026-11-20 -->"
+STACK_HEADER = "<!-- stack-overview v2 2026-12-07 -->"
 
 
 def test_the_stack_overview_carries_the_pinned_version_line():
