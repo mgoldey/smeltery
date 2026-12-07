@@ -606,6 +606,9 @@ class TemporalJobBackend:
         # on disk, beside the config: whoever settles the job later (the workflow, or this class observing it)
         # rebuilds the job's spec with its arm and ext
         tr.write_job_file(run_dir, spec.arm, spec.ext)
+        # submitted BEFORE the workflow can start: a worker's campaign_begin moves submitted -> running, and if it ran
+        # first it found no job, so the run went submitted -> failed (or complete) with no running in its history
+        init_state(run_dir, run_id=spec.run_id, backend=self.name, job_id=wid)
 
         async def start(client):
             from temporalio.exceptions import WorkflowAlreadyStartedError
@@ -616,13 +619,16 @@ class TemporalJobBackend:
                 raise JobExistsError(f"workflow {wid} is already running in {run_dir}") from e
             return tr._host_of(client)
 
-        host = self._call(start)
+        try:
+            host = self._call(start)
+        except Exception:
+            state_path(run_dir).unlink(missing_ok=True)  # no workflow started: the directory holds no job, as before
+            raise
         marker = run_dir / tr.WORK_DIR / tr.MARKER  # what `smeltery run --out` checks before re-staging (guard_out)
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text(
             json.dumps({"workflow_id": wid, "host": host, "task_queue": self.task_queue, "config_sha": inp.config_sha})
         )
-        init_state(run_dir, run_id=spec.run_id, backend=self.name, job_id=wid)
         return JobHandle(self.name, wid, spec.run_id, str(run_dir))
 
     def _spec(self, handle: JobHandle, st: StateFile) -> JobSpec:
