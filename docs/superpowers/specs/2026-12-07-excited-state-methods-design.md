@@ -73,7 +73,7 @@ and is recorded nowhere as a property of the molecule.
 fluorophore's emission, could not be expressed. An `Objective` (quantity plus `min`, `max`, or a target value) turns
 each value into a lower-is-better score: `max` negates, a target scores the distance to it. `--direction` and
 `--target-value` set it; with neither, the quantity's known direction is used (`core_record.quantity_direction`)
-and an unknown one is refused, never guessed. A `paired_ddE` loop's manifest is byte-for-byte unchanged; any other
+and a quantity with none is minimised, the loop's lower-is-better contract. A `paired_ddE` loop's manifest is byte-for-byte unchanged; any other
 objective adds `objective` to the manifest and the raw `value` beside each `score`, and a resume with a different
 objective is refused.
 

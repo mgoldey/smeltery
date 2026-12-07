@@ -305,10 +305,12 @@ def test_broadened_spectrum_peaks_at_the_root_and_integrates_to_f():
 # ---- the loop objective ----------------------------------------------------------------------------------------
 
 
-def test_objective_defaults_to_the_known_direction_and_refuses_to_guess():
+def test_objective_defaults_to_the_known_direction_else_the_loops_min():
     assert al.Objective.for_quantity("paired_ddE").is_identity
+    # no known direction: the loop's lower-is-better contract, as before objectives existed
+    assert al.Objective.for_quantity("lambda_max_nm").is_identity
     with pytest.raises(al.AlError, match="--direction"):
-        al.Objective.for_quantity("lambda_max_nm")
+        al.Objective.for_quantity("lambda_max_nm", "up")
     with pytest.raises(al.AlError, match="not both"):
         al.Objective.for_quantity("lambda_max_nm", "max", 580.0)
     with pytest.raises(al.AlError):

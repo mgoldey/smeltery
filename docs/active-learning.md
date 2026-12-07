@@ -71,8 +71,8 @@ exactly the `results` shape these read.
 The proposer's history is lower-is-better, so the loop minimises an **objective** on the quantity (`al.Objective`):
 its known direction by default (`paired_ddE`: min), `--direction max` to push it up (a red-shifted absorption
 maximum), or `--target-value X` to approach a value (a quencher band matched to a fluorophore's emission, in the
-quantity's unit). A quantity with no known direction, such as `lambda_max_nm`, needs one of the two; nothing is
-guessed. Under `max` the score is the negated mean, under a target the distance to it; the manifest then records the
+quantity's unit). A quantity with no known direction, such as `lambda_max_nm`, is minimised as the loop always has;
+pass `--direction` or `--target-value` to say otherwise. Under `max` the score is the negated mean, under a target the distance to it; the manifest then records the
 `objective` and each candidate's raw `value` beside its `score`, and refuses to resume under another objective. A
 `paired_ddE` loop's manifest has neither key.
 

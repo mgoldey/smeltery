@@ -85,15 +85,18 @@ class Objective:
     @classmethod
     def for_quantity(cls, quantity: str, direction: str | None = None, target: float | None = None) -> Objective:
         """The objective for `quantity`: `target` when given, else `direction`, else the quantity's known direction
-        (`core_record.quantity_direction`); a quantity with none of the three is refused, never guessed."""
+        (`core_record.quantity_direction`), else `min` -- the loop's lower-is-better contract, unchanged for a
+        quantity that has no known direction. A `direction` other than `min` or `max` is refused."""
         if target is not None:
             if direction is not None:
                 raise AlError("pass a direction or a target value, not both")
             if not _finite(target):
                 raise AlError(f"the target value must be a finite number, got {target!r}")
             return cls(quantity, "target", float(target))
-        from .core_record import quantity_direction
+        from .core_record import QUANTITY_DIRECTIONS, quantity_direction
 
+        if direction is None and quantity not in QUANTITY_DIRECTIONS:
+            return cls(quantity, "min")
         try:
             return cls(quantity, quantity_direction(quantity, direction))
         except ValueError as e:
@@ -441,8 +444,8 @@ def run_loop(
     their scores re-seed the proposer's history. Returns the final manifest (also written to disk).
 
     The loop minimises `Objective.for_quantity(quantity, direction, target_value)`: a quantity's known direction by
-    default, `direction="max"` to push it up, `target_value` to approach a value. A resume under a different objective
-    is refused, since the recorded scores would mean something else."""
+    default (`min` for one with none), `direction="max"` to push it up, `target_value` to approach a value. A resume
+    under a different objective is refused, since the recorded scores would mean something else."""
     from .mcp import screening
 
     objective = Objective.for_quantity(quantity, direction, target_value)
