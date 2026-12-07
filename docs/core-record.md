@@ -11,9 +11,9 @@ check, and the record of every finding and what became of it.
 
 ## Install, write, convert
 
-- `smeltery[attestation]` (`attestation-schema>=0.1.0`; Python >= 3.11, smeltery's own floor; CI's 3.11 `test` job
-  installs it, so the core record tests run there). attestation-schema 0.1.0 from PyPI (the extra is
-  `>=0.1.0,<0.2`: pre-1.0 minor releases may break the API): `uv sync --extra attestation` and `pip install
+- `smeltery[attestation]` (`attestation-schema>=0.3.0`; Python >= 3.11, smeltery's own floor; CI's 3.11 `test` job
+  installs it, so the core record tests run there). attestation-schema 0.3.0 from PyPI (the extra is
+  `>=0.3.0,<0.4`: pre-1.0 minor releases may break the API): `uv sync --extra attestation` and `pip install
   smeltery[attestation]` both resolve it from the index, with nothing to install first.
 - Every finished `smeltery run` (plain, `--combine`, `--temporal`) writes it last, into OUT. Without the extra the run
   prints one `note:` line and is otherwise unchanged; a schema refusal is a `warning:`, never the run's exit code (the
