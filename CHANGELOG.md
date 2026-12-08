@@ -41,6 +41,11 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   an analogue with fewer pairs is listed under `results.cut_unrankable`, and the cut claims no survivors. `paired_delta`
   now refuses a non-finite per-pose value instead of differencing it. A finished SCF, failures included, stays in the
   checkpoint, so a rerun does not repeat it. `[charge_sensitivity]` refuses a plain run with dropped poses.
+- Campaign jobs write a heartbeat, `RUN_DIR/attestation/heartbeat.json` (`attestation.heartbeat/1`, attestation-schema
+  0.3.0), from both backends (`smeltery.liveness`): a first beat when the job starts running, then one as each SCF line
+  is logged and each stage completes, throttled to one write per 15 s and never raising; the process removes its own
+  beat when it is done with the job. `attest runs status` and `runs watch` read it as liveness evidence for jobs in
+  flight. A plain `smeltery run` writes none. docs/jobs.md#heartbeatjson, tests/test_liveness.py.
 - A pinned compatible set and a ferric compatibility matrix (roadmap 46, docs/compatibility.md,
   docs/superpowers/specs/2026-11-20-compat-matrix-design.md). `compat/stack.toml` pins ferric, attestation-schema and
   mcp for smeltery's environment (equal to uv.lock's, enforced by tests/test_compat_stack.py) and attestation by full
@@ -184,6 +189,12 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   core record changed accordingly. Findings resolved at the freeze and v2 candidates: `docs/core-record.md`.
 
 ### Changed
+- **The release workflow keeps the GitHub Releases page in step with PyPI.** After the publish, a `github-release`
+  job creates (or, on a re-run, updates) the tag's release: notes are the tag's own `CHANGELOG.md` section
+  (`scripts/release_notes.py`), assets the published wheel and sdist (`scripts/github_release.sh`). The same notes
+  check runs before the build, so a tag whose section is missing, empty or undated fails before anything reaches
+  PyPI: date the section (`## [X.Y.Z] - YYYY-MM-DD`) before tagging. 0.1.0's release had been written by hand,
+  with no files attached. The logic is attestation's (attestation PR #74).
 - `smeltery export` tables are `smeltery.schema_version` 2: new columns `family` and `core_record_sha256` (sha256 of
   the run's core `attestation/run.json`, null without one), and `run_id` is the core record's run_id (a job's
   `--run-id`), no longer always `input_digest[:12]`, which remains derivable from `input_digest`. A core record
@@ -196,6 +207,11 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   passes `RunInput.run_id`), and settle fails a job whose record is not its own. The Temporal backend passes the
   workflow's start and close times to settle. `ext["smeltery.job"]` is `{backend, job_id, stages_completed}`: the
   message lives in `state.json` only. Without `flock` (Windows) state writes are refused. Docs: `docs/jobs.md`.
+
+### Fixed
+- A Temporal campaign job's `state.json` is written before its workflow starts. A worker that picked the workflow up
+  first found no job, so `campaign_begin` skipped submitted -> running and the history read submitted -> failed (or
+  complete). A workflow that fails to start takes the state away again, so the directory can be submitted again.
 
 ## [0.1.0] - 2026-11-09
 

@@ -71,6 +71,7 @@ import sys
 import uuid
 from pathlib import Path
 
+from . import liveness
 from .record import utc_now
 
 SCHEMA = "smeltery.stage/1"
@@ -380,6 +381,7 @@ class RunStages:
         if self.out_dir is not None and not self.lookup_only:
             self.out_dir.mkdir(parents=True, exist_ok=True)
             append_line(self.out_dir / PROGRESS, entry)
+            liveness.beat(self.out_dir)  # a completed stage is progress (a campaign job's heartbeat; else nothing)
 
     def _key(self, stage: str, kind: str, upstream: str, settings) -> tuple[str, dict]:
         doc = {"stage": stage, "kind": kind, "upstream": upstream, "settings": _plain(settings)}

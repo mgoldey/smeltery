@@ -108,6 +108,24 @@ def _pose_from_conf(mol: Chem.Mol, conf_id: int) -> Pose:
     return Pose(tuple(a.GetSymbol() for a in mol.GetAtoms()), xyz)
 
 
+def mcs_core_fraction(parent_smiles: str, smiles: str, timeout_s: int = 5) -> float:
+    """Heavy-atom fraction of the PARENT covered by its maximum common substructure with `smiles` (0.0 on no match
+    or a parse failure)."""
+    from rdkit import Chem
+    from rdkit.Chem import rdFMCS
+
+    p = Chem.MolFromSmiles(parent_smiles)
+    m = Chem.MolFromSmiles(smiles)
+    if p is None or m is None or not p.GetNumHeavyAtoms():
+        return 0.0
+    res = rdFMCS.FindMCS(
+        [p, m], timeout=timeout_s, matchValences=True, ringMatchesRingOnly=True, completeRingsOnly=True
+    )
+    if res.canceled or res.numAtoms == 0:
+        return 0.0
+    return res.numAtoms / p.GetNumHeavyAtoms()
+
+
 def _core_is_structural(amol: Chem.Mol, pmol: Chem.Mol, heavy_mapping: list[tuple[int, int]]) -> bool:
     """True if `heavy_mapping` is injective, preserves elements, and maps every internal bond onto a bond.
 

@@ -21,6 +21,13 @@
 # publishing does not work from a reusable workflow, and the publisher above names THIS file. `needs: build` waits
 # for every called job, so nothing is published unless every smoke cell passed.
 #
+# After the publish, `github-release` creates (or, on a re-run, updates) the tag's GitHub release, so the Releases
+# page says what PyPI has: notes are the tag's section of CHANGELOG.md (scripts/release_notes.py), assets the
+# published wheel and sdist (scripts/github_release.sh). The same notes script runs BEFORE the build, so a tag whose
+# changelog section is missing, empty or still undated fails before anything is published. `github-release` is the
+# only job that can write to the repo (contents: write), it has no access to the pypi environment, and it runs only
+# after PyPI accepted the files. Same logic as attestation's release workflow (attestation PR #74).
+#
 # Actions are pinned by commit SHA, the same pins ferric uses.
 name: release
 
@@ -43,7 +50,8 @@ jobs:
       node-version: "22"
       node-cache-dependency-path: ui/package-lock.json
       # The Bench UI ships in the wheel; src/smeltery/bench/web is gitignored build output.
-      pre-build: npm ci --prefix ui && npm run build --prefix ui
+      # The changelog check comes first: it is cheap, and it fails a tag with no dated notes before any build.
+      pre-build: python3 scripts/release_notes.py "$GITHUB_REF_NAME" > /dev/null && npm ci --prefix ui && npm run build --prefix ui
       build-command: python -m pip install --upgrade build && python -m build
       twine-check: true
       artifact-name: dist
@@ -80,3 +88,19 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # create the release and upload its assets; nothing else
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: release-files/
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/github_release.sh "$GITHUB_REF_NAME" release-files

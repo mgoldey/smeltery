@@ -14,6 +14,8 @@ import os
 import threading
 from pathlib import Path
 
+from . import liveness
+
 CALCS = "calcs.jsonl"
 
 _LOG_LOCK = threading.Lock()
@@ -25,7 +27,8 @@ def calcs_path(out: str | Path, name: str = CALCS) -> Path:
 
 def append_row(out: str | Path, row: dict, name: str = CALCS) -> None:
     """Append one line to OUT/<name> (calcs.jsonl), fsync'd. A torn last line (no newline) is closed first, so the new
-    row is never glued onto it. A plain run's checkpoint (`smeltery.checkpoint`) appends to its own file this way."""
+    row is never glued onto it. A plain run's checkpoint (`smeltery.checkpoint`) appends to its own file this way. When
+    OUT is a running campaign job, an SCF line also beats its heartbeat (`smeltery.liveness`)."""
     line = json.dumps(row) + "\n"
     p = calcs_path(out, name)
     with _LOG_LOCK:
@@ -38,6 +41,8 @@ def append_row(out: str | Path, row: dict, name: str = CALCS) -> None:
             os.fsync(fd)
         finally:
             os.close(fd)
+    # a campaign job's liveness (smeltery.liveness): an SCF line is progress; nothing happens for a plain run
+    liveness.beat(out, scf="outcome" not in row)
 
 
 def read_rows(out: str | Path, digest: str, name: str = CALCS) -> tuple[list[dict], int]:

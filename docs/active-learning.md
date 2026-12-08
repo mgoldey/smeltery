@@ -83,6 +83,43 @@ fake scorer, 20 seeds, batch 4), the mean best score so far after iterations 1 t
 
 The optimum is -2.299. This landscape is learnable by construction; it shows the machinery works, not how much it
 helps on the funnel's real surface, which has not been measured.
+### The Gaussian-process proposer
+
+`smeltery.propose.GPProposer` is a worked proposer behind the same boundary (`--proposer smeltery.propose:GPProposer`,
+or injected into `run_loop`). It enumerates a candidate pool off the series parent (`generate.enumerate`), filters it
+to a **congeneric pool** (shares the parent's scaffold — the only set on which relative descriptors and paired scores
+compare), fits a **Gaussian process on Morgan fingerprints + the relative descriptors of `generate.substitution`**
+with **per-point noise from each label's SEM**, and selects each batch by **expected improvement with
+fingerprint-distance diversity**. The surrogate is swappable (`propose.base.Surrogate`): an equivariant GNN that
+implements `fit`/`predict` drops into `GPProposer(surrogate=...)` and is scored head-to-head against the GP with
+`propose.compare_surrogates`. `GPProposer.predict_record` exposes the posterior for an excited-state record's
+`prediction` slot (the model's call *before* the calculation).
+
+### The quantity the loop scores on
+
+`--quantity` (default `paired_ddE`) is the `results` key the proposer's history is seeded from (`al._scores_for`) and
+the quantity an arm is compared on (`core_record.arm_metrics`, which take it and a direction). A dye or quencher
+campaign ranks on its own funnel quantity — e.g. `--quantity lambda_max_nm` for an absorption maximum — rather than
+the paired ΔΔE the small-molecule funnel writes. The excited-state result record (`smeltery.excited_record`) produces
+exactly the `results` shape these read.
+
+The proposer's history is lower-is-better, so the loop minimises an **objective** on the quantity (`al.Objective`):
+its known direction by default (`paired_ddE`: min), `--direction max` to push it up (a red-shifted absorption
+maximum), or `--target-value X` to approach a value (a quencher band matched to a fluorophore's emission, in the
+quantity's unit). A quantity with no known direction is minimised, as the loop always has, unless `--direction` or
+`--target-value` is given. For a wavelength such as `lambda_max_nm` that drives the absorption to the blue, so a
+wavelength loop normally passes `--target-value`. Under `max` the score is the negated mean, under a target the distance to it; the manifest then records the
+`objective` and each candidate's raw `value` beside its `score`, and refuses to resume under another objective. A
+`paired_ddE` loop's manifest has neither key.
+
+```
+smeltery al run --loop bhq --target pocket.pdb --reference-smiles "..." --pool pool.smi \
+  --iterations 4 --batch 6 --out loops/bhq --quantity lambda_max_nm --target-value 580
+```
+
+A loop iteration screens through the pocket funnel, which has no excited-state stage, so its records carry no
+`lambda_max_nm` row yet: the objective is ready for one, and the screen that writes it is the next step
+([the design](superpowers/specs/2026-12-07-excited-state-methods-design.md)).
 
 ## Cost and the budget
 
