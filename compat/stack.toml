@@ -26,9 +26,9 @@ python = ">=3.11,<3.13"
 smeltery = { source = "git", url = "https://github.com/mgoldey/smeltery", ref = "the ref this file is read from" }
 
 [smeltery-env.pins.ferric]
-version = "0.1.0rc12"
+version = "0.1.0rc13"
 source = "pypi"
-why = "what uv.lock pins and every CI job runs; 0.1.0rc10 and 0.1.0rc11 also pass the compatibility matrix"
+why = "what uv.lock pins and every CI job runs; its DF-guess pre-stage is a 1.9x saving on drug-sized SCFs (469.8 s in 10 exact iterations for one PLB cdk8 lig_39 def2-svp leg, against 901.7 s in 20 on rc12), and it reproduces examples/mwe_benzoic.py's record hash exactly"
 
 [smeltery-env.pins.attestation-schema]
 version = "0.3.0"

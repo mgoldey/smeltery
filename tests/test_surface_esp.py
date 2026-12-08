@@ -1,10 +1,39 @@
 """SurfaceEsp: ESP on a Lebedev vdW surface (issue #20).
 
-The Rust reference numbers below are the output of ferric's own
-`cargo test -p ferric-scf --test esp_surface -- --nocapture`
-(`surface_counts_buried_points_for_polyatomic`: water, cc-pVDZ, RHF,
-vdw_scale=1.4, 110 Lebedev points), as recorded in ferric's
-`crates/ferric-python/tests/test_esp_on_surface.py` (mgoldey/ferric#359).
+The reference numbers below are water, cc-pVDZ, RHF, vdw_scale=1.4, 110 Lebedev points --
+the same system as ferric's own `cargo test -p ferric-scf --test esp_surface`
+(`surface_counts_buried_points_for_polyatomic`, mgoldey/ferric#359) -- but converged
+tighter than that test's, and deliberately so.
+
+ferric's Rust test builds its density with `RhfConfig::default()`, whose `density_conv` is
+1e-6 (`crates/ferric-scf/src/options.rs::DEFAULT_SCF_DENSITY_CONV`), the same default
+`run_rhf` uses. At that threshold the ESP is still moving in its 7th significant figure, so
+the published constants pinned a density that had not finished draining. Measured on
+rc13, sum of the surface ESP against `density_conv`:
+
+    density_conv   df_guess=True        df_guess=False
+         1e-06     0.908532473037152    0.908532791643684   <- old reference
+         1e-08     0.908533424686190    0.908533425314681
+         1e-10     0.908533426988698    0.908533426973763
+         1e-12     0.908533426951164    0.908533426951850
+
+The two guess paths disagree by 3e-7 at the loose default and agree to ~1e-10 once
+converged: the fixed point is one place, and only the under-converged exits differ. The old
+constants happened to match the `df_guess=False` column at 1e-6 because that path took 10
+iterations; rc13's DF pre-stage reaches the same loose gate in 5, lands 3e-7 away, and the
+1e-10 pin failed. Nothing about ferric regressed -- the pin was reading an iteration count.
+
+So this test converges the density itself (`density_conv=1e-10`) and pins the CONVERGED
+values, which are path-independent and therefore a real cross-implementation check. An
+energy would not have shown any of this: it is variational, hence second order in the
+density error, and agreed to 12 digits in every row above.
+
+The tolerance is 1e-8, not 1e-10, because 1e-10 is tighter than the SCF guarantees: at
+`density_conv=1e-10` the density is ~1e-10 from the fixed point, and the abs-sum of 154
+surface points reproduces to ~1e-10 run to run, not to the last bit. ferric's own guidance
+is to set `density_conv` two or more orders tighter than the precision wanted in a density
+property, which is what 1e-10 against a 1e-8 pin does. The quantity under test is a 7e-7
+discrepancy, so 1e-8 still has two orders of headroom.
 """
 
 import numpy as np
@@ -25,10 +54,12 @@ NEON = Pose(("Ne",), np.array([[0.0, 0.0, 0.0]]))
 
 RUST_N_POINTS = 154
 RUST_N_BURIED = 176
-RUST_SUM = 9.085327916437809e-1
-RUST_SUM_ABS = 3.987656600183048e0
-RUST_FIRST = -2.250396583511804e-2
-RUST_LAST = 3.530571792071813e-2
+# Converged at density_conv=1e-10 (see the module docstring); df_guess on and off agree to
+# 1.18e-10 over these four, so they pin the solution and not a particular iteration count.
+RUST_SUM = 9.085334269737633e-1
+RUST_SUM_ABS = 3.987659265116162e0
+RUST_FIRST = -2.250398078208704e-2
+RUST_LAST = 3.530573538236226e-2
 
 
 @pytest.fixture
@@ -40,26 +71,30 @@ def binding():
         pytest.skip("this ferric has no esp_on_surface (needs mgoldey/ferric#359, commit b22183b)")
 
 
-def _scf(pose, basis):
+def _scf(pose, basis, density_conv=None):
     import ferric
 
     mol = ferric.Molecule.from_xyz_string(pose.to_xyz("t"))
     bs = ferric.BasisSet.bundled(basis)
-    return ferric.run_rhf(mol, bs), bs
+    # `density_conv` is passed only when a caller asks for it, so the tests that just need
+    # *an* SCF keep ferric's defaults and stay fast.
+    kw = {"energy_conv": 1e-10, "density_conv": density_conv} if density_conv else {}
+    return ferric.run_rhf(mol, bs, **kw), bs
 
 
 @pytest.mark.needs_ferric
 @pytest.mark.usefixtures("binding")
-def test_surface_esp_reproduces_the_rust_reference_to_1e_10():
-    rhf, bs = _scf(WATER, "cc-pvdz")
+def test_surface_esp_reproduces_the_converged_rust_reference():
+    # Converge the DENSITY, not just the energy: this test's quantity is a density property.
+    rhf, bs = _scf(WATER, "cc-pvdz", density_conv=1e-10)
     s = surface_esp(WATER, rhf, bs, vdw_scale=1.4, n_angular=110)
     assert s.points_ang.shape == (RUST_N_POINTS, 3)
     assert s.esp.shape == (RUST_N_POINTS,)
     assert s.n_buried == RUST_N_BURIED
-    assert s.esp.sum() == pytest.approx(RUST_SUM, abs=1e-10)
-    assert np.abs(s.esp).sum() == pytest.approx(RUST_SUM_ABS, abs=1e-10)
-    assert s.esp[0] == pytest.approx(RUST_FIRST, abs=1e-10)
-    assert s.esp[-1] == pytest.approx(RUST_LAST, abs=1e-10)
+    assert s.esp.sum() == pytest.approx(RUST_SUM, abs=1e-8)
+    assert np.abs(s.esp).sum() == pytest.approx(RUST_SUM_ABS, abs=1e-8)
+    assert s.esp[0] == pytest.approx(RUST_FIRST, abs=1e-8)
+    assert s.esp[-1] == pytest.approx(RUST_LAST, abs=1e-8)
 
 
 @pytest.mark.needs_ferric

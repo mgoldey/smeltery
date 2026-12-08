@@ -8,6 +8,45 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
+- `FieldInteraction(guess_from=...)`: start an SCF from a converged density (ferric's `run_rhf(dm0=...)`) instead of a
+  fresh MINAO guess -- `"leg"` runs the field leg from the vacuum leg of the SAME pose, `"pose"` also runs each pose
+  from the previous one. **It defaults to `"off"`, and the measurement says to leave it there.** On benzoic acid at
+  def2-svp (156 bf, a pocket-like 3-charge field) the carried density is a WORSE starting point than MINAO, twice
+  over and in both directions: the field leg went 10 -> 17 iterations (11.2 -> 15.0 s) warm from vacuum, and the
+  vacuum leg 10 -> 18 (11.2 -> 15.7 s) warm from field, with energies agreeing to 2e-12 Ha. MINAO is built for the
+  molecule, whereas a converged density solves the *wrong* Hamiltonian -- the pocket field here is ~0.48 Ha of
+  perturbation, not a small step -- and DIIS spends iterations unlearning it. ferric's own `warm_start` module is
+  written for an optimizer's SMALL geometry steps, which is not this. `"pose"` is **refused in the constructor**,
+  not attempted: a pose is a rigid motion, the AO basis moves with the atoms, and the carried density is not
+  idempotent in the new overlap, so ferric rejects it on the electron count (measured: 9.93 of 10 electrons on a
+  20-degree rotation, 63.42 of 64 on a 15-degree one). That needs the Löwdin re-orthonormalization inside
+  `warm_start`, which `run_rhf` does not expose. The knob is kept, off, with its tests, so the next person does not
+  re-derive this; `settings()` gains `guess_from` only when it is not `"off"`, so every existing digest is unchanged.
+  `_climb` passes `dm0` only when a density exists, so the stubs other suites patch over `scf` keep working.
+- **The ferric floor is now rc13**, which brings the engine's own DF-guess pre-stage: a cheap density-fitted SCF
+  runs first and its density seeds the exact SCF. That is the real version of what `guess_from` was reaching for --
+  a better starting guess computed by the engine for this molecule, rather than one carried from a neighbouring leg
+  whose Hamiltonian differs -- and it is why `guess_from` stays off. Measured on one PLB cdk8 `lig_39` vacuum leg at
+  def2-svp (544 bf), both builds reading ONE geometry file: rc12 took **21 exact iterations and no pre-stage**;
+  rc13 ran **21 fitted iterations plus 10 exact**. Those counts are not interchangeable -- ferric's reported
+  `iterations` covers the exact stage only, so "10 vs 21" is not a halving of total work. Wall clock on that file was
+  **266 s for rc13 against at most 730 s for rc12**, a ratio of up to 2.7x; the rc12 figure is an upper bound because
+  its window was contended, so treat the speedup as "large, between roughly 2x and 2.7x" rather than a single
+  number. Both builds returned **-1359.1626824275**, identical to every printed digit.
+  rc13 is transparent at smeltery's settings: `examples/mwe_benzoic.py` reproduces its ΔΔE (+1.8097, +5.0243
+  kcal/mol), its SEMs, its cut and its run record hash `run-c7233163cee5` exactly; the committed PLB tyk2/PCM result
+  tests pass on it; and on one fixed geometry rc13 returns the same energy from five guess/threshold combinations
+  (DF on and off, `density_conv` 1e-8/1e-10/1e-12), spread **0.000e+00 Ha**, matching an independent PySCF reference
+  to 10 digits. Density fitting never touches the converged Fock for RHF: `certificate["approximations"]` is empty,
+  and the aux basis is applied to the pre-stage only.
+  **A measurement lesson, recorded because it cost real time:** the rc12-vs-rc13 timings first taken for this change
+  were invalid. The harness rebuilt the ligand with RDKit inside each environment instead of reading one file, and
+  `MMFFOptimizeMolecule` is unconverged (rc=1) under RDKit 2026.03.6 but converged (rc=0) under 2026.09.3 -- two
+  conformers **5.08 Å apart**. The resulting 3.4e-4 Ha "rc12 vs rc13" energy gap was two different molecules, not
+  two builds, and was wrongly attributed to the engine; re-measured on one file the two builds agree exactly, so
+  there is no residual. Compare builds only on legs that read ONE geometry file, and take a wall clock only on an
+  uncontended machine -- the first re-measurement was itself spoiled by two sessions benchmarking at once (load 21
+  on 12 cores).
 - `[given_poses]`: a pose stage in which **every candidate keeps its own supplied conformer**, paired by one shared
   rigid motion (the same rotation and translation about one pivot, applied to all of them), instead of copying the
   parent's common core. It exists because `[poses]` (`PairedPoses`) needs a common core and so cannot pair a

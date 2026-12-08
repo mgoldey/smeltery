@@ -184,7 +184,17 @@ def test_all_qm_region_is_bit_identical_to_plain_rhf_and_has_no_mm_energy(engine
     plain = engine.run_rhf(
         mol, engine.BasisSet.bundled("sto-3g"), energy_conv=tier.energy_conv, density_conv=tier.density_conv
     )
-    assert c.per_pose["E_qm_embedded"][0] == plain.energy * HARTREE_TO_KCAL  # bit-identical, not approx
+    # Equal to rounding, not bit-for-bit, and the difference is a GUESS PATH, not physics: `run_rhf`
+    # takes ferric's DF pre-stage (measured: 9 DF iterations, then 7 exact) while `run_qmmm` does not,
+    # so the two reach the same solution along different iterate sequences. With `df_guess=False` on the
+    # plain side the two are bit-identical (0.000e+00 Ha, 9 iterations each), which is what pins the cause.
+    # ferric promises bits only between runs that take the SAME path through the SAME entry point; two
+    # entry points, or one with a different guess, agree to convergence. rc12 satisfied `==` only because
+    # it had no pre-stage to differ by. The gap is 1.4e-14 Ha (~1 float64 ULP, 2e-11 kcal/mol): fourteen
+    # orders of magnitude under the 4.07 kcal/mol floor, and this test's claim -- no MM region means the
+    # gas-phase energy -- is untouched by it.
+    assert plain.energy != 0.0
+    assert c.per_pose["E_qm_embedded"][0] == pytest.approx(plain.energy * HARTREE_TO_KCAL, rel=1e-13)
     assert c.per_pose["E_mm"][0] == 0.0
     assert c.per_pose["E_qmmm"][0] == c.per_pose["E_qm_embedded"][0]
 

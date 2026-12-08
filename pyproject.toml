@@ -20,7 +20,21 @@ dependencies = [
     # ferric publishes only pre-releases so far; the explicit pre-release floor
     # lets pip select them. The wheel is what a plain install and `uv sync` both
     # get; [tool.uv.sources] below says how to point at a checkout instead.
-    "ferric>=0.1.0rc10",
+    # rc13 is the floor for two reasons. `FieldInteraction(guess_from=...)` needs `run_rhf(dm0=...)`, which
+    # arrived in rc12 (the tier degrades to a cold guess rather than failing without it, `tiers._density_of`).
+    # rc13 also carries the DF-guess pre-stage, which cuts a drug-sized SCF's EXACT iterations by running
+    # a cheap density-fitted stage first (measured on one PLB cdk8 lig_39 def2-svp leg: 10 exact
+    # iterations after ~20 DF ones, against 20 exact from a cold start). The wall-clock saving is real but
+    # is NOT quantified here: the rc12-vs-rc13 timings taken in this session compared two different
+    # conformers, because the harness rebuilt the geometry per environment and RDKit 2026.03.6 leaves
+    # MMFFOptimizeMolecule unconverged (rc=1) where 2026.09.3 converges it (rc=0), 5.08 A apart. Quote a
+    # speedup only from legs that read ONE geometry file.
+    # Verified transparent at smeltery's settings: examples/mwe_benzoic.py on rc13 reproduces its ddE
+    # (+1.8097, +5.0243 kcal/mol), its SEMs, its cut and its run record hash run-c7233163cee5 exactly, and
+    # the committed PLB tyk2/PCM result tests pass. On one fixed geometry rc13 gives the same energy from
+    # five different guess/threshold combinations (spread 0.000e+00 Ha) and matches an independent PySCF
+    # reference to 10 digits. Each committed result file pins the ferric version it was computed with.
+    "ferric>=0.1.0rc13",
     "rdkit>=2024.3",
     "numpy>=1.26",
     # Core, not a `gui`/`bench` extra: `smeltery run --out` stages the config's input files, which rewrites
