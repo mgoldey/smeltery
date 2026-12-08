@@ -87,7 +87,7 @@ def _memory_dft() -> str:
 
 
 def builtin_specs() -> list[MethodSpec]:
-    from ..tiers import ON_SCF_FAILURE, FieldDftInteraction, FieldInteraction, PairedPoses
+    from ..tiers import ON_SCF_FAILURE, SCF_REUSE, FieldDftInteraction, FieldInteraction, PairedPoses
 
     return [
         MethodSpec(
@@ -295,6 +295,16 @@ def builtin_specs() -> list[MethodSpec]:
                     "pairs over the poses that converged for both legs (cut min_pairs guards the count)",
                 )
                 if q.name == "on_scf_failure"
+                else Param(
+                    q.name,
+                    "choice",
+                    q.default,
+                    choices=SCF_REUSE,
+                    help="start an SCF from a converged density instead of a fresh guess (needs a ferric with "
+                    "run_rhf(dm0=...)): leg = the field leg from the vacuum leg at the SAME geometry; pose = also "
+                    "each pose from the previous one, sound only when poses are RIGID motions ([given_poses])",
+                )
+                if q.name == "scf_reuse"
                 else q
                 for q in params_from_dataclass(FieldInteraction, {"basis": "ferric basis set name", **_SCF_HELP})
             ),

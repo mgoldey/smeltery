@@ -20,7 +20,11 @@ dependencies = [
     # ferric publishes only pre-releases so far; the explicit pre-release floor
     # lets pip select them. The wheel is what a plain install and `uv sync` both
     # get; [tool.uv.sources] below says how to point at a checkout instead.
-    "ferric>=0.1.0rc10",
+    # rc12 is the floor because `FieldInteraction(scf_reuse=...)` needs `run_rhf(dm0=...)`, which rc10 and rc11
+    # lack. The tier degrades to a cold guess rather than failing on an older ferric (`tiers._density_of`), so
+    # this floor is about getting the knob at all, not about any number changing: rc12 reproduces the committed
+    # cdk2/tyk2/PCM results, whose own recorded ferric version each result file pins separately.
+    "ferric>=0.1.0rc12",
     "rdkit>=2024.3",
     "numpy>=1.26",
     # Core, not a `gui`/`bench` extra: `smeltery run --out` stages the config's input files, which rewrites

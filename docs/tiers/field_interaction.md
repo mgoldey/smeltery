@@ -24,6 +24,24 @@
 
 `max_iter=None` leaves ferric's own iteration limit in force. In ferric 0.1.0rc7 that limit is 100: one measured field SCF of a 70-atom ligand in 6,458 charges stopped at 100 iterations unconverged and converged in 111 with `max_iter=200` (`benchmarks/danuglipron_halogen/ch3_diag/order_diag.json`). A value is passed to every SCF of the tier, vacuum and field.
 
+`scf_reuse` ("off" by default) starts the **field** leg of a pose from the **vacuum** leg of that same pose
+(`"leg"`), handing ferric the converged density as `run_rhf(dm0=...)` instead of a fresh MINAO guess. Same geometry,
+same AOs, only the one-electron potential differs. **Whether it helps depends on how strong the field is, so measure
+before enabling it.** Water in a 2-charge field at sto-3g saved iterations (11 to 9, 11 to 10); benzoic acid at
+def2-svp in a pocket-like field LOST them, 10 to 17 (11.2 to 15.0 s), because a converged vacuum density solves the
+*wrong* Hamiltonian -- that field is ~0.48 Ha of perturbation -- and DIIS spends iterations unlearning it, whereas
+MINAO is built for the molecule. Either way the energy is unchanged: dE_int matched to 9 decimals, total energies to
+2e-12 Ha. ferric's `warm_start` module pays off across an optimizer's SMALL geometry steps, which a vacuum/field pair
+is not.
+
+`scf_reuse = "pose"` (carrying a density from one pose to the next) is **refused in the constructor**, because it
+cannot work through `dm0` at all: a pose is a rigid motion, the AO basis moves with the atoms, and the carried
+density is not idempotent in the new overlap, so ferric rejects it on the electron count (measured: 9.93 of 10 on a
+20-degree rotation, 63.42 of 64 on a 15-degree one). Carrying orbitals across geometries needs the Lowdin
+re-orthonormalization inside `warm_start`, which `run_rhf` does not expose. `scf_reuse` is in `settings()`, and so in
+the input digest, only when not `"off"`; a ferric whose result has no `density()` falls back to a cold guess rather
+than failing.
+
 `on_scf_failure` ("raise" by default) and `remedies` (a bounded ladder of `run_rhf` overrides, `guess` among them) are in `settings()` only when set. With `on_scf_failure = "drop"` a pose that fails every rung gets NaN in `per_pose["dE_int"]` and an entry in `FieldInteraction.failures` (candidate, pose, leg, reason, rungs tried); `smeltery run` then pairs over the poses that converged for both legs and records the drops (`docs/troubleshooting.md`). The tier never retries a rung.
 
 ## Cost
