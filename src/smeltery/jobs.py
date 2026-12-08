@@ -494,7 +494,11 @@ def runner_main(argv: list[str]) -> int:
     except IllegalTransition as e:  # cancelled (or settled) before it started: nothing runs
         print(f"smeltery jobs: not started: {e}", file=sys.stderr)
         return 1
+    from . import liveness
     from .cli import main as smeltery_main
+
+    # the job's heartbeat (smeltery.liveness): a first beat now; the run beats as it logs SCFs and stages
+    liveness.beat(run_dir, force=True)
 
     tail = _Tail(sys.stderr)
     try:
@@ -515,8 +519,10 @@ def runner_main(argv: list[str]) -> int:
                 argv.append(f"--ext-json={json.dumps(spec.ext, sort_keys=True)}")
             rc = smeltery_main(argv)
     except Exception as e:  # noqa: BLE001 - any crash of the run is the job's failure, recorded, then re-raised
+        liveness.stop(run_dir)
         settle(run_dir, spec, JobState.FAILED, f"smeltery run crashed: {type(e).__name__}: {e}"[:400], observer=False)
         raise
+    liveness.stop(run_dir)  # the run is over: a settled job is not beating
     if rc == 0:
         settle(run_dir, spec, JobState.COMPLETE, None, observer=False)
     else:
@@ -600,6 +606,9 @@ class TemporalJobBackend:
         # on disk, beside the config: whoever settles the job later (the workflow, or this class observing it)
         # rebuilds the job's spec with its arm and ext
         tr.write_job_file(run_dir, spec.arm, spec.ext)
+        # submitted BEFORE the workflow can start: a worker's campaign_begin moves submitted -> running, and if it ran
+        # first it found no job, so the run went submitted -> failed (or complete) with no running in its history
+        init_state(run_dir, run_id=spec.run_id, backend=self.name, job_id=wid)
 
         async def start(client):
             from temporalio.exceptions import WorkflowAlreadyStartedError
@@ -610,13 +619,16 @@ class TemporalJobBackend:
                 raise JobExistsError(f"workflow {wid} is already running in {run_dir}") from e
             return tr._host_of(client)
 
-        host = self._call(start)
+        try:
+            host = self._call(start)
+        except Exception:
+            state_path(run_dir).unlink(missing_ok=True)  # no workflow started: the directory holds no job, as before
+            raise
         marker = run_dir / tr.WORK_DIR / tr.MARKER  # what `smeltery run --out` checks before re-staging (guard_out)
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text(
             json.dumps({"workflow_id": wid, "host": host, "task_queue": self.task_queue, "config_sha": inp.config_sha})
         )
-        init_state(run_dir, run_id=spec.run_id, backend=self.name, job_id=wid)
         return JobHandle(self.name, wid, spec.run_id, str(run_dir))
 
     def _spec(self, handle: JobHandle, st: StateFile) -> JobSpec:

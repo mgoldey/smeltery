@@ -26,6 +26,7 @@ TIER_MODULES: tuple[str, ...] = (
     "smeltery.tiers",
     "smeltery.docking.tier",
     "smeltery.scoring",
+    "smeltery.excited",
     "smeltery.methods.given_poses",
 )
 

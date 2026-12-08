@@ -281,3 +281,33 @@ def test_proposer_identity_and_loading(tmp_path):
         al.load_proposer("nomodulehere:obj")
     with pytest.raises(al.AlError):
         al.load_proposer("smeltery.al:does_not_exist")
+
+
+def test_scores_for_reads_the_named_quantity():
+    """`--quantity` threads through `al._scores_for`: a dye/quencher campaign ranks on its own funnel quantity (e.g.
+    `lambda_max_nm`), not the hardwired `paired_ddE`, and the proposer's history is seeded from that key."""
+    record = {
+        "results": {
+            "paired_ddE": {"a": {"mean": -1.0, "sem": 0.1, "n": 3}},
+            "lambda_max_nm": {"a": {"mean": 512.0, "sem": 4.0, "n": 2}},
+        }
+    }
+    smiles = {"a": "c1ccccc1F"}
+    default = al._scores_for(record, ["a"], 0, smiles)
+    assert default[0].score == -1.0 and default[0].uncertainty == 0.1  # paired_ddE is still the default
+    named = al._scores_for(record, ["a"], 0, smiles, quantity="lambda_max_nm")
+    assert named[0].score == 512.0 and named[0].uncertainty == 4.0 and named[0].n_poses == 2
+
+
+def test_run_loop_threads_quantity_into_the_history(workspace):
+    """A loop run with `quantity=` seeds the proposer from that results key. The fake screen writes only paired_ddE,
+    so a non-existent quantity yields None scores -- which is the honest result, and proves the key is what's read."""
+    backend = _backend(workspace)
+    try:
+        manifest = _run(workspace, backend, iterations=1, batch=2, quantity="lambda_max_nm")
+    finally:
+        backend.queue.stop_live("teardown")
+    done = [it for it in manifest.iterations if it.state == "complete"]
+    assert done, manifest.stopped
+    # the fake funnel produces paired_ddE, not lambda_max_nm, so reading lambda_max_nm gives None scores
+    assert all(c["score"] is None for c in done[0].candidates)

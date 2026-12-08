@@ -955,6 +955,9 @@ def begin_sync(out: str) -> None:
 
     with contextlib.suppress(IllegalTransitionError):  # settled or started by someone else meanwhile
         transition(out, JobState.RUNNING)
+    from . import liveness
+
+    liveness.beat(out, force=True)  # the job's first heartbeat; activities beat as they log SCFs and stages
 
 
 def settle_sync(inp: SettleInput) -> str | None:
@@ -962,6 +965,9 @@ def settle_sync(inp: SettleInput) -> str | None:
     gets the minimal record, with the stages it completed), and return the state it ended in; None when OUT holds no
     job (a plain `smeltery run --temporal`). The stage checkpoints are removed first, so the record's manifest is the
     run's files."""
+    from . import liveness
+
+    liveness.stop(inp.out)  # this worker's heartbeat for the job, if it wrote one: a settled job is not beating
     clear_checkpoints(inp.out)
     clear_marker(inp.out, inp.config_sha)
     st = _job_state(inp.out)
