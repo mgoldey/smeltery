@@ -1,6 +1,19 @@
 # excited_states
 
-`smeltery.excited.ExcitedStates`. A descriptor tier: singlet linear-response excited states per conformer through ferric (`run_tddft` for TDA/Casida/CIS/TDHF, `run_bse_tda` for G0W0-BSE), reduced to an absorption maximum and the lowest root. For dye and quencher campaigns (e.g. BHQ-type azo quenchers), validated against a collaborator's measured spectra. Each conformer is one per-pose sample, so a candidate's value is a conformer mean with its SEM.
+`smeltery.excited.ExcitedStates`. A descriptor tier: singlet excited states per conformer through ferric, over five method families (`smeltery.excited_methods.METHODS`), reduced to an absorption maximum and the lowest root. For dye and quencher campaigns (e.g. BHQ-type azo quenchers), validated against a collaborator's measured spectra. Each conformer is one per-pose sample, so a candidate's value is a conformer mean with its SEM.
+
+## Methods
+
+| `method` | family | ferric call | functional | gives |
+|---|---|---|---|---|
+| `tda` | TDDFT | `run_tddft(method="tda")` | optional (none: CIS) | lowest `n_roots` roots with oscillator strengths |
+| `casida` | TDDFT | `run_tddft(method="casida")` | optional (none: TDHF) | lowest `n_roots` roots with oscillator strengths |
+| `cis` | CIS | `run_tddft(method="tda")` on RHF | none | lowest `n_roots` roots with oscillator strengths |
+| `rpa` | RPA | `run_tddft(method="casida")` on RHF (TDHF) | none | lowest `n_roots` roots with oscillator strengths |
+| `bse-tda` | GW-BSE | `run_bse_tda` (G0W0@HF) | none | lowest `n_roots` roots with oscillator strengths |
+| `delta-scf` | ΔSCF | `run_rhf`/`run_dft`, then MOM-held `run_uhf`/`run_uks` | optional (none: HF) | S1 only (Ziegler 2E_mix − E_T), no oscillator strength |
+
+Declared and refused (`ExcitedMethodUnavailable`, with the reason): `drpa`, direct RPA (TD-Hartree), which ferric has no Coulomb-only response kernel for, and `bse`, full BSE, which ferric does not solve (it offers BSE-TDA only). `cis` and `tda` without a functional are one ferric call and share a tier id, as do `rpa` and `casida` without one.
 
 ## Computes
 
@@ -9,6 +22,8 @@
 - **Quantity:** `f_max`, unit `dimensionless`: that root's length-gauge oscillator strength.
 - **Quantity:** `S1_eV`, unit `eV`: the lowest root, bright or not (a dark S1 below a bright S2 is common in azo dyes).
 - **Quantity:** `f_S1`, unit `dimensionless`: the lowest root's oscillator strength.
+- `delta-scf` writes `S1_eV` only; the other four stay `NaN` (null in a record), and `produces()` names `S1_eV` alone. Its ground, mixed and triplet energies and T1 per conformer stay in `ExcitedStates.delta_scf[name]`.
+- `broadened_spectrum(spectra, nm_grid, fwhm_eV)` turns the sticks into a conformer-averaged Gaussian band (oscillator strength per eV) to lay over a measured spectrum.
 - The full per-conformer spectra (every root) stay in `ExcitedStates.spectra[name]` and, when a `ctx` is passed, in `ctx["excited_states"][name]`, for use as features or a per-molecule record (`src/smeltery/excited_record.py`).
 
 ## Native settings
@@ -27,8 +42,10 @@
 | `window_nm` | `[250.0, 1000.0]` |
 | `f_bright` | `0.01` |
 | `solvent` | `None` |
+| `delta_scf_transition` | `[0, 0]` |
+| `delta_scf_collapse_eV` | `0.05` |
 
-A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `bse-tda-svp`) fills method, functional, basis and auxbasis; explicit fields override it. `functional=None` runs CIS/TDHF on an RHF reference; `method="bse-tda"` runs G0W0-BSE and takes no functional.
+A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `bse-tda-svp`, `rpa-svp`, `delta-scf-hf-sto3g`, `delta-scf-b3lyp-svp`) fills method, functional, basis and auxbasis; explicit fields override it. `functional=None` runs CIS/TDHF on an RHF reference; `cis`, `rpa` and `bse-tda` take no functional. `delta_scf_transition=(h, p)` promotes HOMO−h → LUMO+p (`delta-scf` only), and a mixed state within `delta_scf_collapse_eV` of the ground state is refused as collapsed. `delta-scf` uses no auxiliary basis.
 
 ## Cost
 
@@ -40,6 +57,8 @@ A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `b
 - None applied by this tier. It consumes the poses it is given, or builds its own conformers (`conformers`, ETKDGv3 + MMFF94) when a candidate has none, so it does not call `require_passing_poses`.
 - Its own guards: an unparseable SMILES or a failed embedding raises `ExcitedStateError`; a conformer whose ferric solve fails raises `ExcitedStateError` naming that conformer.
 - It passes the SMILES' net formal charge to ferric and a multiplicity of 1, so it scores a closed-shell singlet at that charge; ferric refuses an odd electron count.
+- `delta-scf` raises `ExcitedStateError` for an SCF that does not converge and for a mixed state that collapsed to the ground state.
+- `delta-scf` raises `ExcitedStateError` before any SCF when the installed ferric's open-shell solver does not take `dm0` and `mom_reference`. ferric 0.1.0rc10, the version uv.lock pins, has neither on `run_uhf` and no `run_uks`. 0.1.0rc12 runs HF ΔSCF; its `run_uks` has no `mom_reference`, so DFT ΔSCF needs a later ferric.
 
 ## Systematic floor
 
@@ -49,6 +68,7 @@ A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `b
 - **Floor (`S1_eV`):** UNMEASURED
 - **Floor (`f_S1`):** UNMEASURED
 - `systematic_floor` returns `None` for every quantity: the tier has not been compared against measured spectra, so its method-vs-experiment error is unmeasured. The per-point SEM a record carries is conformer spread only, not a method error bar.
+- Every method has the same status. A floor is measured per method tier (`method_tier()["id"]`): run the tier on the molecules with a measured absorption maximum, score `lambda_max_nm` (or `S1_eV` for `delta-scf`) against them with `excited_record.validate`, and record the MAE in `measurements.json` with its system, basis and source.
 
 ## Not licensed to claim
 
@@ -56,6 +76,8 @@ A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `b
 - A broadened band maximum. `lambda_max_nm` is a stick-spectrum reading (the brightest in-window root), with no vibronic or solvent broadening.
 - A calibrated solution-phase number. By default conformers are vacuum ETKDG + MMFF, unweighted, with no excited-state geometry optimisation; each of those moves an azo dye's band by tens of nm. `solvent=` (a ferric solvent name or dielectric constant) turns on IEF-PCM for the reference and, by default, the nonequilibrium IEF-PCM linear response of the solvent in the excitation (`solvent_response="equilibrium"` uses the static dielectric instead; a numeric solvent needs `solvent_optical_epsilon=`). It is on tda/casida only, the solvent is part of the tier id so solvated and vacuum labels are never pooled, there is no state-specific relaxation; the optical dielectrics of named solvents are ferric's (n² from the Minnesota Solvent Descriptor Database).
 - A ranking. It is a descriptor with no floor, so `funnel.cut(tier=...)` refuses it.
+- An oscillator strength or an absorption maximum from `delta-scf`, a state of non-HOMO→LUMO character from it, or solvent with it (an SCF in PCM equilibrates the solvent to each state, which is not vertical absorption, so `solvent=` is refused).
+- A ΔSCF S1 of a molecule whose lowest singlet is not the promotion asked for: the transition is chosen by orbital index, not by state character.
 
 ## Evidence
 

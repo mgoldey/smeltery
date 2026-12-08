@@ -51,8 +51,10 @@ class AlError(Exception):
 
 @dataclass(frozen=True)
 class ScoredCandidate:
-    """One molecule the funnel scored, as the proposer sees it. `score` is the paired ΔΔE mean against the reference
-    (lower is better); `None` for the reference itself or a row the run did not score. `uncertainty` is its SEM."""
+    """One molecule the funnel scored, as the proposer sees it. `score` is lower-is-better: the loop's objective
+    applied to the run's mean (`Objective.score`; for the default paired ΔΔE, the mean itself); `None` for the
+    reference itself or a row the run did not score. `uncertainty` is the SEM of the mean, and `value` the mean itself
+    (None when the objective is the identity, so `score` already is the value)."""
 
     smiles: str  # canonical (RDKit)
     name: str
@@ -60,6 +62,63 @@ class ScoredCandidate:
     uncertainty: float | None
     n_poses: int | None
     iteration: int
+    value: float | None = None
+
+
+@dataclass(frozen=True)
+class Objective:
+    """What the loop optimises: a `results` quantity, and either a direction (`"min"`, `"max"`) or a target value.
+    `score` maps a value to the loop's lower-is-better score: `min` keeps it, `max` negates it, a target scores the
+    distance |value - target| (a quencher band matched to a fluorophore's emission). The uncertainty is unchanged by
+    any of the three (each is a sign flip or a distance, slope magnitude 1)."""
+
+    quantity: str = "paired_ddE"
+    direction: str = "min"
+    target: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.direction not in ("min", "max", "target"):
+            raise AlError(f"objective direction must be min, max or target, got {self.direction!r}")
+        if (self.direction == "target") != (self.target is not None):
+            raise AlError("an objective has a target value exactly when its direction is 'target'")
+
+    @classmethod
+    def for_quantity(cls, quantity: str, direction: str | None = None, target: float | None = None) -> Objective:
+        """The objective for `quantity`: `target` when given, else `direction`, else the quantity's known direction
+        (`core_record.quantity_direction`), else `min` -- the loop's lower-is-better contract, unchanged for a
+        quantity that has no known direction. A `direction` other than `min` or `max` is refused."""
+        if target is not None:
+            if direction is not None:
+                raise AlError("pass a direction or a target value, not both")
+            if not _finite(target):
+                raise AlError(f"the target value must be a finite number, got {target!r}")
+            return cls(quantity, "target", float(target))
+        from .core_record import QUANTITY_DIRECTIONS, quantity_direction
+
+        if direction is None and quantity not in QUANTITY_DIRECTIONS:
+            return cls(quantity, "min")
+        try:
+            return cls(quantity, quantity_direction(quantity, direction))
+        except ValueError as e:
+            raise AlError(f"{e} (smeltery al run: --direction min|max or --target-value X)") from None
+
+    @property
+    def is_identity(self) -> bool:
+        return self.direction == "min"
+
+    def score(self, value: float | None) -> float | None:
+        if value is None or not _finite(value):
+            return value
+        v = float(value)
+        if self.direction == "min":
+            return v
+        if self.direction == "max":
+            return -v
+        assert self.target is not None  # __post_init__: a "target" direction always has one
+        return abs(v - self.target)
+
+    def as_dict(self) -> dict:
+        return {"quantity": self.quantity, "direction": self.direction, "target": self.target}
 
 
 @runtime_checkable
@@ -178,9 +237,12 @@ class LoopManifest:
     iterations: list[IterationRecord] = field(default_factory=list)
     stopped: dict | None = None
     schema: str = MANIFEST_SCHEMA
+    #: The loop's objective (`Objective.as_dict`), or None for the default paired-ΔΔE minimisation, whose manifest
+    #: carries no `objective` key at all.
+    objective: dict | None = None
 
     def to_dict(self) -> dict:
-        return {
+        out = {
             "schema": self.schema,
             "loop": self.loop,
             "reference": self.reference,
@@ -190,6 +252,9 @@ class LoopManifest:
             "iterations": [asdict(it) for it in self.iterations],
             "stopped": self.stopped,
         }
+        if self.objective is not None:
+            out["objective"] = self.objective
+        return out
 
 
 def _canonical_bytes(obj: dict) -> bytes:
@@ -228,6 +293,7 @@ def read_manifest(loop_dir: Path) -> LoopManifest | None:
         iterations=its,
         stopped=raw.get("stopped"),
         schema=raw.get("schema", MANIFEST_SCHEMA),
+        objective=raw.get("objective"),
     )
 
 
@@ -244,6 +310,7 @@ def _history_from(iterations: list[IterationRecord]) -> list[ScoredCandidate]:
                     uncertainty=c.get("uncertainty"),
                     n_poses=c.get("n"),
                     iteration=it.iteration,
+                    value=c.get("value"),
                 )
             )
     return out
@@ -285,24 +352,45 @@ def _record_in(run_dir: Path) -> dict | None:
 
 
 def _scores_for(
-    record: dict, names: list[str], iteration: int, smiles: dict[str, str], quantity: str = "paired_ddE"
+    record: dict,
+    names: list[str],
+    iteration: int,
+    smiles: dict[str, str],
+    quantity: str = "paired_ddE",
+    objective: Objective | None = None,
 ) -> list[ScoredCandidate]:
+    """The run's rows of `quantity` as scored candidates. With a non-identity `objective` (which must be on the same
+    quantity), `score` is the objective's lower-is-better score and `value` the mean."""
+    if objective is not None and objective.quantity != quantity:
+        raise AlError(f"the objective is on {objective.quantity!r}, the scores are read from {quantity!r}")
     results = record.get("results") or {}
     rows = results.get(quantity) or {}
+    transform = objective if objective is not None and not objective.is_identity else None
     out = []
     for name in names:
         row = rows.get(name) or {}
+        mean = row.get("mean")
         out.append(
             ScoredCandidate(
                 smiles=smiles[name],
                 name=name,
-                score=row.get("mean"),
+                score=transform.score(mean) if transform is not None else mean,
                 uncertainty=row.get("sem"),
                 n_poses=row.get("n"),
                 iteration=iteration,
+                value=mean if transform is not None else None,
             )
         )
     return out
+
+
+def _candidate_row(c: ScoredCandidate, objective: Objective) -> dict:
+    """A scored candidate as the manifest keeps it; `value` only under a non-identity objective, so a paired-ΔΔE
+    loop's manifest is unchanged."""
+    row = {"name": c.name, "smiles": c.smiles, "score": c.score, "uncertainty": c.uncertainty, "n": c.n_poses}
+    if not objective.is_identity:
+        row["value"] = c.value
+    return row
 
 
 # ---- the loop ---------------------------------------------------------------------------------------------------
@@ -339,6 +427,8 @@ def run_loop(
     out_dir: str | os.PathLike[str],
     budget_cpu_h: float | None = None,
     quantity: str = "paired_ddE",
+    direction: str | None = None,
+    target_value: float | None = None,
     target_class: str | None = None,
     keep: int | None = None,
     relax_unmapped: bool | None = None,
@@ -351,8 +441,15 @@ def run_loop(
     """Run the active-learning loop, submitting each iteration through the campaign job backend and recording it.
 
     Resumes from `<out_dir>/al-manifest.json` when one is there: iterations already recorded complete are kept and
-    their scores re-seed the proposer's history. Returns the final manifest (also written to disk)."""
+    their scores re-seed the proposer's history. Returns the final manifest (also written to disk).
+
+    The loop minimises `Objective.for_quantity(quantity, direction, target_value)`: a quantity's known direction by
+    default (`min` for one with none), `direction="max"` to push it up, `target_value` to approach a value. A resume
+    under a different objective is refused, since the recorded scores would mean something else."""
     from .mcp import screening
+
+    objective = Objective.for_quantity(quantity, direction, target_value)
+    objective_record = None if objective.is_identity else objective.as_dict()
 
     ref_canon = _canonical(reference_smiles)
     if ref_canon is None:
@@ -360,6 +457,11 @@ def run_loop(
     loop_dir = Path(out_dir).expanduser().resolve()
     prior = read_manifest(loop_dir)
     if prior is not None and prior.iterations:
+        if prior.objective != objective_record:
+            raise AlError(
+                f"{loop_dir} was run with objective {prior.objective or 'min ' + quantity}; "
+                f"refusing to resume it as {objective_record or 'min ' + quantity}"
+            )
         manifest = prior
         done = {it.iteration for it in prior.iterations if it.state == "complete"}
         history = _history_from([it for it in prior.iterations if it.state == "complete"])
@@ -371,6 +473,7 @@ def run_loop(
             proposer=proposer_identity(proposer, proposer_ref),
             target=str(target),
             budget_cpu_h=budget_cpu_h,
+            objective=objective_record,
         )
         history = []
         start = 0
@@ -478,7 +581,7 @@ def run_loop(
             )
             return stop("failed", f"iteration {n}: the screen ended {st.state} ({st.message})")
         record = _record_in(iter_dir)
-        scored = _scores_for(record or {}, names, n, smiles, quantity) if record else []
+        scored = _scores_for(record or {}, names, n, smiles, quantity, objective) if record else []
         finite = [c.score for c in scored if c.score is not None and _finite(c.score)]
         batch_best = min(finite) if finite else None
         sha = core_record_sha256(iter_dir)  # read, never written: the job's record is the artifact of record
@@ -490,10 +593,7 @@ def run_loop(
                 family=f"al:{loop}",
                 arm=arm,
                 state="complete",
-                candidates=[
-                    {"name": c.name, "smiles": c.smiles, "score": c.score, "uncertainty": c.uncertainty, "n": c.n_poses}
-                    for c in scored
-                ],
+                candidates=[_candidate_row(c, objective) for c in scored],
                 batch_best=batch_best,
                 budget_spent_cpu_h=spent,
                 core_record_sha256=sha,
@@ -545,6 +645,20 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
         help="the results key the proposer scores on (default paired_ddE); the funnel's own quantity for a dye/"
         "quencher campaign, e.g. lambda_max_nm, once an excited-state funnel writes it",
     )
+    goal = run.add_mutually_exclusive_group()
+    goal.add_argument(
+        "--direction",
+        choices=("min", "max"),
+        default=None,
+        help="whether lower or higher --quantity is better (default: the quantity's known direction; a quantity "
+        "without one is MINIMISED, so for a wavelength such as lambda_max_nm you usually want --target-value)",
+    )
+    goal.add_argument(
+        "--target-value",
+        type=float,
+        default=None,
+        help="score the distance to this value instead (e.g. a quencher band matched to an emission maximum, in nm)",
+    )
     run.add_argument("--budget", type=float, default=None, help="total predicted CPU-hours for the whole loop")
     run.add_argument("--out", required=True, help="loop directory; holds al-manifest.json and iter-NNN/ run dirs")
     run.add_argument("--target-class", default=None, help="docs/mcp.md target class (default protein-pocket-rhf)")
@@ -582,6 +696,8 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
             out_dir=args.out,
             budget_cpu_h=args.budget,
             quantity=args.quantity,
+            direction=args.direction,
+            target_value=args.target_value,
             target_class=args.target_class,
             keep=args.keep,
             relax_unmapped=args.relax_unmapped,

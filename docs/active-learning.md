@@ -68,6 +68,24 @@ campaign ranks on its own funnel quantity — e.g. `--quantity lambda_max_nm` fo
 the paired ΔΔE the small-molecule funnel writes. The excited-state result record (`smeltery.excited_record`) produces
 exactly the `results` shape these read.
 
+The proposer's history is lower-is-better, so the loop minimises an **objective** on the quantity (`al.Objective`):
+its known direction by default (`paired_ddE`: min), `--direction max` to push it up (a red-shifted absorption
+maximum), or `--target-value X` to approach a value (a quencher band matched to a fluorophore's emission, in the
+quantity's unit). A quantity with no known direction is minimised, as the loop always has, unless `--direction` or
+`--target-value` is given. For a wavelength such as `lambda_max_nm` that drives the absorption to the blue, so a
+wavelength loop normally passes `--target-value`. Under `max` the score is the negated mean, under a target the distance to it; the manifest then records the
+`objective` and each candidate's raw `value` beside its `score`, and refuses to resume under another objective. A
+`paired_ddE` loop's manifest has neither key.
+
+```
+smeltery al run --loop bhq --target pocket.pdb --reference-smiles "..." --pool pool.smi \
+  --iterations 4 --batch 6 --out loops/bhq --quantity lambda_max_nm --target-value 580
+```
+
+A loop iteration screens through the pocket funnel, which has no excited-state stage, so its records carry no
+`lambda_max_nm` row yet: the objective is ready for one, and the screen that writes it is the next step
+([the design](superpowers/specs/2026-12-07-excited-state-methods-design.md)).
+
 ## Cost and the budget
 
 Each screen is priced by the same cost model the MCP tools use ([mcp.md](mcp.md)); `--budget CPU_H` is a ceiling on
