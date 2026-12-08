@@ -163,6 +163,12 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   core record changed accordingly. Findings resolved at the freeze and v2 candidates: `docs/core-record.md`.
 
 ### Changed
+- **The release workflow keeps the GitHub Releases page in step with PyPI.** After the publish, a `github-release`
+  job creates (or, on a re-run, updates) the tag's release: notes are the tag's own `CHANGELOG.md` section
+  (`scripts/release_notes.py`), assets the published wheel and sdist (`scripts/github_release.sh`). The same notes
+  check runs before the build, so a tag whose section is missing, empty or undated fails before anything reaches
+  PyPI: date the section (`## [X.Y.Z] - YYYY-MM-DD`) before tagging. 0.1.0's release had been written by hand,
+  with no files attached. The logic is attestation's (attestation PR #74).
 - `smeltery export` tables are `smeltery.schema_version` 2: new columns `family` and `core_record_sha256` (sha256 of
   the run's core `attestation/run.json`, null without one), and `run_id` is the core record's run_id (a job's
   `--run-id`), no longer always `input_digest[:12]`, which remains derivable from `input_digest`. A core record
