@@ -796,13 +796,22 @@ def main(argv: list[str] | None = None) -> int:
             stages = RunStages(args.out, store_for(args.stage_cache))
             if stages.why_not:
                 print(f"stage reuse off: {stages.why_not}")
-        rec, out = run_plan(plan, checkpoint=checkpoint, stages=stages)
+        # with a stage store, every SCF leg is also reused one by one when an identical one was computed before, by
+        # any run into any OUT (smeltery.scf_reuse); it stands in for the checkpoint, which it asks first
+        from .scf_reuse import attach
+
+        scf = attach(plan, checkpoint, stages)
+        rec, out = run_plan(plan, checkpoint=scf if scf is not None else checkpoint, stages=stages)
         if config_info is not None:
             rec.results["config"] = config_info
         reuse = stages.summary() if stages is not None else None
         if reuse is not None:
+            if scf is not None:
+                reuse["scf"] = scf.summary()
             rec.results["reuse"] = reuse
             print(f"stages reused: {reuse['reused']} of {reuse['reusable']} reusable")
+            if scf is not None and scf.enabled:
+                print(f"SCFs reused: {len(scf.reused)}; computed: {scf.computed}")
         path = _stage("outputs", lambda: write_outputs(plan, rec, args.out))
         if checkpoint is not None:  # the record is written: a finished OUT holds today's outputs only
             from .checkpoint import discard

@@ -15,6 +15,11 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   the stack's attestation moves to the 0.5.1 release commit (3a554f5).
 
 ### Added
+- Campaign jobs write a heartbeat, `RUN_DIR/attestation/heartbeat.json` (`attestation.heartbeat/1`, attestation-schema
+  0.3.0), from both backends (`smeltery.liveness`): a first beat when the job starts running, then one as each SCF line
+  is logged and each stage completes, throttled to one write per 15 s and never raising; the process removes its own
+  beat when it is done with the job. `attest runs status` and `runs watch` read it as liveness evidence for jobs in
+  flight. A plain `smeltery run` writes none. docs/jobs.md#heartbeatjson, tests/test_liveness.py.
 - A pinned compatible set and a ferric compatibility matrix (roadmap 46, docs/compatibility.md,
   docs/superpowers/specs/2026-11-20-compat-matrix-design.md). `compat/stack.toml` pins ferric, attestation-schema and
   mcp for smeltery's environment (equal to uv.lock's, enforced by tests/test_compat_stack.py) and attestation by full

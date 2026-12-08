@@ -494,7 +494,11 @@ def runner_main(argv: list[str]) -> int:
     except IllegalTransition as e:  # cancelled (or settled) before it started: nothing runs
         print(f"smeltery jobs: not started: {e}", file=sys.stderr)
         return 1
+    from . import liveness
     from .cli import main as smeltery_main
+
+    # the job's heartbeat (smeltery.liveness): a first beat now; the run beats as it logs SCFs and stages
+    liveness.beat(run_dir, force=True)
 
     tail = _Tail(sys.stderr)
     try:
@@ -515,8 +519,10 @@ def runner_main(argv: list[str]) -> int:
                 argv.append(f"--ext-json={json.dumps(spec.ext, sort_keys=True)}")
             rc = smeltery_main(argv)
     except Exception as e:  # noqa: BLE001 - any crash of the run is the job's failure, recorded, then re-raised
+        liveness.stop(run_dir)
         settle(run_dir, spec, JobState.FAILED, f"smeltery run crashed: {type(e).__name__}: {e}"[:400], observer=False)
         raise
+    liveness.stop(run_dir)  # the run is over: a settled job is not beating
     if rc == 0:
         settle(run_dir, spec, JobState.COMPLETE, None, observer=False)
     else:
