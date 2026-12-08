@@ -7,7 +7,26 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+### Added
+- `[given_poses]`: a pose stage in which **every candidate keeps its own supplied conformer**, paired by one shared
+  rigid motion (the same rotation and translation about one pivot, applied to all of them), instead of copying the
+  parent's common core. It exists because `[poses]` (`PairedPoses`) needs a common core and so cannot pair a
+  *topology change* — an analogue that deletes or inserts a linker atom. Forced onto the parent's core such an
+  analogue is placed one bond out and clashes with the receptor: measured on PLB cdk8 `lig_28`, which deletes an
+  amide carbonyl and sits 2.93 Å from the receptor in its own crystal pose, yet failed PoseBusters'
+  `minimum_distance_to_protein` in 5 of 6 core-copied poses. The pairing and the rng draw are those
+  `scripts/run_plb_ddE.py` used for the committed cdk2 and tyk2 results, so those series reproduce through
+  `smeltery run`. `settings()` reports `pairing = "shared_rigid_motion"`, which enters the input digest, so a
+  shared-motion ΔΔE can never share a digest with a core-copied one; the two are different quantities. New tier
+  `given_poses` (`docs/tiers/given_poses.md`), new `candidate_poses` hook slot, and `[structure]` beside such a hook
+  now supplies only the field and receptor instead of docking the parent.
+
 ### Changed
+- `docs/tiers/paired_poses.md` records a constraint that was undocumented: when the parent is **docked**, prefer the
+  **largest** member of the series as the parent, because an analogue's substituent must fit the room the parent's
+  pose left. Measured on PLB cdk8: with a 26-heavy-atom parent the 30-heavy-atom analogues failed 6 of 6 and 5 of 6
+  poses while the docked parent passed all 22 checks on all 6; making the largest member the parent cut failures from
+  20 poses across 5 analogues to 7 across 3.
 - The `attestation` extra moves to attestation-schema 0.3.0 (`>=0.3.0,<0.4`, was `>=0.1.0,<0.2`), published on PyPI
   2026-12-07 with attestation 0.5.1. It is the first release on PyPI with attestation.dataset/1, so `smeltery export
   dataset` works from a plain install and tests/test_dataset_record.py no longer skips in CI, and it carries the draft
