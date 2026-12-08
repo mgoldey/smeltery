@@ -2705,7 +2705,7 @@ requires-dist = [
     { name = "anywidget", marker = "extra == 'gui'", specifier = ">=0.11" },
     { name = "attestation-schema", marker = "extra == 'attestation'", specifier = ">=0.3.0,<0.4" },
     { name = "fastapi", marker = "extra == 'bench'", specifier = ">=0.120" },
-    { name = "ferric", specifier = ">=0.1.0rc12" },
+    { name = "ferric", specifier = ">=0.1.0rc13" },
     { name = "gemmi", marker = "extra == 'docking'" },
     { name = "gemmi", marker = "extra == 'gemmi'" },
     { name = "httpx2", marker = "extra == 'dev'", specifier = ">=2.13" },

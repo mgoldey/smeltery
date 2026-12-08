@@ -16,11 +16,20 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   vacuum leg 10 -> 18 (11.2 -> 15.7 s) warm from field, with energies agreeing to 2e-12 Ha. MINAO is built for the
   molecule, whereas a converged density solves the *wrong* Hamiltonian -- the pocket field here is ~0.48 Ha of
   perturbation, not a small step -- and DIIS spends iterations unlearning it. ferric's own `warm_start` module is
-  written for an optimizer's SMALL geometry steps, which is not this. `"pose"` is refused outright by ferric on a
-  rigid-rotated pose (`tr(D S) = 63.42` for 64 electrons): the AO basis moves with the atoms, so the old density is
-  not idempotent in the new overlap, and raw `dm0` does no Löwdin re-orthonormalization. The knob is kept, off, with
-  its tests, so the next person does not re-derive this; `settings()` gains `guess_from` only when it is not `"off"`,
-  so every existing digest is unchanged. `df_guess=True` was neutral here (10 iterations, 11.1 s).
+  written for an optimizer's SMALL geometry steps, which is not this. `"pose"` is **refused in the constructor**,
+  not attempted: a pose is a rigid motion, the AO basis moves with the atoms, and the carried density is not
+  idempotent in the new overlap, so ferric rejects it on the electron count (measured: 9.93 of 10 electrons on a
+  20-degree rotation, 63.42 of 64 on a 15-degree one). That needs the Löwdin re-orthonormalization inside
+  `warm_start`, which `run_rhf` does not expose. The knob is kept, off, with its tests, so the next person does not
+  re-derive this; `settings()` gains `guess_from` only when it is not `"off"`, so every existing digest is unchanged.
+  `_climb` passes `dm0` only when a density exists, so the stubs other suites patch over `scf` keep working.
+- **The ferric floor is now rc13**, and the reason dwarfs the knob above: rc13 carries the DF-guess pre-stage, which
+  **halves the SCF iteration count** on drug-sized ligands. One PLB cdk8 `lig_39` vacuum leg at def2-svp (544 bf)
+  took **901.7 s in 20 iterations on rc12 and 522.9 s in 10** with that pre-stage -- a 1.7x saving on the dominant
+  cost of a screening run, and the real version of what `guess_from` was reaching for: a better starting guess
+  computed by the engine, rather than one carried from a neighbouring leg. rc13 is transparent at smeltery's
+  settings: `examples/mwe_benzoic.py` reproduces its ΔΔE (+1.8097, +5.0243 kcal/mol), its SEMs, its cut and its run
+  record hash `run-c7233163cee5` exactly, and the committed PLB tyk2/PCM result tests pass on it.
 - `[given_poses]`: a pose stage in which **every candidate keeps its own supplied conformer**, paired by one shared
   rigid motion (the same rotation and translation about one pivot, applied to all of them), instead of copying the
   parent's common core. It exists because `[poses]` (`PairedPoses`) needs a common core and so cannot pair a
