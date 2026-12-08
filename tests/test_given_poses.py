@@ -205,3 +205,27 @@ def test_hook_builds_the_tier(tmp_path):
     tier = GivenPoses().candidate_poses(cfg, cands, cands[0], {})
     tier.run(cands, {"parent": cands[0]})
     assert {len(c.poses) for c in cands} == {3}
+
+
+def test_the_motion_is_bit_identical_to_the_script_the_plb_results_came_from():
+    """The reproducibility claim: the committed cdk2/tyk2 series must replay through the pipeline.
+
+    `scripts/run_plb_ddE.py` produced those results with its own `shared_transform`. If this tier's
+    draw diverges by one rng call, the series silently stops reproducing, so compare exactly (not to
+    a tolerance) across several seeds and pose indices.
+    """
+    import importlib.util
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parent.parent / "scripts" / "run_plb_ddE.py"
+    spec = importlib.util.spec_from_file_location("_plb_script", script)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    for seed in (1, 7, 20261005):
+        for k in range(1, 7):
+            want_rot, want_shift = mod.shared_transform(seed, k, 15.0, 0.5)
+            got_rot, got_shift = shared_transform(seed, k, 15.0, 0.5)
+            np.testing.assert_array_equal(got_rot, want_rot, f"rotation differs at seed={seed} k={k}")
+            np.testing.assert_array_equal(got_shift, want_shift, f"shift differs at seed={seed} k={k}")
