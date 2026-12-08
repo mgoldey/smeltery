@@ -26,7 +26,17 @@ from .decisions import DecisionSet
 from .funnel import DEFAULT_MIN_PAIRS, cut, paired_delta, tier_floor, unpaired_delta
 from .gates import PoseGateError, check_candidate_poses, require_passing_poses
 from .generate.record import GenerationFileError, generation_block, load_generation
-from .methods import Analysis, FieldSource, Measure, MethodSpec, PoseSource, active, active_hooks, registry
+from .methods import (
+    Analysis,
+    CandidatePoses,
+    FieldSource,
+    Measure,
+    MethodSpec,
+    PoseSource,
+    active,
+    active_hooks,
+    registry,
+)
 from .model import Candidate, PointCharge
 from .pocket import load_pocket
 from .pocket.loader import file_digest
@@ -508,7 +518,11 @@ def build_plan(cfg: dict, out_dir: Path | None = None, fetch=None) -> Plan:
     before = []
     _hook_inputs(cfg, extra)
     ctx = {"log": log, "extra": extra, "out_dir": out_dir, "before_poses": before}
-    docked = "docking" in cfg or "structure" in cfg
+    # A `candidate_poses` hook places every candidate itself, so the parent is not docked: `[structure]` then
+    # serves only as the field (and receptor) source. `[docking]` asks for a search explicitly, so it still
+    # conflicts and is refused below.
+    placers = active_hooks("candidate_poses", cfg)
+    docked = "docking" in cfg or ("structure" in cfg and not placers)
     prepared = _prepare_structure(cfg, out_dir, fetch, log, extra) if "structure" in cfg else None
     if docked:
         before.append(_stage("docking", lambda: _dock_parent(cfg, parent, log, extra, prepared), log))
@@ -518,12 +532,31 @@ def build_plan(cfg: dict, out_dir: Path | None = None, fetch=None) -> Plan:
     for spec in sources:  # validate_config allows at most one
         _hook_poses(spec, cfg, parent, ctx)
         docked = True  # the parent's poses are given; analogues are paired to them
-    poses = PairedPoses(parent_poses_given=docked, **cfg.get("poses", {}))
-    _stage("poses", lambda: poses.run(cands, {"parent": parent}))
+    # A `candidate_poses` hook places EVERY candidate itself (`[given_poses]`), so the common-core pairing does
+    # not run: there is no core to copy. Either way every candidate ends with the same number of poses, in the
+    # same index order, which is what `funnel.paired_delta` pairs on.
+    if placers and (sources or docked):
+        raise ConfigError(
+            f"[{placers[0].section}] places every candidate; "
+            f"[{sources[0].section if sources else 'docking'}] gives the parent's poses: keep one"
+        )
+    if placers:
+        poses = cast(CandidatePoses, placers[0].hook).candidate_poses(cfg, cands, parent, ctx)
+        _stage(placers[0].key, lambda: poses.run(cands, {"parent": parent}))
+    else:
+        poses = PairedPoses(parent_poses_given=docked, **cfg.get("poses", {}))
+        _stage("poses", lambda: poses.run(cands, {"parent": parent}))
+    counts = {len(c.poses) for c in cands}
+    if len(counts) != 1 or counts == {0}:
+        raise StageError(
+            f"stage 'poses' failed: candidates have {sorted(counts)} pose(s); pairing needs one count, index-aligned",
+            stage="poses",
+        )
     _log(
         log,
-        "poses",
-        f"paired poses: {len(parent.poses)} per candidate, {len(cands)} candidates",
+        placers[0].key if placers else "poses",
+        f"{'given poses, shared motion' if placers else 'paired poses'}: "
+        f"{len(parent.poses)} per candidate, {len(cands)} candidates",
         len(cands),
         len(cands),
         "pair",

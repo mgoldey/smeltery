@@ -44,6 +44,25 @@ skip_first` sets it).
 
 - **Floor:** NONE. The tier produces no quantity, so `systematic_floor()` raises `KeyError` for any name.
 
+## Choosing the parent when the parent is docked
+
+Because an analogue's core is copied from the parent's pose and only its unmapped atoms are embedded, an analogue
+**larger** than the parent must fit its substituent into whatever room the parent's pose left. When the parent comes
+from a search (`[docking]`, which docks the parent only) or a bound conformer, that room is fixed before any analogue
+is seen, so a series whose analogues grow tends to fail PoseBusters' `minimum_distance_to_protein` in proportion to
+how much they grow.
+
+Measured on PLB cdk8 (6 poses each, 12 Å field, chain A of 5HNB): with the 26-heavy-atom `lig_19` as the docked
+parent, the two 30-heavy-atom analogues failed 6 of 6 and 5 of 6 poses, the 28-heavy-atom ones 4 of 6 and 3 of 6, and
+the 25-heavy-atom one 0 of 6 — while the docked parent itself passed all 22 checks on all 6 poses, 0.17 Å from the
+crystal centroid. Making the largest member (`lig_39`, 30 heavy atoms) the parent cut the failures from 20 poses
+across 5 analogues to 7 across 3.
+
+So: **when the parent is docked, prefer the largest member of the series as the parent.** ΔΔG from a benchmark is a
+difference between stored values, so re-referencing the series to another parent changes only the sign convention
+(`smeltery.benchmark.ddg_between`). An analogue that is not a substitution at all — one that deletes or inserts a
+linker atom — cannot be paired this way whatever the parent is; use [`given_poses`](given_poses.md).
+
 ## Not licensed to claim
 
 - That the poses are bound poses. The jitter is a seeded rigid perturbation "to mimic the spread of docked poses" (docstring), not a search.
