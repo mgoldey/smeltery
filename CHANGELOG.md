@@ -23,15 +23,24 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   `warm_start`, which `run_rhf` does not expose. The knob is kept, off, with its tests, so the next person does not
   re-derive this; `settings()` gains `guess_from` only when it is not `"off"`, so every existing digest is unchanged.
   `_climb` passes `dm0` only when a density exists, so the stubs other suites patch over `scf` keep working.
-- **The ferric floor is now rc13**, and the reason dwarfs the knob above: rc13 carries the DF-guess pre-stage, which
-  **halves the SCF iteration count** on drug-sized ligands. One PLB cdk8 `lig_39` vacuum leg at def2-svp (544 bf)
-  took **901.7 s in 20 iterations on rc12 and 469.8 s in 10 on rc13** -- a 1.9x saving on the dominant cost of a
-  screening run, and the real version of what `guess_from` was reaching for: a better starting guess computed by the
-  engine for this molecule, rather than one carried from a neighbouring leg whose Hamiltonian differs. The two
-  builds' total energies agree to every printed digit (-1359.162682 Ha), so rc13 takes that path; rc12's
-  20-iteration answer is the one 3.4e-4 Ha away, and it does not reach any quantity smeltery reports. rc13 is transparent at smeltery's
-  settings: `examples/mwe_benzoic.py` reproduces its ΔΔE (+1.8097, +5.0243 kcal/mol), its SEMs, its cut and its run
-  record hash `run-c7233163cee5` exactly, and the committed PLB tyk2/PCM result tests pass on it.
+- **The ferric floor is now rc13**, which brings the engine's own DF-guess pre-stage: a cheap density-fitted SCF
+  runs first and its density seeds the exact SCF. That is the real version of what `guess_from` was reaching for --
+  a better starting guess computed by the engine for this molecule, rather than one carried from a neighbouring leg
+  whose Hamiltonian differs -- and it is why `guess_from` stays off. Measured on one PLB cdk8 `lig_39` vacuum leg at
+  def2-svp (544 bf): **10 exact iterations after ~20 cheap DF ones, against 20 exact from a cold start**. Note those
+  counts are not interchangeable: ferric's reported `iterations` covers the exact stage only, so "10 vs 20" is not a
+  halving of total work, and **no wall-clock ratio is quoted here** -- see below.
+  rc13 is transparent at smeltery's settings: `examples/mwe_benzoic.py` reproduces its ΔΔE (+1.8097, +5.0243
+  kcal/mol), its SEMs, its cut and its run record hash `run-c7233163cee5` exactly; the committed PLB tyk2/PCM result
+  tests pass on it; and on one fixed geometry rc13 returns the same energy from five guess/threshold combinations
+  (DF on and off, `density_conv` 1e-8/1e-10/1e-12), spread **0.000e+00 Ha**, matching an independent PySCF reference
+  to 10 digits. Density fitting never touches the converged Fock for RHF: `certificate["approximations"]` is empty,
+  and the aux basis is applied to the pre-stage only.
+  **A measurement lesson, recorded because it cost real time:** the rc12-vs-rc13 timings first taken for this change
+  were invalid. The harness rebuilt the ligand with RDKit inside each environment instead of reading one file, and
+  `MMFFOptimizeMolecule` is unconverged (rc=1) under RDKit 2026.03.6 but converged (rc=0) under 2026.09.3 -- two
+  conformers **5.08 Å apart**. The resulting 3.4e-4 Ha "rc12 vs rc13" energy gap was two different molecules, not
+  two builds, and was wrongly attributed to the engine. Compare builds only on legs that read ONE geometry file.
 - `[given_poses]`: a pose stage in which **every candidate keeps its own supplied conformer**, paired by one shared
   rigid motion (the same rotation and translation about one pivot, applied to all of them), instead of copying the
   parent's common core. It exists because `[poses]` (`PairedPoses`) needs a common core and so cannot pair a
