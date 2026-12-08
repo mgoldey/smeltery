@@ -711,6 +711,11 @@ TIER_PLAN: dict[str, Reach] = {
         ),
     ),
     "qmmm": Reach("library", _qmmm_engine_gap, note="tests/data/gly3_ff14sb.json supplies the MM parameters"),
+    "excited_states": Reach(
+        "library",
+        lambda: None if _ferric_has("run_tddft") else "this ferric has no run_tddft",
+        note="formaldehyde, CIS/STO-3G, one conformer embedded by the tier",
+    ),
 }
 
 #: Sub-paths of a reached tier that the smoke test does NOT exercise, with the reason (reviewed, not silent).
@@ -801,6 +806,17 @@ def run_library_tiers() -> None:
         run_checked(tier, [c], {})
         assert set(c.per_pose) == set(tier.produces()) and np.isfinite(c.per_pose["E_qmmm"]).all()
         assert tier.cut_bonds(), "the partition must cut a real covalent bond"
+
+    if TIER_PLAN["excited_states"].needs() is None:
+        # Excited states through ferric: the cheapest preset (CIS/STO-3G), one conformer the tier embeds itself,
+        # so the scenario needs no pose tier. The anchor is that all five declared quantities are written.
+        from smeltery.excited import ExcitedStates
+
+        c = Candidate("formaldehyde", "C=O")
+        tier = ExcitedStates(preset="cis-sto3g", n_roots=4, n_conformers=1)
+        run_checked(tier, [c], {})
+        assert set(c.per_pose) == set(tier.produces())
+        assert all(e > 0 for e in c.per_pose["S1_eV"])
 
 
 if __name__ == "__main__":

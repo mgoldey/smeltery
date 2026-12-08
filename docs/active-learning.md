@@ -48,6 +48,26 @@ smeltery al run --loop demo --target pocket.pdb --reference-smiles "CCO" \
   --pool alcohols.smi --seed 0 --iterations 3 --batch 2 --out runs/demo
 ```
 
+### The Gaussian-process proposer
+
+`smeltery.propose.GPProposer` is a worked proposer behind the same boundary (`--proposer smeltery.propose:GPProposer`,
+or injected into `run_loop`). It enumerates a candidate pool off the series parent (`generate.enumerate`), filters it
+to a **congeneric pool** (shares the parent's scaffold — the only set on which relative descriptors and paired scores
+compare), fits a **Gaussian process on Morgan fingerprints + the relative descriptors of `generate.substitution`**
+with **per-point noise from each label's SEM**, and selects each batch by **expected improvement with
+fingerprint-distance diversity**. The surrogate is swappable (`propose.base.Surrogate`): an equivariant GNN that
+implements `fit`/`predict` drops into `GPProposer(surrogate=...)` and is scored head-to-head against the GP with
+`propose.compare_surrogates`. `GPProposer.predict_record` exposes the posterior for an excited-state record's
+`prediction` slot (the model's call *before* the calculation).
+
+### The quantity the loop scores on
+
+`--quantity` (default `paired_ddE`) is the `results` key the proposer's history is seeded from (`al._scores_for`) and
+the quantity an arm is compared on (`core_record.arm_metrics`, which take it and a direction). A dye or quencher
+campaign ranks on its own funnel quantity — e.g. `--quantity lambda_max_nm` for an absorption maximum — rather than
+the paired ΔΔE the small-molecule funnel writes. The excited-state result record (`smeltery.excited_record`) produces
+exactly the `results` shape these read.
+
 ## Cost and the budget
 
 Each screen is priced by the same cost model the MCP tools use ([mcp.md](mcp.md)); `--budget CPU_H` is a ceiling on

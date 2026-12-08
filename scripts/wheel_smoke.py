@@ -51,6 +51,8 @@ EXTRA_CHECKS: dict[str, list[str]] = {
         "from smeltery.docking import VinaProvider, Docking, Box",
     ],
     "experiments": ["import psutil, scipy"],
+    "neural": ["import torch, numpy", "from smeltery.propose import neural"],
+    "tracking": ["import attestation_schema, mlflow", "from smeltery.propose import tracking"],
     # Write a Parquet file from a run the wheel itself ships and read its metadata back; an Arrow IPC file too.
     "dataset": [
         "import pyarrow, pyarrow.parquet",
@@ -168,6 +170,7 @@ EXTRA_CHECKS: dict[str, list[str]] = {
 HEAVY_EXTRAS = {
     "ml-potential": "pulls torch and torchani (several GB)",
     "aimnet2": "pulls torch and the aimnet warp/nvalchemi stack (several GB)",
+    "neural": "pulls torch (several GB)",
 }
 #: extras that exist only for development; never part of a user's install.
 SKIP_EXTRAS = {"dev"}
