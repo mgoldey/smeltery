@@ -450,6 +450,28 @@ def test_a_run_directory_holding_a_run_is_refused(harness, tmp_path):
     assert "# changed" not in (Path(h.run_dir) / "config.toml").read_text()
 
 
+def test_a_temporal_job_is_submitted_on_disk_before_its_workflow_can_start(tmp_path, monkeypatch):
+    """A worker's campaign_begin moves submitted -> running. Had the workflow started before state.json existed, a
+    quick worker found no job and the run went submitted -> failed with no running. So the state is on disk before
+    the workflow starts, and is taken away again when no workflow started."""
+    pytest.importorskip("temporalio", reason="the Temporal backend needs the `temporal` extra")
+    backend = jobs.TemporalJobBackend("127.0.0.1:1", "default", "q")
+    spec = _spec(tmp_path)
+    seen = []
+
+    def call(fn):
+        seen.append(schema_state.read_state(spec.run_dir))
+        raise jobs.BackendUnavailable("the server is down")
+
+    monkeypatch.setattr(backend, "_call", call)
+    with pytest.raises(jobs.BackendUnavailable):
+        backend.submit(spec)
+    assert seen[0] is not None and seen[0].state.value == "submitted"
+    assert not jobs.state_path(spec.run_dir).exists()  # no workflow started, so no job
+    with pytest.raises(jobs.BackendUnavailable):  # and the directory can be submitted again
+        backend.submit(spec)
+
+
 def test_an_unknown_handle_is_not_found(harness, tmp_path):
     ghost = schema.JobHandle(harness.name, "0" * 12, "ghost", str(tmp_path / "nowhere"))
     for call in (harness.backend.status, harness.backend.cancel, harness.backend.result):
