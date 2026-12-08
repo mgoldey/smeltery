@@ -48,6 +48,9 @@ def test_the_input_paths_are_the_ones_the_run_reads():
         ("pocket", "file"),
         ("docking", "receptor"),
         ("bound_pose", "file"),
+        # `[given_poses] file` is the SDF of supplied conformers; it is staged like any other input
+        # path so a run records the geometry it was given, not just the name of a file on disk.
+        ("given_poses", "file"),
         ("decisions", "file"),
     )
 

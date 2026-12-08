@@ -252,6 +252,10 @@ def register_methods() -> None:
             section="given_poses",
             knobs=GivenPosesKnobs,
             file_knobs=("file",),
+            # The registered tier behind this method, so the GUI catalog can draw it and read its
+            # declared facts (`tests/test_gui_pipeline.py::test_every_registered_tier_is_in_the_hierarchy`
+            # requires every registered tier to be reachable from the catalog).
+            tier="given_poses",
             order=26,
             exclusive=("docking", "bound_pose"),
             provides=("poses",),
