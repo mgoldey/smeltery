@@ -424,8 +424,15 @@ class PairedPoses:
                 if amol.GetAtomWithIdx(a).GetSymbol() != pmol.GetAtomWithIdx(p).GetSymbol():
                     raise NoCommonCoreError(f"{cand.name}: scaffold mapping pairs atoms of different elements")
         else:
+            # Search HEAVY-ATOM graphs, then extend the core to hydrogens, exactly as the known-core
+            # branch above does. The exact MCS is exponential in graph size, so the explicit hydrogens
+            # roughly double the node count and make drug-sized pairs intractable: PLB cdk8 lig_39 vs
+            # lig_30 (30 heavy atoms each) solves in ~5 s heavy-only and does not finish in 8 minutes
+            # with H, so every plausible mcs_timeout_s refused a pair whose core is found in seconds
+            # (issue #161). The core is the same core either way; only the search cost changes.
+            pmol_h, amol_h = Chem.RemoveHs(pmol), Chem.RemoveHs(amol)
             mcs = rdFMCS.FindMCS(
-                [pmol, amol],
+                [pmol_h, amol_h],
                 atomCompare=rdFMCS.AtomCompare.CompareElements,
                 bondCompare=rdFMCS.BondCompare.CompareOrder,
                 ringMatchesRingOnly=True,
@@ -439,11 +446,14 @@ class PairedPoses:
                     "the exact search on drug-sized molecules can take tens of seconds."
                 )
             core = Chem.MolFromSmarts(mcs.smartsString) if mcs.smartsString else None
-            p_idx = pmol.GetSubstructMatch(core) if core is not None else ()
-            a_idx = amol.GetSubstructMatch(core) if core is not None else ()
+            p_idx = pmol_h.GetSubstructMatch(core) if core is not None else ()
+            a_idx = amol_h.GetSubstructMatch(core) if core is not None else ()
             if not p_idx or not a_idx:
                 raise NoCommonCoreError(f"{cand.name}: no common core with the parent")
-            mapping = list(zip(a_idx, p_idx, strict=True))  # (analogue atom, parent atom)
+            # `Chem.RemoveHs` preserves heavy-atom indices, so these indices are already the
+            # H-bearing molecules' heavy-atom indices and need no translation.
+            heavy_mapping = list(zip(a_idx, p_idx, strict=True))  # (analogue heavy atom, parent heavy atom)
+            mapping = _extend_core_to_hydrogens(amol, pmol, heavy_mapping)
             if (
                 Chem.MolToSmiles(Chem.RemoveHs(amol)) == Chem.MolToSmiles(Chem.RemoveHs(pmol))
                 and len(mapping) != amol.GetNumAtoms()

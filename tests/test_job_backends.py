@@ -674,3 +674,31 @@ def test_the_cli_submits_and_reports_a_job_with_the_default_runner(tmp_path, cap
     assert smeltery_main(["submit", str(cfg), "--out", str(out)]) == 2
     assert "already holds a run" in capsys.readouterr().err
     assert smeltery_main(["status", str(tmp_path)]) == 2  # no job there
+
+
+def test_a_long_error_keeps_its_remedy_not_just_its_diagnosis():
+    """Issue #163: a job's failure message is bounded, but the bound must not delete the remedy.
+
+    smeltery's most useful messages name the problem first and the fix last, so a plain `line[:300]`
+    reliably cut off the one sentence a reader acts on. The real message below is the one from
+    `gates.py` that `tests/test_mcp_server.py` asserts both halves of.
+    """
+    from smeltery.jobs import _clip
+
+    detail = "; ".join(f"pose {i}: bonded atoms too far apart: C0-C1 2.21 A (1 bond(s))" for i in (1, 3, 5))
+    line = (
+        f"error: stage 'field_interaction' failed: PoseGeometryError: propanol: 3 of 6 pose(s) are "
+        f"not this molecule ({detail}). For poses built by PairedPoses this is the unrelaxed "
+        f"substituent junction: use relax_unmapped=True."
+    )
+    assert len(line) > 300, "the fixture must exceed the cap, or it tests nothing"
+
+    clipped = _clip(line)
+    assert len(clipped) <= 300
+    assert "not this molecule" in clipped, "the diagnosis must survive"
+    assert "relax_unmapped=True" in clipped, "the remedy must survive (issue #163)"
+    assert " ... " in clipped, "the elision is visible, so nobody reads it as the whole message"
+
+    short = "error: stage 'pocket' failed: no such file"
+    assert _clip(short) == short, "a message under the cap is untouched"
+    assert _clip("  padded  ") == "padded"

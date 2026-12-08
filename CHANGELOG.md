@@ -33,6 +33,22 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   attestation.heartbeat/1 sidecar the job runners can write. compat/stack.toml and compat/constraints.txt pin 0.3.0, and
   the stack's attestation moves to the 0.5.1 release commit (3a554f5).
 
+### Fixed
+- `PairedPoses`'s default MCS search now runs on **heavy-atom** graphs and extends the core to hydrogens, as the
+  known-core branch already did (#161). The exact MCS is exponential in graph size, so the explicit hydrogens roughly
+  doubled the node count: PLB cdk8 `lig_39` vs `lig_30` (30 heavy atoms each, 53 with H) refused at
+  `mcs_timeout_s` of 10, 30 and 90 s on a core the heavy-atom search finds in about five seconds, and the error
+  advised raising a timeout that could not help. The core found is the same core — over 15 parent/analogue pairs the
+  heavy-atom search returned a core of the same size in every case, and the committed `examples/mwe_benzoic.py`
+  pairs, the danuglipron halogen fixtures and the pose ensembles they build are bit-identical. On a pair whose ring
+  is symmetric the search may now pick a different symmetry-equivalent match of equal size (verified injective,
+  element- and bond-preserving, and copied exactly onto the parent); no committed fixture does.
+- A failed job's error message is truncated in the **middle** rather than at 300 characters (`jobs.py`, #163).
+  smeltery's most useful messages name the problem first and the remedy last, so the old tail-truncation reliably
+  deleted the one sentence a reader acts on — "use relax_unmapped=True" vanished from a `PoseGeometryError` whose
+  per-pose detail ran long, which also made `tests/test_mcp_server.py` fail depending on how many poses were bad.
+  The message stays bounded at 300 characters and the elision is visible.
+
 ### Added
 - `smeltery floor measure RESULTS... [--models A B] [--json OUT] [--provisional]` (`smeltery.floor_measure`,
   docs/superpowers/specs/2026-11-28-measure-field-floor-design.md): the charge-model sensitivity floor of the paired
