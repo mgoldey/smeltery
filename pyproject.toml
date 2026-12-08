@@ -24,7 +24,7 @@ dependencies = [
     # arrived in rc12 (the tier degrades to a cold guess rather than failing without it, `tiers._density_of`).
     # More importantly rc13 carries the DF-guess pre-stage, which HALVES the SCF iteration count on
     # drug-sized ligands: one PLB cdk8 lig_39 vacuum leg at def2-svp (544 bf) took 901.7 s in 20 iterations
-    # on rc12 and 522.9 s in 10 with that pre-stage, a 1.7x saving on the dominant cost of a screening run.
+    # on rc12 and 469.8 s in 10 on rc13, a 1.9x saving on the dominant cost of a screening run.
     # Verified transparent at smeltery's settings: examples/mwe_benzoic.py on rc13 reproduces its ddE
     # (+1.8097, +5.0243 kcal/mol), its SEMs, its cut and its run record hash run-c7233163cee5 exactly, and
     # the committed PLB tyk2/PCM result tests pass. (An unreleased post-rc12 build did move one bare

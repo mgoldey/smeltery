@@ -25,9 +25,11 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   `_climb` passes `dm0` only when a density exists, so the stubs other suites patch over `scf` keep working.
 - **The ferric floor is now rc13**, and the reason dwarfs the knob above: rc13 carries the DF-guess pre-stage, which
   **halves the SCF iteration count** on drug-sized ligands. One PLB cdk8 `lig_39` vacuum leg at def2-svp (544 bf)
-  took **901.7 s in 20 iterations on rc12 and 522.9 s in 10** with that pre-stage -- a 1.7x saving on the dominant
-  cost of a screening run, and the real version of what `guess_from` was reaching for: a better starting guess
-  computed by the engine, rather than one carried from a neighbouring leg. rc13 is transparent at smeltery's
+  took **901.7 s in 20 iterations on rc12 and 469.8 s in 10 on rc13** -- a 1.9x saving on the dominant cost of a
+  screening run, and the real version of what `guess_from` was reaching for: a better starting guess computed by the
+  engine for this molecule, rather than one carried from a neighbouring leg whose Hamiltonian differs. The two
+  builds' total energies agree to every printed digit (-1359.162682 Ha), so rc13 takes that path; rc12's
+  20-iteration answer is the one 3.4e-4 Ha away, and it does not reach any quantity smeltery reports. rc13 is transparent at smeltery's
   settings: `examples/mwe_benzoic.py` reproduces its ΔΔE (+1.8097, +5.0243 kcal/mol), its SEMs, its cut and its run
   record hash `run-c7233163cee5` exactly, and the committed PLB tyk2/PCM result tests pass on it.
 - `[given_poses]`: a pose stage in which **every candidate keeps its own supplied conformer**, paired by one shared
