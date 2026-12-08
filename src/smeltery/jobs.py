@@ -446,13 +446,28 @@ class LocalJobBackend:
         return next((t for t in self.queue.live_tasks() if t["id"] == job.task_id), None)
 
 
+def _clip(line: str, limit: int = 300) -> str:
+    """One error line, bounded, with BOTH ends kept.
+
+    Several of smeltery's messages put the diagnosis first and the remedy last ("...use
+    relax_unmapped=True"), so a plain `line[:limit]` reliably deletes the one part a reader acts on
+    (issue #163). Truncating the middle keeps the message bounded and the remedy readable.
+    """
+    line = line.strip()
+    if len(line) <= limit:
+        return line
+    head = (limit * 2) // 3
+    tail = limit - head - 5  # the elided marker is 5 chars: " ... "
+    return f"{line[:head].rstrip()} ... {line[-tail:].lstrip()}"
+
+
 def _last_line(log_path: str) -> str:
     from .tasks import read_tail
 
     with contextlib.suppress(OSError):
         lines = [ln for ln in read_tail(log_path, 20).splitlines() if ln.strip()]
         if lines:
-            return f": {lines[-1].strip()[:300]}"
+            return f": {_clip(lines[-1])}"
     return ""
 
 
@@ -474,7 +489,7 @@ class _Tail(io.TextIOBase):
 
     def last(self) -> str | None:
         tail = [*self.lines, self._part] if self._part.strip() else list(self.lines)
-        return tail[-1].strip()[:300] if tail else None
+        return _clip(tail[-1]) if tail else None
 
 
 def runner_main(argv: list[str]) -> int:

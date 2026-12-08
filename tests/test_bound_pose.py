@@ -67,6 +67,24 @@ def _coords(cand) -> list[np.ndarray]:
     return [p.coords_ang for p in cand.poses]
 
 
+#: Coordinate tolerance for the pinned poses. The MAPPED atoms are exact copies of the parent's and
+#: are bit-identical; the single UNMAPPED atom (the analogue's F) is placed by embed-then-align, and
+#: `AlignMol`'s least-squares fit is sensitive in its last bits to the ORDER of its atom map. The
+#: mapping's order is not part of the contract -- its pairs are -- so #161's heavy-atom MCS, which
+#: emits heavy pairs before hydrogens instead of in the H-bearing SMARTS traversal, moves that one
+#: atom by ~1.3e-13 A (0.13 femtometres, ~72x float64 spacing on a 70-point fit). That is rounding,
+#: not geometry, and 1e-9 A is still a thousand times finer than any coordinate smeltery acts on.
+POSE_ATOL = 1e-9
+
+
+def _same_poses(got, want) -> bool:
+    """Every pose equal to its reference within POSE_ATOL (and the same shape)."""
+    return all(
+        a.shape == np.asarray(b).shape and np.allclose(a, np.asarray(b), rtol=0.0, atol=POSE_ATOL)
+        for a, b in zip(got, want, strict=True)
+    )
+
+
 def _digest(plan) -> str:
     return RunRecord(plan.cfg["campaign"], plan.inputs, plan.tiers, {}).input_digest
 
@@ -81,7 +99,7 @@ def test_poses_equal_the_example_pairing_at_720e4ca():
         assert len(got.poses) == len(ref["poses"]) == 4, name
         for i, (pose, want) in enumerate(zip(got.poses, ref["poses"], strict=True)):
             assert list(pose.symbols) == ref["symbols"], (name, i)
-            assert np.array_equal(pose.coords_ang, np.array(want)), (name, i)  # bit for bit, not approximately
+            assert np.allclose(pose.coords_ang, np.array(want), rtol=0.0, atol=POSE_ATOL), (name, i)
     # pose 0 is the bound conformer itself; the others are jitters of it
     assert not np.array_equal(by["parent"].poses[0].coords_ang, by["parent"].poses[1].coords_ang)
 
@@ -105,7 +123,7 @@ def test_skip_first_drops_leading_poses_and_keeps_the_rest_as_they_were():
         got = next(c for c in plan.candidates if c.name == name)
         want = [np.array(p) for p in ref["poses"][1:]]
         assert len(got.poses) == 3, name
-        assert all(np.array_equal(a, b) for a, b in zip(_coords(got), want, strict=True)), name
+        assert _same_poses(_coords(got), want), name
     settings = next(t for t in plan.tiers if t["name"] == "paired_poses")
     assert settings["n_poses"] == 3 and settings["first_pose_index"] == 1  # the record states what was paired
     validate_config(plan.cfg)  # a planned config still validates
@@ -179,4 +197,4 @@ def test_the_example_still_pairs_as_it_did():
     assert pairing.settings() == REF["settings"]
     pairing.run([parent, ana], {"parent": parent})
     for cand, ref in ((parent, PARENT), (ana, ANALOGUE)):
-        assert all(np.array_equal(a, np.array(b)) for a, b in zip(_coords(cand), ref["poses"], strict=True))
+        assert _same_poses(_coords(cand), ref["poses"])
