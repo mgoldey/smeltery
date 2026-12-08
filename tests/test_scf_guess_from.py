@@ -1,4 +1,4 @@
-"""`FieldInteraction.scf_reuse`: start an SCF from a converged density (`run_rhf(dm0=...)`).
+"""`FieldInteraction.guess_from`: start an SCF from a converged density (`run_rhf(dm0=...)`).
 
 Every SCF of a field tier is a fresh MINAO guess by default, which throws away a solution that is
 already close to the next one. Two reuses are available, both at FIXED atoms:
@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 
 from smeltery import Candidate, PointCharge, Pose
-from smeltery.tiers import SCF_REUSE, FieldInteraction, _density_of
+from smeltery.tiers import GUESS_FROM, FieldInteraction, _density_of
 
 
 class _Engine:
@@ -53,7 +53,7 @@ def _run(reuse: str, *, n_poses: int = 3, with_density: bool = True) -> _Engine:
     sym = ("O", "H", "H")
     cand = Candidate("c", "O")
     cand.poses = [Pose(sym, np.array([[0.0, 0, 0], [0.96, 0, 0], [-0.3, 0.9, 0]]) + i) for i in range(n_poses)]
-    tier = FieldInteraction(basis="sto-3g", scf_reuse=reuse)
+    tier = FieldInteraction(basis="sto-3g", guess_from=reuse)
     with mock.patch.dict(sys.modules, {"ferric": eng}):
         tier.run([cand], {"field": [PointCharge(1.0, (5.0, 0.0, 0.0))]})
     return eng
@@ -62,7 +62,7 @@ def _run(reuse: str, *, n_poses: int = 3, with_density: bool = True) -> _Engine:
 def test_off_is_the_historical_behaviour_and_passes_no_density():
     eng = _run("off")
     assert len(eng.calls) == 6, "3 poses x (vacuum + field)"
-    assert all(c["dm0"] is None for c in eng.calls), "scf_reuse='off' must not change any call"
+    assert all(c["dm0"] is None for c in eng.calls), "guess_from='off' must not change any call"
 
 
 def test_leg_starts_the_field_leg_from_the_vacuum_leg_of_the_same_pose():
@@ -84,7 +84,7 @@ def test_pose_is_refused_up_front_because_a_rigid_motion_moves_the_basis():
     long run cannot die part-way through.
     """
     with pytest.raises(ValueError, match="rigid motion"):
-        FieldInteraction(basis="sto-3g", scf_reuse="pose")
+        FieldInteraction(basis="sto-3g", guess_from="pose")
 
 
 def test_reuse_is_skipped_when_the_engine_cannot_give_a_density():
@@ -103,11 +103,40 @@ def test_a_non_converged_or_replayed_result_yields_no_density():
 
 
 def test_off_keeps_the_settings_and_so_the_digest_unchanged():
-    assert "scf_reuse" not in FieldInteraction(basis="sto-3g").settings()
-    assert FieldInteraction(basis="sto-3g", scf_reuse="leg").settings()["scf_reuse"] == "leg"
+    assert "guess_from" not in FieldInteraction(basis="sto-3g").settings()
+    assert FieldInteraction(basis="sto-3g", guess_from="leg").settings()["guess_from"] == "leg"
 
 
 def test_an_unknown_mode_is_refused():
-    with pytest.raises(ValueError, match="scf_reuse"):
-        FieldInteraction(basis="sto-3g", scf_reuse="warm")
-    assert SCF_REUSE == ("off", "leg", "pose")
+    with pytest.raises(ValueError, match="guess_from"):
+        FieldInteraction(basis="sto-3g", guess_from="warm")
+    assert GUESS_FROM == ("off", "leg", "pose")
+
+
+def test_a_stub_scf_with_the_pre_guess_from_signature_still_works():
+    """`scf` is a seam other suites replace: `dm0` must not be forced on a stub that cannot take it.
+
+    tests/test_run_resume.py and tests/test_stage_reuse.py monkeypatch `FieldInteraction.scf` with stubs
+    written against the signature this method had before `guess_from` existed -- `(self, ferric, mol, bs,
+    charges, rung)` and `(self, *a)`. Passing `dm0=None` unconditionally raised
+    `TypeError: ... got an unexpected keyword argument 'dm0'` and broke both suites in CI while every test
+    here still passed, because these fakes replace `run_rhf`, not `scf`. `_climb` therefore passes `dm0`
+    only when there IS a density, which is never in the default configuration.
+    """
+    seen: list[tuple] = []
+
+    def old_signature_stub(self, ferric, mol, bs, charges, rung):  # no dm0, exactly as those suites write it
+        seen.append((charges is None, rung))
+        return SimpleNamespace(converged=True, iterations=3, energy=-1.0), 0.01
+
+    cand = Candidate("c", "O")
+    cand.poses = [Pose(("O", "H", "H"), np.array([[0.0, 0, 0], [0.96, 0, 0], [-0.3, 0.9, 0]]))]
+    tier = FieldInteraction(basis="sto-3g")  # guess_from defaults to "off"
+    with (
+        mock.patch.object(FieldInteraction, "scf", old_signature_stub),
+        mock.patch.dict(sys.modules, {"ferric": _Engine()}),
+    ):
+        tier.run([cand], {"field": [PointCharge(1.0, (5.0, 0.0, 0.0))]})
+
+    assert seen == [(True, 0), (False, 0)], "one vacuum leg then one field leg, through the old-signature stub"
+    assert cand.per_pose["dE_int"] == [pytest.approx(0.0)], "the stub returns one energy for both legs"

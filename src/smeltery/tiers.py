@@ -685,11 +685,11 @@ DIIS_KINDS = ("pulay", "adiis", "ediis")
 #: nothing). A different guess changes where the SCF starts, not which solution it reports; a rung that lands on
 #: another state is caught by `refuse_false_convergence`, which compares the energies of the leg's rungs.
 GUESS_KINDS = ("minao", "hcore")
-#: What `FieldInteraction.scf_reuse` accepts. "off" is the historical behaviour: every SCF starts from
+#: What `FieldInteraction.guess_from` accepts. "off" is the historical behaviour: every SCF starts from
 #: ferric's own guess. The others pass a converged density as `run_rhf(dm0=...)`, which needs a ferric
 #: that takes it (after rc12; `dm0` and `guess`/`guess_basis` are mutually exclusive there).
 #: `"pose"` is accepted by the config but refused before any SCF runs: see `FieldInteraction.__post_init__`.
-SCF_REUSE = ("off", "leg", "pose")
+GUESS_FROM = ("off", "leg", "pose")
 #: The string-valued knobs and the values each takes.
 REMEDY_CHOICES: dict[str, tuple[str, ...]] = {"diis": DIIS_KINDS, "guess": GUESS_KINDS}
 #: The longest ladder (remedy rungs after rung 0). A failed SCF of this system costs hours of CPU (docs/benchmarks/
@@ -793,7 +793,7 @@ class FieldInteraction:
     #:          molecule DEFORMS. Do NOT use it where poses differ by more than a rigid motion.
     #: A carried guess follows the previous SCF's STATE: where a cold guess would find a different,
     #: lower solution, reuse keeps the old one. `refuse_false_convergence` still compares rungs.
-    scf_reuse: str = "off"
+    guess_from: str = "off"
     name: str = "field_interaction"
     field_provenance: dict | None = None  # set from a `PocketField` in `run`: file digest, pdb2pqr30 version, cutoff
     #: One dict per SCF of the last `run` (candidate, pose, leg, converged, iterations, energy_hartree, seconds).
@@ -806,16 +806,16 @@ class FieldInteraction:
         self.remedies = check_remedies(self.remedies)
         if self.on_scf_failure not in ON_SCF_FAILURE:
             raise ValueError(f"on_scf_failure = {self.on_scf_failure!r} is not one of {list(ON_SCF_FAILURE)}")
-        if self.scf_reuse not in SCF_REUSE:
-            raise ValueError(f"scf_reuse = {self.scf_reuse!r} is not one of {list(SCF_REUSE)}")
-        if self.scf_reuse == "pose":
+        if self.guess_from not in GUESS_FROM:
+            raise ValueError(f"guess_from = {self.guess_from!r} is not one of {list(GUESS_FROM)}")
+        if self.guess_from == "pose":
             # Refused here rather than part-way through a long run. A pose is a rigid motion, so the AO basis
             # moves with the atoms and the carried density is not idempotent in the new overlap: ferric checks
             # tr(D S) against the electron count and raises (measured: 9.93 of 10 on a 20 degree rotation,
             # 63.42 of 64 on a 15 degree one). Carrying orbitals across geometries needs the Löwdin
             # re-orthonormalization in ferric's `warm_start`, which `run_rhf(dm0=...)` does not do.
             raise ValueError(
-                "scf_reuse = 'pose' cannot work through run_rhf(dm0=...): a pose is a rigid motion, so the "
+                "guess_from = 'pose' cannot work through run_rhf(dm0=...): a pose is a rigid motion, so the "
                 "carried density is not idempotent in the moved basis and ferric refuses it on the electron "
                 "count. Use 'leg' (the field leg from the vacuum leg at the same geometry), or 'off'."
             )
@@ -834,8 +834,8 @@ class FieldInteraction:
             s["remedies"] = [dict(r) for r in self.remedies]
         if self.on_scf_failure != "raise":  # likewise: the numbers do not change, what a failure does does
             s["on_scf_failure"] = self.on_scf_failure
-        if self.scf_reuse != "off":  # a starting guess is a run decision: recorded, and in the digest
-            s["scf_reuse"] = self.scf_reuse
+        if self.guess_from != "off":  # a starting guess is a run decision: recorded, and in the digest
+            s["guess_from"] = self.guess_from
         return s
 
     def produces(self) -> dict[str, str]:
@@ -892,7 +892,7 @@ class FieldInteraction:
     def scf(self, ferric, mol, bs, charges, rung: int, dm0=None):
         """One SCF of one leg at `rung` (`charges` None = vacuum); returns (result, wall seconds).
 
-        `dm0` is a converged AO density to start from (`scf_reuse`). ferric refuses it beside `guess`
+        `dm0` is a converged AO density to start from (`guess_from`). ferric refuses it beside `guess`
         or `guess_basis`, so a remedy rung that sets a guess drops it: the rung asked for that starting
         point by name, and a rung exists to try somewhere else when the first attempt failed.
         """
@@ -911,7 +911,12 @@ class FieldInteraction:
         for rung in range(self.n_rungs):
             row = checkpoint.get(cand, pose, leg, rung) if checkpoint is not None else None
             if row is None:
-                res, secs = self.scf(ferric, mol, bs, charges, rung, dm0=dm0)
+                # `dm0` is passed ONLY when there is a density to pass. `scf` is a seam that tests replace
+                # with their own stub (tests/test_run_resume.py, tests/test_stage_reuse.py), and those stubs
+                # take the signature this method had before `guess_from` existed; an unconditional keyword
+                # would break every one of them for a value that is None in the default configuration.
+                extra = {"dm0": dm0} if dm0 is not None else {}
+                res, secs = self.scf(ferric, mol, bs, charges, rung, **extra)
                 row = {**_calc_entry(cand, pose, leg, res, res.energy, secs), "rung": rung}
                 row = refuse_false_convergence(row, earlier)
                 if checkpoint is not None:
@@ -955,7 +960,7 @@ class FieldInteraction:
         for cand in candidates:
             vals, rungs = [], []
             charge = _net_charge(cand.smiles)  # the SMILES' formal charges: never score an ion as a neutral molecule
-            # `scf_reuse="pose"`: the previous pose's converged VACUUM density, carried within this
+            # `guess_from="pose"`: the previous pose's converged VACUUM density, carried within this
             # candidate only (another molecule has another nao, and ferric refuses a mismatched dm0).
             carried = None
             for i, pose in enumerate(cand.poses):
@@ -969,7 +974,7 @@ class FieldInteraction:
                     i,
                     "vacuum",
                     checkpoint,
-                    dm0=carried if self.scf_reuse == "pose" else None,
+                    dm0=carried if self.guess_from == "pose" else None,
                 )
                 if self.on_scf_failure == "drop" and not vac.converged:
                     self._fail(cand.name, i, "vacuum", vac, vr)  # the field leg is not run: its value would not be used
@@ -977,7 +982,7 @@ class FieldInteraction:
                     rungs.append(float("nan"))
                     carried = None  # never carry a density that did not converge
                     continue
-                if self.scf_reuse == "pose":
+                if self.guess_from == "pose":
                     carried = _density_of(vac)
                 # The field leg starts from the vacuum leg's density at the SAME geometry: identical AOs,
                 # only the one-electron potential differs. A REPLAYED vacuum leg (from the checkpoint) has
@@ -991,7 +996,7 @@ class FieldInteraction:
                     i,
                     "field",
                     checkpoint,
-                    dm0=_density_of(vac) if self.scf_reuse in ("leg", "pose") else None,
+                    dm0=_density_of(vac) if self.guess_from in ("leg", "pose") else None,
                 )
                 if not (vac.converged and fld.converged):
                     if self.on_scf_failure == "drop" and not fld.converged:

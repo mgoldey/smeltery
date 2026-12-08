@@ -87,7 +87,7 @@ def _memory_dft() -> str:
 
 
 def builtin_specs() -> list[MethodSpec]:
-    from ..tiers import ON_SCF_FAILURE, SCF_REUSE, FieldDftInteraction, FieldInteraction, PairedPoses
+    from ..tiers import GUESS_FROM, ON_SCF_FAILURE, FieldDftInteraction, FieldInteraction, PairedPoses
 
     return [
         MethodSpec(
@@ -299,12 +299,12 @@ def builtin_specs() -> list[MethodSpec]:
                     q.name,
                     "choice",
                     q.default,
-                    choices=SCF_REUSE,
+                    choices=GUESS_FROM,
                     help="start an SCF from a converged density instead of a fresh guess (needs a ferric with "
                     "run_rhf(dm0=...)): leg = the field leg from the vacuum leg at the SAME geometry; pose = also "
                     "each pose from the previous one, sound only when poses are RIGID motions ([given_poses])",
                 )
-                if q.name == "scf_reuse"
+                if q.name == "guess_from"
                 else q
                 for q in params_from_dataclass(FieldInteraction, {"basis": "ferric basis set name", **_SCF_HELP})
             ),

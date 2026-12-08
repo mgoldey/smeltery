@@ -8,7 +8,7 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
-- `FieldInteraction(scf_reuse=...)`: start an SCF from a converged density (ferric's `run_rhf(dm0=...)`) instead of a
+- `FieldInteraction(guess_from=...)`: start an SCF from a converged density (ferric's `run_rhf(dm0=...)`) instead of a
   fresh MINAO guess -- `"leg"` runs the field leg from the vacuum leg of the SAME pose, `"pose"` also runs each pose
   from the previous one. **It defaults to `"off"`, and the measurement says to leave it there.** On benzoic acid at
   def2-svp (156 bf, a pocket-like 3-charge field) the carried density is a WORSE starting point than MINAO, twice
@@ -19,7 +19,7 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   written for an optimizer's SMALL geometry steps, which is not this. `"pose"` is refused outright by ferric on a
   rigid-rotated pose (`tr(D S) = 63.42` for 64 electrons): the AO basis moves with the atoms, so the old density is
   not idempotent in the new overlap, and raw `dm0` does no Löwdin re-orthonormalization. The knob is kept, off, with
-  its tests, so the next person does not re-derive this; `settings()` gains `scf_reuse` only when it is not `"off"`,
+  its tests, so the next person does not re-derive this; `settings()` gains `guess_from` only when it is not `"off"`,
   so every existing digest is unchanged. `df_guess=True` was neutral here (10 iterations, 11.1 s).
 - `[given_poses]`: a pose stage in which **every candidate keeps its own supplied conformer**, paired by one shared
   rigid motion (the same rotation and translation about one pivot, applied to all of them), instead of copying the
