@@ -27,9 +27,12 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   runs first and its density seeds the exact SCF. That is the real version of what `guess_from` was reaching for --
   a better starting guess computed by the engine for this molecule, rather than one carried from a neighbouring leg
   whose Hamiltonian differs -- and it is why `guess_from` stays off. Measured on one PLB cdk8 `lig_39` vacuum leg at
-  def2-svp (544 bf): **10 exact iterations after ~20 cheap DF ones, against 20 exact from a cold start**. Note those
-  counts are not interchangeable: ferric's reported `iterations` covers the exact stage only, so "10 vs 20" is not a
-  halving of total work, and **no wall-clock ratio is quoted here** -- see below.
+  def2-svp (544 bf), both builds reading ONE geometry file: rc12 took **21 exact iterations and no pre-stage**;
+  rc13 ran **21 fitted iterations plus 10 exact**. Those counts are not interchangeable -- ferric's reported
+  `iterations` covers the exact stage only, so "10 vs 21" is not a halving of total work. Wall clock on that file was
+  **266 s for rc13 against at most 730 s for rc12**, a ratio of up to 2.7x; the rc12 figure is an upper bound because
+  its window was contended, so treat the speedup as "large, between roughly 2x and 2.7x" rather than a single
+  number. Both builds returned **-1359.1626824275**, identical to every printed digit.
   rc13 is transparent at smeltery's settings: `examples/mwe_benzoic.py` reproduces its ΔΔE (+1.8097, +5.0243
   kcal/mol), its SEMs, its cut and its run record hash `run-c7233163cee5` exactly; the committed PLB tyk2/PCM result
   tests pass on it; and on one fixed geometry rc13 returns the same energy from five guess/threshold combinations
@@ -40,7 +43,10 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   were invalid. The harness rebuilt the ligand with RDKit inside each environment instead of reading one file, and
   `MMFFOptimizeMolecule` is unconverged (rc=1) under RDKit 2026.03.6 but converged (rc=0) under 2026.09.3 -- two
   conformers **5.08 Å apart**. The resulting 3.4e-4 Ha "rc12 vs rc13" energy gap was two different molecules, not
-  two builds, and was wrongly attributed to the engine. Compare builds only on legs that read ONE geometry file.
+  two builds, and was wrongly attributed to the engine; re-measured on one file the two builds agree exactly, so
+  there is no residual. Compare builds only on legs that read ONE geometry file, and take a wall clock only on an
+  uncontended machine -- the first re-measurement was itself spoiled by two sessions benchmarking at once (load 21
+  on 12 cores).
 - `[given_poses]`: a pose stage in which **every candidate keeps its own supplied conformer**, paired by one shared
   rigid motion (the same rotation and translation about one pivot, applied to all of them), instead of copying the
   parent's common core. It exists because `[poses]` (`PairedPoses`) needs a common core and so cannot pair a
