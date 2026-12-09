@@ -8,6 +8,10 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
+- `tests/test_core_record_conformance.py`: every record smeltery writes (converted prebuilt runs, a job's failed
+  record) passes attestation's conformance suite (`attestation_schema.conformance.check_run_dir`), the check
+  attestation's ledger quarantines on, so a non-conforming record fails here rather than in a user's `attest runs
+  scan`. attestation's `cross-repo` workflow also runs it against attestation's current schema.
 - `FieldInteraction(guess_from=...)`: start an SCF from a converged density (ferric's `run_rhf(dm0=...)`) instead of a
   fresh MINAO guess -- `"leg"` runs the field leg from the vacuum leg of the SAME pose, `"pose"` also runs each pose
   from the previous one. **It defaults to `"off"`, and the measurement says to leave it there.** On benzoic acid at
