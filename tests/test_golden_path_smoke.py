@@ -11,7 +11,7 @@ Every gate G1..G9 of docs/tiers/index.md has a check that feeds it an input it r
 (`test_disabling_one_gate_fails_the_smoke_test`) switches ONLY that gate off, in the library and in the CLI
 subprocess, reruns the whole smoke test, and requires exactly the gate's own check (plus the reviewed
 COLLATERAL) to fail. What the CLI itself applies is measured, not assumed: the golden CLI run is traced and
-`test_the_cli_applies_exactly_g1_to_g4` fails if that set changes. G5..G9 are library-only today; they are
+`test_the_cli_applies_exactly_g1_to_g4_and_g10` fails if that set changes. G5..G9 are library-only today; they are
 tested through the library call the docs name, and that is stated here, not hidden.
 
 Tier accounting: a tier counts as reached only if its `run` RETURNED during the instrumented scenarios. Tiers
@@ -112,13 +112,14 @@ def test_input_digest_is_stable_across_two_runs_of_identical_inputs(golden):
 
 
 @pytest.mark.needs_ferric
-def test_the_cli_applies_exactly_g1_to_g4(golden):
-    """Measured by tracing the real CLI run. G5..G9 are NOT applied by `smeltery run`: paired_delta is called
+def test_the_cli_applies_exactly_g1_to_g4_and_g10(golden):
+    """Measured by tracing the real CLI run. G10 (field clash) is applied: `smeltery run` measures every pose against
+    the pocket charges before any SCF. G5..G9 are NOT applied by `smeltery run`: paired_delta is called
     without tier=, cut without tier= or sensitivity=, and neither require_same_formula nor run_checked is called.
     That is what docs/tiers/index.md says; if the CLI starts applying one, this fails and the check for that
     gate must be extended to drive it through the CLI."""
     applied = set(golden.cli_trace["gates_applied"])
-    assert applied == {"G1", "G2", "G3", "G4"}, golden.cli_trace["gates_applied"]
+    assert applied == {"G1", "G2", "G3", "G4", "G10"}, golden.cli_trace["gates_applied"]
 
 
 # ------------------------------------------------------------------------------ every tier is accounted for

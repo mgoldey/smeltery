@@ -21,7 +21,9 @@ BENZOIC = (ROOT / "examples" / "mwe_benzoic.toml").read_text()
 def _docking_toml() -> str:
     """examples/mwe_docking.toml with its relative inputs made absolute (the test sends text, not a file)."""
     text = (ROOT / "examples" / "mwe_docking.toml").read_text()
-    return re.sub(r'"\.\./tests/data/', f'"{ROOT}/tests/data/', text)
+    text = re.sub(r'"\.\./tests/data/', f'"{ROOT}/tests/data/', text)
+    # a docked toy pocket puts a pose 0.70 A from a charge; these tests are about reuse, not pose geometry
+    return text + "\n[field_clash]\nenabled = false\n"
 
 
 def _post(c, toml, baseline=None, **kw):

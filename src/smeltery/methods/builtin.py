@@ -215,6 +215,56 @@ def builtin_specs() -> list[MethodSpec]:
             summary="Refuses an odd electron count: the field-interaction tier is closed-shell RHF.",
         ),
         MethodSpec(
+            "pocket_relax",
+            "Pocket-aware relax (MMFF94 + wall)",
+            "empirical",
+            "recorded",
+            step="poses",
+            section="pocket_relax",
+            order=45,
+            needs=("poses", "field"),
+            validate=_config_check("_validate_pocket_relax"),
+            summary="Tier 1 of the relax ladder: each analogue's substituent is minimized with MMFF94 plus a wall "
+            "against every pocket charge site, the common core held exactly. Paired poses only; opt-in. "
+            "G10 field_clash stays the judge of the result.",
+            params=(
+                Param("wall_ang", "float", 1.75, help="A; sites closer than this to a free atom are penalized"),
+                Param("k_kcal_per_ang2", "float", 100.0, help="kcal/mol/A^2 stiffness of the wall"),
+            ),
+        ),
+        MethodSpec(
+            "field_clash",
+            "Field clash",
+            "check",
+            "gate",
+            step="checks",
+            section="field_clash",
+            order=55,
+            needs=("poses", "field"),
+            validate=_config_check("_validate_field_clash"),
+            summary="No pose atom may sit inside a pocket charge (< 1.0 A): a point-charge field has no repulsion, "
+            "so the SCF would converge to a spurious dE_int. Runs by default even when not placed (place it to tune "
+            "it); raises, or drops the pose index everywhere.",
+            params=(
+                Param("enabled", "bool", True, help="false switches the gate off; the run then records that it did"),
+                Param(
+                    "min_distance_ang",
+                    "float",
+                    1.0,
+                    help="closest allowed atom-to-charge distance (A); 1.0 is inside a charge, crystal ligands "
+                    "measure 1.9-2.1",
+                ),
+                Param(
+                    "on_clash",
+                    "choice",
+                    "raise",
+                    choices=("raise", "drop"),
+                    help="raise stops the run; drop removes that pose index from EVERY candidate (pairing is "
+                    "by index) and records it",
+                ),
+            ),
+        ),
+        MethodSpec(
             "posebusters",
             "PoseBusters",
             "check",

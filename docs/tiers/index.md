@@ -48,6 +48,7 @@ The issue that asked for these pages speaks of six gates per tier. The code does
 | G7 | Declared quantity | `src/smeltery/tiers.py:run_checked` | A tier writing a `per_pose` key it did not declare in `produces()` (`UndeclaredQuantityError`). Applies only to callers that use `run_checked`; `smeltery run` does not. |
 | G8 | Declared unit | `src/smeltery/funnel.py:cut` | Measurements not in the tier's declared unit when `cut(tier=...)` is used. |
 | G9 | Charge-model sensitivity | `src/smeltery/gates.py:charge_sensitivity` | Nothing: it measures how far swapping point-charge models moves the scores and raises the cut's floor to that (`cut(sensitivity=...)`). Opt-in. |
+| G10 | Field clash | `src/smeltery/planning.py:_check_field_clash`, `src/smeltery/gates.py:field_clash_distances` | A pose with any atom closer than `[field_clash] min_distance_ang` (default 1.0 A) to a pocket charge. A point-charge field has no Pauli repulsion, so such a pose converges cleanly to a spurious, hugely negative dE_int (measured: -211 kcal/mol on six unplaced cdk8 analogues; crystal ligands measure 1.9-2.1 A). **On by default.** Raises (`on_clash = "raise"`) or drops the pose index from EVERY candidate (`"drop"`: pairing is by index) and records which; `enabled = false` switches it off and the record says so. Run by `smeltery run` only, not by any tier. |
 
 ## Noise that is not a tier floor
 

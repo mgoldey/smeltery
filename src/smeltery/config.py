@@ -229,6 +229,33 @@ def _validate_measurement(cfg: dict) -> None:
         )
 
 
+def _validate_field_clash(cfg: dict) -> None:
+    got = cfg.get("field_clash", {})
+    if not isinstance(got, dict):
+        raise ConfigError("[field_clash] must be a table")
+    _check_keys("[field_clash]", got, {"enabled", "min_distance_ang", "on_clash"})
+    if "enabled" in got and not isinstance(got["enabled"], bool):
+        raise ConfigError("[field_clash] enabled must be true or false")
+    if "min_distance_ang" in got:
+        v = got["min_distance_ang"]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
+            raise ConfigError("[field_clash] min_distance_ang must be a positive number (Angstrom)")
+    if got.get("on_clash", "raise") not in ("raise", "drop"):
+        raise ConfigError("[field_clash] on_clash must be 'raise' or 'drop'")
+
+
+def _validate_pocket_relax(cfg: dict) -> None:
+    got = cfg.get("pocket_relax", {})
+    if not isinstance(got, dict):
+        raise ConfigError("[pocket_relax] must be a table")
+    _check_keys("[pocket_relax]", got, {"wall_ang", "k_kcal_per_ang2"})
+    for key in ("wall_ang", "k_kcal_per_ang2"):
+        if key in got:
+            v = got[key]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
+                raise ConfigError(f"[pocket_relax] {key} must be a positive number")
+
+
 def _validate_cut(cfg: dict) -> None:
     if "cut" not in cfg:
         raise ConfigError("missing required key 'cut'")

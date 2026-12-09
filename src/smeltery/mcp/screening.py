@@ -141,6 +141,9 @@ def build_config(
         **sections,
         section: knobs,
         "cut": {"keep": n_keep, "z": cls.z, "floor": cls.floor},
+        # A screen removes a pose that sits inside a pocket charge (for every candidate: pairing is by index) and
+        # records which, rather than refusing the whole screen; the plan reports the poses that remain.
+        "field_clash": {"on_clash": "drop"},
     }
     if relax_unmapped is not None and not isinstance(relax_unmapped, bool):
         raise Refusal(

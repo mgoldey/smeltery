@@ -108,6 +108,7 @@ def make_run_dir(root: Path, *, unranked: bool = False) -> Path:
             "cut": {"keep": keep, "z": Z},
             "floor": {"value": FLOOR, "source": "config [cut] floor (explicit; the tier's own is unmeasured)"},
             "gates": {"forcefield": False, "posebusters": False, "xtb": False},
+            "field_clash": {"enabled": False, "min_distance_ang": 1.0, "on_clash": "raise"},
             "field": [(c[0], tuple(c[1:])) for c in FIELD],
         },
         "tiers": [{"name": "paired_poses", "n_poses": N_POSES}, {"name": "field_interaction", "basis": "sto-3g"}],
@@ -139,6 +140,7 @@ def make_run_dir(root: Path, *, unranked: bool = False) -> Path:
                 {"stage": "poses", "kind": "pair", "candidates_in": n, "candidates_out": n},
                 {"stage": "pocket", "kind": "field", "candidates_in": n, "candidates_out": n},
                 {"stage": "parity", "kind": "gate", "candidates_in": n, "candidates_out": n},
+                {"stage": "field_clash", "kind": "gate", "candidates_in": n, "candidates_out": n},
                 {
                     "stage": "field_interaction",
                     "kind": "measure",
@@ -162,6 +164,7 @@ def make_run_dir(root: Path, *, unranked: bool = False) -> Path:
             "field": FIELD,
             "receptor": None,
             "calcs": {"file": "calcs.jsonl", "n": 0},
+            "gates": {"field_clash": {"enabled": False}},  # the always-on gate records, even when switched off
         },
         "smeltery_version": "0.0.0+fixture",
         "ferric": {"provenance": "UNKNOWN (fixture: no tier ran)"},

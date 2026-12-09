@@ -55,6 +55,9 @@ seeds = [7]
 exhaustiveness = 4
 n_poses = 3
 
+[field_clash]
+enabled = false  # toy charge placed arbitrarily; the gate is tested in tests/test_field_clash.py
+
 [cut]
 keep = 1
 z = 2.0
@@ -97,7 +100,7 @@ def test_the_prepared_artefacts_are_written_under_out_and_identified_by_sha256(t
     )  # the field comes from the same atoms
     assert plan.inputs["docking"]["box"]["center"] == [0.4, -0.1, -0.1] == st["center"]["xyz"]
     assert "field" not in plan.inputs
-    assert [e["stage"] for e in plan.stage_log] == ["structure", "docking", "poses", "pocket"]
+    assert [e["stage"] for e in plan.stage_log] == ["structure", "docking", "poses", "pocket", "field_clash"]
 
 
 def test_the_record_says_experimental_and_carries_the_source_and_the_cutoff(tmp_path):
@@ -321,11 +324,12 @@ def test_end_to_end_from_a_structure_matches_the_plan_digest_and_reports_per_sta
     st = rec["inputs"]["structure"]
     assert st["artefacts"]["receptor.pdbqt"] == _sha(out / "structure" / "receptor.pdbqt")
     assert [e["stage"] for e in rec["results"]["stages"]] == [
-        "structure", "docking", "poses", "pocket", "posebusters", "forcefield",
+        "structure", "docking", "poses", "pocket", "field_clash", "posebusters", "forcefield",
     ]  # fmt: skip
     funnel = rec["results"]["funnel"]
     assert [f["stage"] for f in funnel] == [
-        "structure", "docking", "poses", "pocket", "parity", "posebusters", "forcefield", "field_interaction", "cut",
+        "structure", "docking", "poses", "pocket", "parity", "field_clash", "posebusters", "forcefield",
+        "field_interaction", "cut",
     ]  # fmt: skip
     by = {f["stage"]: f for f in funnel}
     assert by["poses"]["candidates_in"] == by["posebusters"]["candidates_out"] == 3

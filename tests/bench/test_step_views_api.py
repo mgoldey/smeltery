@@ -77,7 +77,13 @@ def test_a_pose_no_gate_judged_is_not_checked_rather_than_a_pass(client_for, run
 def test_a_run_whose_gates_were_off_has_no_rows(client_for, run_dir):
     c, _ = client_for(run_dir)
     g = c.get("/api/runs/0/gates").json()
-    assert g == {"ran": [], "max_strain_kcal": None, "rows": [], "raw": {}}
+    # the always-on field-clash gate records itself even when switched off; no optional gate ran, so no rows
+    assert g == {
+        "ran": ["field_clash"],
+        "max_strain_kcal": None,
+        "rows": [],
+        "raw": {"field_clash": {"enabled": False}},
+    }
 
 
 def test_calcs_returns_only_the_requested_poses_lines(client_for, run_dir):

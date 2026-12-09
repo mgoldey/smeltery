@@ -174,7 +174,8 @@ def test_a_running_screen_reports_the_calculations_it_has_planned_and_finished(s
         status = server.call("run_status", handle=out["handle"])
         measurement = next((t for t in status["tiers"] if t["stage"] == "measurement"), None)
         if measurement is not None and measurement["total"]:
-            assert measurement["total"] == 36  # 3 candidates x 6 poses x (vacuum + field)
+            # 3 candidates x 5 poses x (vacuum + field): G10 drops 1 of 6 docked poses
+            assert measurement["total"] == 30
             assert 0 <= measurement["done"] <= measurement["total"]
             assert measurement["unit"] == "SCF legs"
             break
@@ -189,7 +190,7 @@ def test_explain_drop_reads_the_dropped_candidate_its_threshold_and_its_floor(fi
     dropped = s.call("explain_drop", candidate="propanol", handle=handle)
     assert dropped["verdict"] == "dropped" and dropped["stage"] == "cut"
     assert dropped["candidate"] == "propanol" and dropped["quantity"] == "dE_int"
-    assert dropped["unit"] == "kcal/mol" and dropped["n_poses"] == 6
+    assert dropped["unit"] == "kcal/mol" and dropped["n_poses"] == 5
     assert dropped["compared_with"] == "octanol"
     assert dropped["separation"] is not None and dropped["separation_needed"] is not None
     assert dropped["separation"] > dropped["separation_needed"]  # resolved, which is why it could be dropped
@@ -245,7 +246,7 @@ def test_an_unpriceable_configuration_says_so_instead_of_inventing_a_number(serv
     out = server.call("estimate_cost", target=_target(tmp_path), ligand_set=LIGANDS)
     assert out["cost"]["cpu_hours"] is None
     assert "unmeasured" in out["cost"]["cpu_hours_basis"]
-    assert out["cost"]["candidates"] == 3 and out["cost"]["scf_legs"] == 36  # the countable parts are still counted
+    assert out["cost"]["candidates"] == 3 and out["cost"]["scf_legs"] == 30  # the countable parts are still counted
 
 
 def test_a_dry_run_returns_the_plan_and_submits_nothing(server, tmp_path):
@@ -259,7 +260,7 @@ def test_a_dry_run_returns_the_plan_and_submits_nothing(server, tmp_path):
     )
     assert out["submitted"] is False
     assert (out["handle"], out["job_id"], out["state"]) == (None, None, None)
-    assert out["plan"]["cost"]["scf_legs"] == 36
+    assert out["plan"]["cost"]["scf_legs"] == 30  # 6 docked poses, one dropped by the field-clash gate
     assert "Nothing was submitted" in out["note"]
     assert not (tmp_path / "r").exists()
 

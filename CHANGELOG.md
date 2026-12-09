@@ -8,6 +8,18 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
+- **G10, the field-clash gate, on by default.** `smeltery run` now measures, before any SCF, the closest approach of
+  every pose atom to the pocket charges and refuses (or, with `[field_clash] on_clash = "drop"`, drops the pose index
+  from every candidate) any pose under `min_distance_ang` (default 1.0 A, the library's "inside a charge" line). A point-charge field has no repulsion, so a
+  pose inside the protein converged cleanly to a spurious dE_int and nothing flagged it: a paired cdk8 run whose parent
+  was never placed in the pocket (centroid at the coordinate origin, 14 A away) returned +47 and -211 kcal/mol, with all
+  six analogues agreeing to 0.8 kcal/mol on the -211 pose. The gate always records its distances in
+  `results["gates"]["field_clash"]`, even when `enabled = false`. **This changes existing runs:** a config whose poses
+  clash now stops at the plan stage; the MCP screen builder sets `on_clash = "drop"` so a screen drops and reports
+  instead of refusing, and its docked-pose counts can fall accordingly.
+- `[pocket_relax]`: tier 1 of a relax ladder for paired analogues. MMFF94 plus a wall against every pocket charge
+  site, core held exactly, so a substituent relaxed in vacuum does not land inside the protein (lig_28 and lig_30
+  cleared G10 at the crystal pose with it). Opt-in; the second tier (an xtb relax) is not built.
 - `FieldInteraction(guess_from=...)`: start an SCF from a converged density (ferric's `run_rhf(dm0=...)`) instead of a
   fresh MINAO guess -- `"leg"` runs the field leg from the vacuum leg of the SAME pose, `"pose"` also runs each pose
   from the previous one. **It defaults to `"off"`, and the measurement says to leave it there.** On benzoic acid at
