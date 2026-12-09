@@ -36,6 +36,8 @@ from typing import Protocol, runtime_checkable
 
 MANIFEST = "al-manifest.json"
 MANIFEST_SCHEMA = "smeltery.al/1"
+#: What the manifest records as `target` for a loop whose screen takes none (`excited_screen.ExcitedScreen`).
+LIGAND_ONLY = "ligand-only"
 #: The core record's `ext` namespace the loop fills (`JobSpec.ext`, written at the record's first write).
 EXT_NAMESPACE = "smeltery.al"
 #: How long `run_loop` waits for one iteration's job before giving up (seconds). Fake-engine jobs finish in ~1 s.
@@ -422,7 +424,7 @@ def _dedup(raw: list[str], seen: set[str]) -> list[str]:
 def run_loop(
     *,
     loop: str,
-    target: str,
+    target: str | None,
     reference_smiles: str,
     reference_name: str = "reference",
     proposer: Proposer,
@@ -443,6 +445,7 @@ def run_loop(
     root: str | None = None,
     timeout_s: float = DEFAULT_TIMEOUT_S,
     poll_interval_s: float = 0.5,
+    screener=None,
 ) -> LoopManifest:
     """Run the active-learning loop, submitting each iteration through the campaign job backend and recording it.
 
@@ -451,7 +454,13 @@ def run_loop(
 
     The loop minimises `Objective.for_quantity(quantity, direction, target_value)`: a quantity's known direction by
     default (`min` for one with none), `direction="max"` to push it up, `target_value` to approach a value. A resume
-    under a different objective is refused, since the recorded scores would mean something else."""
+    under a different objective is refused, since the recorded scores would mean something else.
+
+    `screener` replaces the pocket funnel as the thing that scores a batch: an object with
+    `predicted_cpu_h(ligand_set)`, `identity()` and
+    `run(ligand_set, iter_dir, campaign=, arm=, ext=)`, the last returning an outcome with `state` and `message`
+    (`excited_screen.ExcitedScreen`). It needs no `target` (pass None) and writes the iteration's `run-*.json` the
+    loop then reads; it runs in this process, not as a campaign job."""
     from .mcp import screening
 
     objective = Objective.for_quantity(quantity, direction, target_value)
@@ -477,7 +486,7 @@ def run_loop(
             loop=loop,
             reference={"name": reference_name, "smiles": ref_canon},
             proposer=proposer_identity(proposer, proposer_ref),
-            target=str(target),
+            target=LIGAND_ONLY if target is None else str(target),
             budget_cpu_h=budget_cpu_h,
             objective=objective_record,
         )
@@ -503,25 +512,30 @@ def run_loop(
         ligand_set = {reference_name: ref_canon, **smiles}
         iter_dir = loop_dir / f"iter-{n:03d}"
         arm = f"iter-{n:03d}"
-        try:
-            _cfg, built = screening.plan(
-                target,
-                ligand_set,
-                reference_ligand=reference_name,
-                target_class=target_class,
-                campaign=f"al:{loop}",
-                keep=keep,
-                relax_unmapped=relax_unmapped,
-            )
-        except screening.Refusal as e:
-            return stop("failed", f"iteration {n}: {e}")
-        cost_h = built.cost.cpu_hours
+        if screener is not None:
+            cost_h = screener.predicted_cpu_h(ligand_set)
+            cost_basis = "an excited-state screen is not priced"
+        else:
+            try:
+                _cfg, built = screening.plan(
+                    target,
+                    ligand_set,
+                    reference_ligand=reference_name,
+                    target_class=target_class,
+                    campaign=f"al:{loop}",
+                    keep=keep,
+                    relax_unmapped=relax_unmapped,
+                )
+            except screening.Refusal as e:
+                return stop("failed", f"iteration {n}: {e}")
+            cost_h = built.cost.cpu_hours
+            cost_basis = built.cost.cpu_hours_basis
         if budget_cpu_h is not None:
             if cost_h is None:
                 return stop(
                     "over_budget",
                     f"iteration {n}: a budget of {budget_cpu_h:g} CPU-hours is set but this screen cannot be priced "
-                    f"({built.cost.cpu_hours_basis}), so it cannot be shown to be under it",
+                    f"({cost_basis}), so it cannot be shown to be under it",
                 )
             if spent + cost_h > budget_cpu_h:
                 return stop(
@@ -541,34 +555,45 @@ def run_loop(
             "budget_spent_before_cpu_h": spent,
             "predicted_cpu_h": cost_h,
         }
-        try:
-            scr = screening.screen(
-                target,
-                ligand_set,
-                settings=settings,
-                reference_ligand=reference_name,
-                target_class=target_class,
-                campaign=f"al:{loop}",
-                keep=keep,
-                relax_unmapped=relax_unmapped,
-                out_dir=str(iter_dir),
-                root=root,
-                confirm=confirm,
-                backend=backend,
-                arm=arm,
-                ext={EXT_NAMESPACE: al_ext},
-            )
-        except screening.Refusal as e:
-            return stop("failed", f"iteration {n}: {e}")
-        handle = scr.handle
-        deadline = time.monotonic() + timeout_s
-        while True:
-            st = screening.status(handle, settings=settings, root=root, backend=backend)
-            if st.finished:
-                break
-            if time.monotonic() > deadline:
-                return stop("failed", f"iteration {n}: timed out after {timeout_s:g}s in state {st.state}")
-            time.sleep(poll_interval_s)
+        if screener is not None:
+            al_ext["screen"] = screener.identity()
+        if screener is not None:
+            try:
+                outcome = screener.run(
+                    ligand_set, iter_dir, campaign=f"al:{loop}", arm=arm, ext={EXT_NAMESPACE: al_ext}
+                )
+            except Exception as e:  # noqa: BLE001 - a screener's refusal is this iteration's failure, named
+                return stop("failed", f"iteration {n}: {e}")
+            st = outcome  # `.state` and `.message`, as `screening.status` gives
+        else:
+            try:
+                scr = screening.screen(
+                    target,
+                    ligand_set,
+                    settings=settings,
+                    reference_ligand=reference_name,
+                    target_class=target_class,
+                    campaign=f"al:{loop}",
+                    keep=keep,
+                    relax_unmapped=relax_unmapped,
+                    out_dir=str(iter_dir),
+                    root=root,
+                    confirm=confirm,
+                    backend=backend,
+                    arm=arm,
+                    ext={EXT_NAMESPACE: al_ext},
+                )
+            except screening.Refusal as e:
+                return stop("failed", f"iteration {n}: {e}")
+            handle = scr.handle
+            deadline = time.monotonic() + timeout_s
+            while True:
+                st = screening.status(handle, settings=settings, root=root, backend=backend)
+                if st.finished:
+                    break
+                if time.monotonic() > deadline:
+                    return stop("failed", f"iteration {n}: timed out after {timeout_s:g}s in state {st.state}")
+                time.sleep(poll_interval_s)
         spent += cost_h or 0.0
         if st.state != "complete":
             manifest.iterations.append(
@@ -635,7 +660,11 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     sub = ap.add_subparsers(dest="what", required=True)
     run = sub.add_parser("run", help="run a loop: propose, score, record, repeat (docs/active-learning.md)")
     run.add_argument("--loop", required=True, help="loop name; the attestation family is al:<loop>")
-    run.add_argument("--target", required=True, help="a .pdb/.pqr pocket or a .toml target definition")
+    run.add_argument(
+        "--target",
+        default=None,
+        help="a .pdb/.pqr pocket or a .toml target definition (required unless --excited, which takes no target)",
+    )
     run.add_argument(
         "--reference-smiles", required=True, help="the reference molecule every analogue is scored against"
     )
@@ -656,8 +685,8 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     run.add_argument(
         "--quantity",
         default="paired_ddE",
-        help="the results key the proposer scores on (default paired_ddE); the funnel's own quantity for a dye/"
-        "quencher campaign, e.g. lambda_max_nm, once an excited-state funnel writes it",
+        help="the results key the proposer scores on (default paired_ddE); with --excited, one of the tier's "
+        "quantities (lambda_max_nm, E_max_eV, f_max, S1_eV, f_S1)",
     )
     goal = run.add_mutually_exclusive_group()
     goal.add_argument(
@@ -673,6 +702,24 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
         default=None,
         help="score the distance to this value instead (e.g. a quencher band matched to an emission maximum, in nm)",
     )
+    exc = run.add_argument_group(
+        "excited-state screen",
+        "score each batch with the ExcitedStates tier instead of the pocket funnel (docs/active-learning.md): no "
+        "target, runs in this process, unpriced (so no --budget), writes no attestation core record",
+    )
+    exc.add_argument("--excited", metavar="PRESET", default=None, help="an excited.PRESETS tier, e.g. tda-b3lyp-svp")
+    exc.add_argument(
+        "--solvent", default=None, help="implicit solvent (a ferric solvent name or a dielectric constant)"
+    )
+    exc.add_argument("--solvent-response", choices=("nonequilibrium", "equilibrium"), default="nonequilibrium")
+    exc.add_argument(
+        "--solvent-optical-epsilon",
+        type=float,
+        default=None,
+        help="n^2 of the solvent, needed for the nonequilibrium response when --solvent is a number",
+    )
+    exc.add_argument("--n-conformers", type=int, default=None, help="conformers per molecule (tier default 3)")
+    exc.add_argument("--n-roots", type=int, default=None, help="excited states per conformer (tier default 6)")
     run.add_argument("--budget", type=float, default=None, help="total predicted CPU-hours for the whole loop")
     run.add_argument("--out", required=True, help="loop directory; holds al-manifest.json and iter-NNN/ run dirs")
     run.add_argument("--target-class", default=None, help="docs/mcp.md target class (default protein-pocket-rhf)")
@@ -682,6 +729,15 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     args = ap.parse_args(argv)
     env = os.environ if env is None else env
 
+    if args.excited is None and args.target is None:
+        print("smeltery al: --target is required (or --excited PRESET for the excited-state screen)", file=sys.stderr)
+        return 2
+    if args.excited is not None and (args.target is not None or args.budget is not None):
+        print("smeltery al: --excited takes no --target and is unpriced, so no --budget", file=sys.stderr)
+        return 2
+    if args.excited is not None and args.quantity == "paired_ddE":
+        print("smeltery al: --excited writes no paired_ddE; pass --quantity (e.g. lambda_max_nm)", file=sys.stderr)
+        return 2
     if args.proposer and args.pool:
         print("smeltery al: pass either --proposer or --pool, not both", file=sys.stderr)
         return 2
@@ -712,6 +768,31 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
             print("smeltery al: a proposer is required (--proposer module:obj or --pool FILE)", file=sys.stderr)
             return 2
         settings = resolve(env)
+        screener = None
+        if args.excited is not None:
+            from .excited import ExcitedStates
+            from .excited_screen import ExcitedScreen
+
+            tier_kw = {
+                k: v for k, v in (("n_conformers", args.n_conformers), ("n_roots", args.n_roots)) if v is not None
+            }
+            if args.solvent is not None:
+                try:
+                    solvent: str | float = float(args.solvent)
+                except ValueError:
+                    solvent = args.solvent
+                tier_kw.update(
+                    solvent=solvent,
+                    solvent_response=args.solvent_response,
+                    solvent_optical_epsilon=args.solvent_optical_epsilon,
+                )
+            try:
+                tier = ExcitedStates(preset=args.excited, **tier_kw)
+            except ValueError as e:
+                raise AlError(str(e)) from None
+            screener = ExcitedScreen(
+                tier, cache_dir=Path(args.out) / "excited-cache", parent_smiles=args.reference_smiles
+            )
         manifest = run_loop(
             loop=args.loop,
             target=args.target,
@@ -731,6 +812,7 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
             keep=args.keep,
             relax_unmapped=args.relax_unmapped,
             confirm=args.confirm,
+            screener=screener,
         )
     except (AlError, SettingsError, OSError) as e:
         print(f"smeltery al: {e}", file=sys.stderr)
