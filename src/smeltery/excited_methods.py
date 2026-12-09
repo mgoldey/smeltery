@@ -51,6 +51,8 @@ class ExcitedMethod:
     ferric_call: str | None = None
     #: `run_tddft`'s own `method=` for the linear-response rows; None otherwise.
     ferric_method: str | None = None
+    #: `run_tddft`'s `kernel=` when the row is not the reference's own response ("hartree" for the direct RPA).
+    ferric_kernel: str | None = None
     functional: str = "optional"
     #: "roots": the lowest n_roots; "state": one targeted state per conformer.
     states: str = "roots"
@@ -128,13 +130,12 @@ _TABLE: tuple[ExcitedMethod, ...] = (
     ExcitedMethod(
         "drpa",
         "rpa",
-        False,
+        True,
         "direct RPA (TD-Hartree): Coulomb-only response, the polarizability under GW's screened interaction",
+        ferric_call='run_tddft(method="casida", kernel="hartree")',
+        ferric_method="casida",
+        ferric_kernel="hartree",
         functional="forbidden",
-        why_unimplemented=(
-            "ferric's run_tddft has no Hartree-only (exchange-free) kernel, and run_drpa is a ground-state "
-            "correlation energy, not an excitation solver"
-        ),
     ),
     ExcitedMethod(
         "bse-tda",
@@ -147,10 +148,10 @@ _TABLE: tuple[ExcitedMethod, ...] = (
     ExcitedMethod(
         "bse",
         "gw-bse",
-        False,
-        "full Bethe-Salpeter equation (with the B block) on GW quasiparticles",
+        True,
+        "full Bethe-Salpeter equation (with the B block) on G0W0@HF quasiparticles (closed shell)",
+        ferric_call="run_bse_full",
         functional="forbidden",
-        why_unimplemented="ferric offers run_bse_tda only; there is no full (non-Tamm-Dancoff) BSE solver",
     ),
     ExcitedMethod(
         "delta-scf",
@@ -239,6 +240,25 @@ def delta_scf_excitations(
             f"{(float(e_mixed) - float(e_ground)) * HARTREE_TO_EV:.4f} eV < {collapse_eV} eV)"
         )
     return ziegler_singlet(e_mixed, e_triplet) - float(e_ground), float(e_triplet) - float(e_ground)
+
+
+def ferric_feature(ferric, name: str, keyword: str | None = None):
+    """`ferric.<name>`, refused (`ExcitedMethodUnavailable`) unless this ferric has it and, when `keyword` is given,
+    takes it as an argument. The published ferric lags the development one, so `drpa` (`run_tddft(kernel=)`) and
+    `bse` (`run_bse_full`) check the build they were handed instead of failing inside a calculation."""
+    version = getattr(ferric, "__version__", "unknown")
+    fn = getattr(ferric, name, None)
+    if fn is None:
+        raise ExcitedMethodUnavailable(f"ferric {version} has no {name}; install a ferric that does")
+    if keyword is not None:
+        try:
+            params = inspect.signature(fn).parameters
+        except (TypeError, ValueError):
+            return fn
+        takes = keyword in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+        if not takes:
+            raise ExcitedMethodUnavailable(f"ferric {version}'s {name} takes no {keyword}=; install a ferric that does")
+    return fn
 
 
 def _converged(res, what: str) -> None:

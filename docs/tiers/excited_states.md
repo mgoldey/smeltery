@@ -10,10 +10,12 @@
 | `casida` | TDDFT | `run_tddft(method="casida")` | optional (none: TDHF) | lowest `n_roots` roots with oscillator strengths |
 | `cis` | CIS | `run_tddft(method="tda")` on RHF | none | lowest `n_roots` roots with oscillator strengths |
 | `rpa` | RPA | `run_tddft(method="casida")` on RHF (TDHF) | none | lowest `n_roots` roots with oscillator strengths |
+| `drpa` | RPA | `run_tddft(method="casida", kernel="hartree")` on RHF | none | direct RPA (TD-Hartree: Δε plus the Coulomb term, no exchange); lowest `n_roots` roots |
 | `bse-tda` | GW-BSE | `run_bse_tda` (G0W0@HF) | none | lowest `n_roots` roots with oscillator strengths |
+| `bse` | GW-BSE | `run_bse_full` (G0W0@HF, with the B block) | none | lowest `n_roots` roots with oscillator strengths; roots sit slightly below `bse-tda` |
 | `delta-scf` | ΔSCF | `run_rhf`/`run_dft`, then MOM-held `run_uhf`/`run_uks` | optional (none: HF) | S1 only (Ziegler 2E_mix − E_T), no oscillator strength |
 
-Declared and refused (`ExcitedMethodUnavailable`, with the reason): `drpa`, direct RPA (TD-Hartree), which ferric has no Coulomb-only response kernel for, and `bse`, full BSE, which ferric does not solve (it offers BSE-TDA only). `cis` and `tda` without a functional are one ferric call and share a tier id, as do `rpa` and `casida` without one.
+`drpa` needs a ferric with `run_tddft(kernel=)` and `bse` one with `run_bse_full` (both in ferric's development branch; no published ferric release carries them yet). On a ferric without them the method is refused with `ExcitedMethodUnavailable` naming the missing feature. `drpa`, `bse-tda` and `bse` have no implicit-solvent response. ferric validates `drpa` against PySCF (≤5e-6 eV) and `bse` against an independent numpy BSE built on PySCF's TDHF conventions; there is no comparison with a published BSE code, so `bse` is not validated against external BSE numbers. `cis` and `tda` without a functional are one ferric call and share a tier id, as do `rpa` and `casida` without one.
 
 ## Computes
 
@@ -45,7 +47,7 @@ Declared and refused (`ExcitedMethodUnavailable`, with the reason): `drpa`, dire
 | `delta_scf_transition` | `[0, 0]` |
 | `delta_scf_collapse_eV` | `0.05` |
 
-A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `bse-tda-svp`, `rpa-svp`, `delta-scf-hf-sto3g`, `delta-scf-b3lyp-svp`) fills method, functional, basis and auxbasis; explicit fields override it. `functional=None` runs CIS/TDHF on an RHF reference; `cis`, `rpa` and `bse-tda` take no functional. `delta_scf_transition=(h, p)` promotes HOMO−h → LUMO+p (`delta-scf` only), and a mixed state within `delta_scf_collapse_eV` of the ground state is refused as collapsed. `delta-scf` uses no auxiliary basis.
+A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `bse-tda-svp`, `bse-svp`, `rpa-svp`, `drpa-svp`, `delta-scf-hf-sto3g`, `delta-scf-b3lyp-svp`) fills method, functional, basis and auxbasis; explicit fields override it. `functional=None` runs CIS/TDHF on an RHF reference; `cis`, `rpa`, `drpa`, `bse-tda` and `bse` take no functional. `delta_scf_transition=(h, p)` promotes HOMO−h → LUMO+p (`delta-scf` only), and a mixed state within `delta_scf_collapse_eV` of the ground state is refused as collapsed. `delta-scf` uses no auxiliary basis.
 
 ## Cost
 
@@ -74,7 +76,7 @@ A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `b
 
 - An accuracy against experiment. No preset here has been compared against a measured absorption maximum; the presets are starting points, not recommendations.
 - A broadened band maximum. `lambda_max_nm` is a stick-spectrum reading (the brightest in-window root), with no vibronic or solvent broadening.
-- A calibrated solution-phase number. By default conformers are vacuum ETKDG + MMFF, unweighted, with no excited-state geometry optimisation; each of those moves an azo dye's band by tens of nm. `solvent=` (a ferric solvent name or dielectric constant) turns on IEF-PCM for the reference and, by default, the nonequilibrium IEF-PCM linear response of the solvent in the excitation (`solvent_response="equilibrium"` uses the static dielectric instead; a numeric solvent needs `solvent_optical_epsilon=`). It is on tda/casida only, the solvent is part of the tier id so solvated and vacuum labels are never pooled, there is no state-specific relaxation; the optical dielectrics of named solvents are ferric's (n² from the Minnesota Solvent Descriptor Database).
+- A calibrated solution-phase number. By default conformers are vacuum ETKDG + MMFF, unweighted, with no excited-state geometry optimisation; each of those moves an azo dye's band by tens of nm. `solvent=` (a ferric solvent name or dielectric constant) turns on IEF-PCM for the reference and, by default, the nonequilibrium IEF-PCM linear response of the solvent in the excitation (`solvent_response="equilibrium"` uses the static dielectric instead; a numeric solvent needs `solvent_optical_epsilon=`). It is on tda/casida/cis/rpa only, the solvent is part of the tier id so solvated and vacuum labels are never pooled, there is no state-specific relaxation; the optical dielectrics of named solvents are ferric's (n² from the Minnesota Solvent Descriptor Database).
 - A ranking. It is a descriptor with no floor, so `funnel.cut(tier=...)` refuses it.
 - An oscillator strength or an absorption maximum from `delta-scf`, a state of non-HOMO→LUMO character from it, or solvent with it (an SCF in PCM equilibrates the solvent to each state, which is not vertical absorption, so `solvent=` is refused).
 - A ΔSCF S1 of a molecule whose lowest singlet is not the promotion asked for: the transition is chosen by orbital index, not by state character.

@@ -1,8 +1,9 @@
 """Excited states: a tier over five method families (TDDFT, RPA, CIS, GW-BSE, ΔSCF) backed by ferric.
 
 The methods, which ferric call backs each, and the ones declared but not implemented are in
-`smeltery.excited_methods` (`METHODS`). Linear-response methods go to ferric's `run_tddft` / `run_bse_tda` and give
-the lowest `n_roots` roots with oscillator strengths; ΔSCF is built from ferric's SCF solvers and gives S1 only.
+`smeltery.excited_methods` (`METHODS`). Linear-response methods go to ferric's `run_tddft` / `run_bse_tda` /
+`run_bse_full` and give the lowest `n_roots` roots with oscillator strengths; ΔSCF is built from ferric's SCF
+solvers and gives S1 only.
 
 The near-term use is the absorption of dyes and dark quenchers (BHQ-type azo chromophores), checked against a
 collaborator's measured absorption maxima. The tier computes, per candidate and per conformer, the lowest
@@ -25,8 +26,8 @@ the known limits of this tier, not hidden ones.
 Solvent is opt-in: `solvent=` (a ferric solvent name or a dielectric constant) solvates the reference and adds the
 IEF-PCM linear response of the solvent to the excitation (`solvent_response="nonequilibrium"`, the default, at the
 optical dielectric; `"equilibrium"` at the static one; ferric's `run_tddft(solvent=, pcm_solvation=,
-pcm_eps_optical=)`). Geometries stay the vacuum conformers, there is no state-specific relaxation, and `bse-tda` has
-no solvent. A solvated and a vacuum label are different tiers: the
+pcm_eps_optical=)`). Geometries stay the vacuum conformers, there is no state-specific relaxation, and `drpa`,
+`bse-tda` and `bse` have no solvent. A solvated and a vacuum label are different tiers: the
 solvent is part of `method_tier()["id"]`.
 
 The method TIER is a named preset (`PRESETS`) or an explicit method/functional/basis triple; `method_tier()` is the
@@ -69,7 +70,9 @@ QUANTITIES: dict[str, str] = {
 
 #: Methods the tier can run (`excited_methods.METHODS` has every row, with the unimplemented ones and why).
 #: "tda"/"casida"/"cis"/"rpa" go to `ferric.run_tddft` ("cis" and "rpa" are its HF-reference TDA and full response);
-#: "bse-tda" goes to `ferric.run_bse_tda` (G0W0 quasiparticles on an RHF reference, closed shell only);
+#: "drpa" is `run_tddft(method="casida", kernel="hartree")` (the Coulomb-only response, HF reference);
+#: "bse-tda" goes to `ferric.run_bse_tda` and "bse" to `ferric.run_bse_full` (G0W0 quasiparticles on an RHF
+#: reference, closed shell only; the second keeps the B block);
 #: "delta-scf" is `excited_methods.run_delta_scf`.
 METHODS = implemented_methods()
 SOLVENT_RESPONSES = ("nonequilibrium", "equilibrium")
@@ -89,7 +92,9 @@ PRESETS: dict[str, dict] = {
         "auxbasis": "def2-universal-jkfit",
     },
     "bse-tda-svp": {"method": "bse-tda", "functional": None, "basis": "def2-svp", "auxbasis": "def2-svp-ri"},
+    "bse-svp": {"method": "bse", "functional": None, "basis": "def2-svp", "auxbasis": "def2-svp-ri"},
     "rpa-svp": {"method": "rpa", "functional": None, "basis": "def2-svp", "auxbasis": "def2-universal-jkfit"},
+    "drpa-svp": {"method": "drpa", "functional": None, "basis": "def2-svp", "auxbasis": "def2-universal-jkfit"},
     # state-specific: S1 only, no oscillator strength
     "delta-scf-hf-sto3g": {"method": "delta-scf", "functional": None, "basis": "sto-3g", "auxbasis": None},
     "delta-scf-b3lyp-svp": {"method": "delta-scf", "functional": "b3lyp", "basis": "def2-svp", "auxbasis": None},
@@ -265,8 +270,9 @@ class ExcitedStates:
         calculation ferric runs, so `cis` and `tda` without a functional (one and the same call) share an id, as do
         `rpa` and `casida` without one. `method` keeps the name that was asked for, `family` its family."""
         spec = self.spec
-        calc = spec.ferric_method or self.method
-        fn = self.functional.lower() if self.functional else ("g0w0@hf" if self.method == "bse-tda" else "hf")
+        # a non-default kernel is a different calculation from the method it is solved with: drpa is not casida
+        calc = self.method if spec.ferric_kernel else (spec.ferric_method or self.method)
+        fn = self.functional.lower() if self.functional else ("g0w0@hf" if spec.family == "gw-bse" else "hf")
         if spec.name == "delta-scf" and self.delta_scf_transition != (0, 0):
             calc = "delta-scf[h-{}->l+{}]".format(*self.delta_scf_transition)
         solv = "" if self.solvent is None else f"+{self._solvent_tag()}"
@@ -366,12 +372,20 @@ class ExcitedStates:
             return self._delta_scf(ferric, pose, bs, charge, label, cand_name)
         mol = ferric.Molecule.from_xyz_string(pose.to_xyz(label), charge=charge)
         try:
-            if self.method == "bse-tda":
-                res = ferric.run_bse_tda(mol, bs, aux)
+            if self.method in ("bse-tda", "bse"):
+                run = (
+                    ferric.run_bse_tda
+                    if self.method == "bse-tda"
+                    else excited_methods.ferric_feature(ferric, "run_bse_full")
+                )
+                res = run(mol, bs, aux)
                 e = np.asarray(res.omega, dtype=float)[: self.n_roots]
                 f = np.asarray(res.oscillator_strength, dtype=float)[: self.n_roots]
             else:
                 kw: dict = {}
+                if self.spec.ferric_kernel:
+                    excited_methods.ferric_feature(ferric, "run_tddft", "kernel")
+                    kw["kernel"] = self.spec.ferric_kernel
                 if self.solvent is not None:
                     kw = {"solvent": self.solvent, "pcm_solvation": self.solvent_response}
                     if self.solvent_optical_epsilon is not None:
