@@ -1,24 +1,25 @@
-"""A campaign job's liveness: `RUN_DIR/attestation/heartbeat.json` (`attestation.heartbeat/1`, attestation-schema).
+"""A campaign job's liveness: RUN_DIR/attestation/heartbeat.json (`attestation.heartbeat/1`, draft).
 
-attestation's `attest runs status` / `runs watch` judge an in-flight job from its state.json, which changes only on a
-transition, and otherwise from file mtimes and a 2 h default. A beat replaces that guess with evidence: when the job
-last made PROGRESS, which process made it (host, pid), and how far it is (`step`).
+`state.json` says where a job is; it changes only on a transition, so a job hours into its measurement looks exactly
+like a hung one. attestation-schema 0.3.0 adds a sidecar for that: `heartbeat.json`, written by the process doing the
+work, read by `attest runs status` / `runs watch` as evidence (never a verdict) that the job is still moving. This
+module writes it for smeltery's campaign jobs, from both backends, at the points where a run makes progress:
 
-Where smeltery beats, and why only there: at its progress points, never on a timer.
+* `beat(out, scf=True)` from `calc_log.append_row`: every SCF line a plain run checkpoints (OUT/calcs.partial.jsonl) or
+  a Temporal activity logs (OUT/calcs.jsonl). `step` is how many SCF lines this process has logged for the job.
+* `beat(out)` from `reuse.RunStages`: every stage that completes (OUT/stages.partial.jsonl). `step` is unchanged.
+* `beat(out, force=True)` when the job moves to running (`jobs.runner_main`, `temporal_run.begin_sync`).
+* `stop(out)` when the process is done with the job (the local runner after the run, `temporal_run.settle_sync`):
+  the file is removed if this process wrote it, so a finished job is not beating. A beat another worker wrote is left;
+  `runs.status` only reads beats for jobs in flight.
 
-- each SCF finishing (`calc_log.append_row`, which both a plain run's checkpoint and a `--temporal` run write
-  through), `step` = SCFs this process has finished in the run;
-- each stage completing (`reuse.RunStages`).
+A beat is written only for a campaign job (OUT/attestation/state.json exists and says `running`), so a plain
+`smeltery run --out OUT` gains no file. It is throttled to one write per `INTERVAL_S` by the schema's
+`HeartbeatWriter`, and never raises: without attestation-schema 0.3.0 (the `attestation` extra), on a read-only
+directory or a full disk it does nothing. There is deliberately no timer thread: a beat comes from the run's own
+progress, so an old beat means the run has not reached its next progress point (a long SCF, or a hang).
 
-A timer (a supervisor polling its child, a Temporal activity's own heartbeat loop) keeps beating while the SCF child
-is deadlocked, which is exactly what the beat is evidence against; the schema's writer refuses a background thread for
-the same reason. So a long single SCF shows as an old beat, and attestation still reads it as "may be alive".
-
-A run with no `attestation/state.json` is not a job (a plain `smeltery run`): nothing is written. The beat is removed
-when the job settles (`jobs.settle`), whoever settles it: a settled job is not beating.
-
-Requires attestation-schema >= 0.3 (the heartbeat module). With an older one, or without the `attestation` extra,
-every function here does nothing: liveness must never cost a run.
+Writers are kept per run directory, so one Temporal worker running several campaigns beats each in its own file.
 """
 
 from __future__ import annotations
@@ -27,61 +28,75 @@ import contextlib
 import os
 import threading
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-try:
-    from attestation_schema.heartbeat import HeartbeatWriter, heartbeat_path
-    from attestation_schema.state import read_state
-except ImportError:  # no `attestation` extra, or attestation-schema < 0.3 (no heartbeat module)
-    HeartbeatWriter = None  # type: ignore[assignment,misc]
+if TYPE_CHECKING:
+    from attestation_schema.heartbeat import HeartbeatWriter
 
-AVAILABLE = HeartbeatWriter is not None
+#: Minimum spacing between two writes of one job's heartbeat.json (the schema's default).
+INTERVAL_S = 15
 
 _LOCK = threading.Lock()
-#: (resolved run dir, pid) -> (writer, steps beaten). Keyed by pid: a forked worker gets its own writer.
-#: None = looked, not a job (state.json is written before a job's run starts, so a miss stays a miss).
-_WRITERS: dict[tuple[str, int], list | None] = {}
+_WRITERS: dict[Path, HeartbeatWriter] = {}
+_STEPS: dict[Path, int] = {}
 
 
-def _writer(run_dir: Path) -> list | None:
-    assert HeartbeatWriter is not None  # beat() returns before here without the module
-    key = (str(run_dir), os.getpid())
-    if key in _WRITERS:
-        return _WRITERS[key]
+def _key(out: str | os.PathLike[str]) -> Path:
+    return Path(out).resolve()
+
+
+def _writer_for(out: Path) -> HeartbeatWriter | None:
+    """This process's HeartbeatWriter for the campaign job in `out`, created on first use; None when `out` holds no
+    running job or attestation-schema has no heartbeat (before 0.3.0, or not installed)."""
+    w = _WRITERS.get(out)
+    if w is not None:
+        return w
+    if not (out / "attestation" / "state.json").is_file():
+        return None
     try:
-        st = read_state(run_dir)
-    except Exception:  # noqa: BLE001 - an unreadable state.json is attestation's to report, not a reason to fail a run
-        return None  # not cached: the next beat looks again
-    got = None if st is None else [HeartbeatWriter(run_dir, run_id=st.run_id), 0]
-    _WRITERS[key] = got
-    return got
-
-
-def beat(run_dir: str | os.PathLike[str] | None, *, progressed: bool = True) -> None:
-    """Record that the job in `run_dir` made progress (one SCF or one stage). Throttled by the writer (15 s); never
-    raises. `progressed=False` beats without counting a step (a stage boundary)."""
-    if not AVAILABLE or run_dir is None:
-        return
+        from attestation_schema.heartbeat import HeartbeatWriter
+        from attestation_schema.state import read_state
+    except ImportError:
+        return None
     try:
+        st = read_state(out)
+    except Exception:  # noqa: BLE001 - an unreadable state.json is the backend's to report, not liveness's
+        return None
+    if st is None or st.state.value != "running":
+        return None
+    w = HeartbeatWriter(out, run_id=st.run_id, interval_s=INTERVAL_S)
+    _WRITERS[out] = w
+    _STEPS.setdefault(out, 0)
+    return w
+
+
+def beat(out: str | os.PathLike[str] | None, *, scf: bool = False, force: bool = False) -> bool:
+    """Record progress of the campaign job in `out` and write a beat if one is due (or `force`). `scf`: one more SCF
+    line was logged. Returns whether a beat was written. Never raises."""
+    if out is None:
+        return False
+    try:
+        key = _key(out)
         with _LOCK:
-            w = _writer(Path(run_dir).resolve())
+            w = _writer_for(key)
             if w is None:
-                return
-            if progressed:
-                w[1] += 1
-            w[0].beat(w[1])
-    except Exception:  # noqa: BLE001 - liveness evidence must never cost a run
-        return
+                return False
+            if scf:
+                _STEPS[key] = _STEPS.get(key, 0) + 1
+            return w.beat(_STEPS.get(key, 0), force=force)
+    except Exception:  # noqa: BLE001 - liveness evidence must never fail the run
+        return False
 
 
-def clear(run_dir: str | os.PathLike[str]) -> None:
-    """Remove the job's beat and forget this process's writer: the job has settled. Unlike `HeartbeatWriter.stop`,
-    this removes a beat another process wrote (a Temporal worker's, a dead runner's): settling is the end of the job
-    whoever beat last, and a beat beside a terminal state would claim a settled job is alive."""
-    if not AVAILABLE:
+def stop(out: str | os.PathLike[str] | None) -> None:
+    """This process is done with the job in `out`: remove its heartbeat (only if this process wrote it) and forget the
+    writer. Never raises."""
+    if out is None:
         return
     with contextlib.suppress(Exception):
-        path = Path(run_dir).resolve()
+        key = _key(out)
         with _LOCK:
-            for key in [k for k in _WRITERS if k[0] == str(path)]:
-                del _WRITERS[key]
-        heartbeat_path(path).unlink(missing_ok=True)
+            w = _WRITERS.pop(key, None)
+            _STEPS.pop(key, None)
+        if w is not None:
+            w.stop()

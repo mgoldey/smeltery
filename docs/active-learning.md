@@ -48,6 +48,79 @@ smeltery al run --loop demo --target pocket.pdb --reference-smiles "CCO" \
   --pool alcohols.smi --seed 0 --iterations 3 --batch 2 --out runs/demo
 ```
 
+### The uncertainty-aware proposer
+
+`--acquisition` swaps the random draw for `smeltery.al_proposers.UncertaintyProposer`, which fits a Gaussian process
+(Tanimoto kernel on Morgan count fingerprints, each score weighted by its SEM) to the scored history and picks the
+unscored pool members with the best acquisition value. It needs only numpy; without RDKit it falls back to hashed
+SMILES 3-grams.
+
+```sh
+smeltery al run --loop demo --target pocket.pdb --reference-smiles "CCO" \
+  --pool candidates.smi --acquisition lcb --seed 0 --iterations 5 --batch 8 --out runs/demo
+```
+
+- `--acquisition lcb` (lower confidence bound, `mean - kappa*sd`, `--kappa` default 1), `ei` (expected improvement) or
+  `random` (the same proposer without a model, as a control). Scores are minimised.
+- The first iteration, with no scored history, is the same seeded draw `PoolProposer` makes. A batch is chosen
+  greedily with fantasised outcomes so it spreads out. Scored molecules, the reference and duplicates are never
+  re-proposed.
+- Deterministic given `--seed` and the history. The seed is recorded as `proposer_seeds = {"uncertainty": seed}`, and
+  the acquisition, kappa, xi and featurizer in the proposer identity's `params`.
+- From Python: `UncertaintyProposer(pool, seed=0, acquisition="ei", generator=fn)` also takes a
+  `generator(rng, k) -> SMILES` that adds fresh candidates each iteration. `--proposer module:Class` instantiates a
+  class; `smeltery.al_proposers:UncertaintyProposer` with no pool proposes nothing, so use `--acquisition` or your own
+  module.
+
+Measured on a synthetic landscape (`tests/test_al_proposers.py`: 312 molecules, additive substituent effects, a
+fake scorer, 20 seeds, batch 4), the mean best score so far after iterations 1 to 6 was:
+
+| proposer | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| `PoolProposer` (random) | -0.847 | -1.321 | -1.486 | -1.639 | -1.639 | -1.749 |
+| `lcb` | -0.847 | -1.522 | -1.894 | -2.153 | -2.291 | -2.299 |
+| `ei` | -0.847 | -1.526 | -1.994 | -2.249 | -2.276 | -2.295 |
+
+The optimum is -2.299. This landscape is learnable by construction; it shows the machinery works, not how much it
+helps on the funnel's real surface, which has not been measured.
+### The Gaussian-process proposer
+
+`smeltery.propose.GPProposer` is a worked proposer behind the same boundary (`--proposer smeltery.propose:GPProposer`,
+or injected into `run_loop`). It enumerates a candidate pool off the series parent (`generate.enumerate`), filters it
+to a **congeneric pool** (shares the parent's scaffold — the only set on which relative descriptors and paired scores
+compare), fits a **Gaussian process on Morgan fingerprints + the relative descriptors of `generate.substitution`**
+with **per-point noise from each label's SEM**, and selects each batch by **expected improvement with
+fingerprint-distance diversity**. The surrogate is swappable (`propose.base.Surrogate`): an equivariant GNN that
+implements `fit`/`predict` drops into `GPProposer(surrogate=...)` and is scored head-to-head against the GP with
+`propose.compare_surrogates`. `GPProposer.predict_record` exposes the posterior for an excited-state record's
+`prediction` slot (the model's call *before* the calculation).
+
+### The quantity the loop scores on
+
+`--quantity` (default `paired_ddE`) is the `results` key the proposer's history is seeded from (`al._scores_for`) and
+the quantity an arm is compared on (`core_record.arm_metrics`, which take it and a direction). A dye or quencher
+campaign ranks on its own funnel quantity — e.g. `--quantity lambda_max_nm` for an absorption maximum — rather than
+the paired ΔΔE the small-molecule funnel writes. The excited-state result record (`smeltery.excited_record`) produces
+exactly the `results` shape these read.
+
+The proposer's history is lower-is-better, so the loop minimises an **objective** on the quantity (`al.Objective`):
+its known direction by default (`paired_ddE`: min), `--direction max` to push it up (a red-shifted absorption
+maximum), or `--target-value X` to approach a value (a quencher band matched to a fluorophore's emission, in the
+quantity's unit). A quantity with no known direction is minimised, as the loop always has, unless `--direction` or
+`--target-value` is given. For a wavelength such as `lambda_max_nm` that drives the absorption to the blue, so a
+wavelength loop normally passes `--target-value`. Under `max` the score is the negated mean, under a target the distance to it; the manifest then records the
+`objective` and each candidate's raw `value` beside its `score`, and refuses to resume under another objective. A
+`paired_ddE` loop's manifest has neither key.
+
+```
+smeltery al run --loop bhq --target pocket.pdb --reference-smiles "..." --pool pool.smi \
+  --iterations 4 --batch 6 --out loops/bhq --quantity lambda_max_nm --target-value 580
+```
+
+A loop iteration screens through the pocket funnel, which has no excited-state stage, so its records carry no
+`lambda_max_nm` row yet: the objective is ready for one, and the screen that writes it is the next step
+([the design](superpowers/specs/2026-12-07-excited-state-methods-design.md)).
+
 ## Cost and the budget
 
 Each screen is priced by the same cost model the MCP tools use ([mcp.md](mcp.md)); `--budget CPU_H` is a ceiling on

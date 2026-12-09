@@ -287,6 +287,15 @@ def format_table(plan: Plan, out: dict) -> str:
         lines.append(f"decisions {Path(plan.decisions_in['file']).name}: rejected before the run: {excl}")
     lines.append(f"floor {plan.floor:g} kcal/mol, from {plan.floor_source}; z={res.z:g}")
     lines.append("tie groups (no order within a group): " + " | ".join(", ".join(g) for g in res.groups))
+    pairing = out.get("pairing")
+    if pairing:  # failed SCFs dropped poses: n per analogue, and every drop with its reason (never silent)
+        req = max(pairing["requested_poses"].values())
+        lines.append(
+            f"paired poses per analogue (of {req} requested; at least {pairing['min_pairs']} to rank): "
+            + ", ".join(f"{k} {v}" for k, v in pairing["n_pairs"].items())
+        )
+        for d in out.get("dropped") or []:
+            lines.append(f"dropped: {d['candidate']} pose {d['pose']} ({d['leg']}): {d['reason']}")
     if res.unranked_at_boundary:
         lines.append("UNRANKED: " + "; ".join(res.notes))
     else:
@@ -396,6 +405,7 @@ VIEWERS = {
     "central": "smeltery.dashboard",
     "avogadro": "smeltery.avogadro",
     "golden": "smeltery.golden",
+    "floor": "smeltery.floor_measure",
     "bench": "smeltery.bench.app",
     "target": "smeltery.target_file",
     "verify-run": "smeltery.run_tools:verify_run",
@@ -471,6 +481,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("central", help="alias for dashboard")
     sub.add_parser("avogadro", help="export a run and open it in Avogadro 2 (smeltery avogadro OUT --help)")
     sub.add_parser("golden", help="golden-path helpers: init | open | bundle")
+    sub.add_parser("floor", help="FieldInteraction floor evidence (smeltery floor measure RESULTS...; docs/limits.md)")
     sub.add_parser("bench", help="Bench web app (smeltery bench ROOT --help)")
     sub.add_parser("serve", help="Bench, configured by SMELTERY_* env vars (smeltery serve --help)")
     sub.add_parser("mcp", help="serve the screening tools to an MCP client over stdio (docs/mcp.md; `mcp` extra)")
@@ -796,13 +807,22 @@ def main(argv: list[str] | None = None) -> int:
             stages = RunStages(args.out, store_for(args.stage_cache))
             if stages.why_not:
                 print(f"stage reuse off: {stages.why_not}")
-        rec, out = run_plan(plan, checkpoint=checkpoint, stages=stages)
+        # with a stage store, every SCF leg is also reused one by one when an identical one was computed before, by
+        # any run into any OUT (smeltery.scf_reuse); it stands in for the checkpoint, which it asks first
+        from .scf_reuse import attach
+
+        scf = attach(plan, checkpoint, stages)
+        rec, out = run_plan(plan, checkpoint=scf if scf is not None else checkpoint, stages=stages)
         if config_info is not None:
             rec.results["config"] = config_info
         reuse = stages.summary() if stages is not None else None
         if reuse is not None:
+            if scf is not None:
+                reuse["scf"] = scf.summary()
             rec.results["reuse"] = reuse
             print(f"stages reused: {reuse['reused']} of {reuse['reusable']} reusable")
+            if scf is not None and scf.enabled:
+                print(f"SCFs reused: {len(scf.reused)}; computed: {scf.computed}")
         path = _stage("outputs", lambda: write_outputs(plan, rec, args.out))
         if checkpoint is not None:  # the record is written: a finished OUT holds today's outputs only
             from .checkpoint import discard

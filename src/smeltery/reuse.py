@@ -71,6 +71,7 @@ import sys
 import uuid
 from pathlib import Path
 
+from . import liveness
 from .record import utc_now
 
 SCHEMA = "smeltery.stage/1"
@@ -380,10 +381,7 @@ class RunStages:
         if self.out_dir is not None and not self.lookup_only:
             self.out_dir.mkdir(parents=True, exist_ok=True)
             append_line(self.out_dir / PROGRESS, entry)
-            # a stage completed: a progress point (smeltery.liveness; a no-op outside a campaign job)
-            from .liveness import beat
-
-            beat(self.out_dir, progressed=False)
+            liveness.beat(self.out_dir)  # a completed stage is progress (a campaign job's heartbeat; else nothing)
 
     def _key(self, stage: str, kind: str, upstream: str, settings) -> tuple[str, dict]:
         doc = {"stage": stage, "kind": kind, "upstream": upstream, "settings": _plain(settings)}
@@ -460,6 +458,8 @@ class RunStages:
                 for q, values in (hit.output.get("per_pose") or {}).get(c.name, {}).items():
                     c.per_pose[q] = list(values)
             tier.calc_log = [dict(r) for r in hit.output.get("calc_log") or []]
+            if hasattr(tier, "failures"):  # failed SCFs of a reused measurement are still failed SCFs
+                tier.failures = [dict(r) for r in hit.output.get("scf_failures") or []]
             self._prev_output = hit.output_digest
             self._done(self._reused(entry, hit))
             return
@@ -474,6 +474,8 @@ class RunStages:
             },
             "calc_log": _plain(list(getattr(tier, "calc_log", None) or [])),
         }
+        if getattr(tier, "failures", None):  # only when there are some, so ordinary stage digests keep their value
+            output["scf_failures"] = _plain(list(tier.failures))
         entry["output_digest"] = self._prev_output = sha(output)
         if cacheable and sha(tier.settings()) == sha(settings):  # settings that changed while running: not reusable
             self._store(key, doc, tier.name, output)

@@ -957,25 +957,25 @@ class _Field:
 def hooks():
     specs = [
         MethodSpec(
-            "given_poses",
+            "stub_poses",
             "Given poses",
             "geometry",
             "search",
             step="poses",
             slot="pose_source",
-            section="given_poses",
+            section="stub_poses",
             order=26,
             params=(),
             hook=_Poses(),
         ),
         MethodSpec(
-            "given_field",
+            "stub_field",
             "Given field",
             "input",
             "field",
             step="active_site",
             slot="field_source",
-            section="given_field",
+            section="stub_field",
             order=46,
             params=(),
             hook=_Field(),
@@ -994,13 +994,13 @@ def test_a_pose_or_field_source_beside_structure_or_docking_is_refused_before_an
     base = tomllib.loads(TINY.format(n_poses=2))
     structure = {"spec": "x.pdb", "center": [0.0, 0.0, 0.0], "pocket_cutoff": 10.0}
     no_pocket = {k: v for k, v in base.items() if k not in ("pocket", "poses")}
-    with pytest.raises(ConfigError, match=r"\[given_poses\] gives the parent's poses, and \[structure\] implies"):
-        validate_config({**no_pocket, "structure": structure, "given_poses": {}})
+    with pytest.raises(ConfigError, match=r"\[stub_poses\] gives the parent's poses, and \[structure\] implies"):
+        validate_config({**no_pocket, "structure": structure, "stub_poses": {}})
     docking = {"receptor": "r.pdbqt", "box_center": [0.0, 0.0, 0.0]}
-    with pytest.raises(ConfigError, match=r"\[given_poses\] gives the parent's poses, and \[docking\] gives"):
-        validate_config({**base, "docking": docking, "given_poses": {}, "poses": {}})
-    with pytest.raises(ConfigError, match=r"\[given_field\] gives the point-charge field, and \[structure\] supplies"):
-        validate_config({**no_pocket, "structure": structure, "given_field": {}})
+    with pytest.raises(ConfigError, match=r"\[stub_poses\] gives the parent's poses, and \[docking\] gives"):
+        validate_config({**base, "docking": docking, "stub_poses": {}, "poses": {}})
+    with pytest.raises(ConfigError, match=r"\[stub_field\] gives the point-charge field, and \[structure\] supplies"):
+        validate_config({**no_pocket, "structure": structure, "stub_field": {}})
 
 
 # ------------------------------------------------------------------------------------------------ Bench

@@ -8,13 +8,122 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
-- Job heartbeat (`smeltery.liveness`, docs/jobs.md "Heartbeat"): a campaign job writes
-  `attestation/heartbeat.json` (`attestation.heartbeat/1`) at each SCF and each completed stage, and settling removes
-  it, so attestation's `runs status`/`runs watch` read idle time from real progress and can say a job's process is
-  gone. Progress points only, never a timer. A no-op until the `attestation` extra admits attestation-schema >= 0.3.
 - `tests/test_core_record_conformance.py`: every record smeltery writes (converted prebuilt runs, a job's failed
-  record) passes attestation's conformance suite, the check its ledger quarantines on. Skips on attestation-schema
-  0.1 (no suite); attestation's `cross-repo` workflow runs it against attestation's current schema.
+  record) passes attestation's conformance suite (`attestation_schema.conformance.check_run_dir`), the check
+  attestation's ledger quarantines on, so a non-conforming record fails here rather than in a user's `attest runs
+  scan`. attestation's `cross-repo` workflow also runs it against attestation's current schema.
+- `FieldInteraction(guess_from=...)`: start an SCF from a converged density (ferric's `run_rhf(dm0=...)`) instead of a
+  fresh MINAO guess -- `"leg"` runs the field leg from the vacuum leg of the SAME pose, `"pose"` also runs each pose
+  from the previous one. **It defaults to `"off"`, and the measurement says to leave it there.** On benzoic acid at
+  def2-svp (156 bf, a pocket-like 3-charge field) the carried density is a WORSE starting point than MINAO, twice
+  over and in both directions: the field leg went 10 -> 17 iterations (11.2 -> 15.0 s) warm from vacuum, and the
+  vacuum leg 10 -> 18 (11.2 -> 15.7 s) warm from field, with energies agreeing to 2e-12 Ha. MINAO is built for the
+  molecule, whereas a converged density solves the *wrong* Hamiltonian -- the pocket field here is ~0.48 Ha of
+  perturbation, not a small step -- and DIIS spends iterations unlearning it. ferric's own `warm_start` module is
+  written for an optimizer's SMALL geometry steps, which is not this. `"pose"` is **refused in the constructor**,
+  not attempted: a pose is a rigid motion, the AO basis moves with the atoms, and the carried density is not
+  idempotent in the new overlap, so ferric rejects it on the electron count (measured: 9.93 of 10 electrons on a
+  20-degree rotation, 63.42 of 64 on a 15-degree one). That needs the Löwdin re-orthonormalization inside
+  `warm_start`, which `run_rhf` does not expose. The knob is kept, off, with its tests, so the next person does not
+  re-derive this; `settings()` gains `guess_from` only when it is not `"off"`, so every existing digest is unchanged.
+  `_climb` passes `dm0` only when a density exists, so the stubs other suites patch over `scf` keep working.
+- **The ferric floor is now rc13**, which brings the engine's own DF-guess pre-stage: a cheap density-fitted SCF
+  runs first and its density seeds the exact SCF. That is the real version of what `guess_from` was reaching for --
+  a better starting guess computed by the engine for this molecule, rather than one carried from a neighbouring leg
+  whose Hamiltonian differs -- and it is why `guess_from` stays off. Measured on one PLB cdk8 `lig_39` vacuum leg at
+  def2-svp (544 bf), both builds reading ONE geometry file: rc12 took **21 exact iterations and no pre-stage**;
+  rc13 ran **21 fitted iterations plus 10 exact**. Those counts are not interchangeable -- ferric's reported
+  `iterations` covers the exact stage only, so "10 vs 21" is not a halving of total work. Wall clock on that file was
+  **266 s for rc13 against at most 730 s for rc12**, a ratio of up to 2.7x; the rc12 figure is an upper bound because
+  its window was contended, so treat the speedup as "large, between roughly 2x and 2.7x" rather than a single
+  number. Both builds returned **-1359.1626824275**, identical to every printed digit.
+  rc13 is transparent at smeltery's settings: `examples/mwe_benzoic.py` reproduces its ΔΔE (+1.8097, +5.0243
+  kcal/mol), its SEMs, its cut and its run record hash `run-c7233163cee5` exactly; the committed PLB tyk2/PCM result
+  tests pass on it; and on one fixed geometry rc13 returns the same energy from five guess/threshold combinations
+  (DF on and off, `density_conv` 1e-8/1e-10/1e-12), spread **0.000e+00 Ha**, matching an independent PySCF reference
+  to 10 digits. Density fitting never touches the converged Fock for RHF: `certificate["approximations"]` is empty,
+  and the aux basis is applied to the pre-stage only.
+  **A measurement lesson, recorded because it cost real time:** the rc12-vs-rc13 timings first taken for this change
+  were invalid. The harness rebuilt the ligand with RDKit inside each environment instead of reading one file, and
+  `MMFFOptimizeMolecule` is unconverged (rc=1) under RDKit 2026.03.6 but converged (rc=0) under 2026.09.3 -- two
+  conformers **5.08 Å apart**. The resulting 3.4e-4 Ha "rc12 vs rc13" energy gap was two different molecules, not
+  two builds, and was wrongly attributed to the engine; re-measured on one file the two builds agree exactly, so
+  there is no residual. Compare builds only on legs that read ONE geometry file, and take a wall clock only on an
+  uncontended machine -- the first re-measurement was itself spoiled by two sessions benchmarking at once (load 21
+  on 12 cores).
+- `[given_poses]`: a pose stage in which **every candidate keeps its own supplied conformer**, paired by one shared
+  rigid motion (the same rotation and translation about one pivot, applied to all of them), instead of copying the
+  parent's common core. It exists because `[poses]` (`PairedPoses`) needs a common core and so cannot pair a
+  *topology change* — an analogue that deletes or inserts a linker atom. Forced onto the parent's core such an
+  analogue is placed one bond out and clashes with the receptor: measured on PLB cdk8 `lig_28`, which deletes an
+  amide carbonyl and sits 2.93 Å from the receptor in its own crystal pose, yet failed PoseBusters'
+  `minimum_distance_to_protein` in 5 of 6 core-copied poses. The pairing and the rng draw are those
+  `scripts/run_plb_ddE.py` used for the committed cdk2 and tyk2 results, so those series reproduce through
+  `smeltery run`. `settings()` reports `pairing = "shared_rigid_motion"`, which enters the input digest, so a
+  shared-motion ΔΔE can never share a digest with a core-copied one; the two are different quantities. New tier
+  `given_poses` (`docs/tiers/given_poses.md`), new `candidate_poses` hook slot, and `[structure]` beside such a hook
+  now supplies only the field and receptor instead of docking the parent.
+
+### Changed
+- `docs/tiers/paired_poses.md` records a constraint that was undocumented: when the parent is **docked**, prefer the
+  **largest** member of the series as the parent, because an analogue's substituent must fit the room the parent's
+  pose left. Measured on PLB cdk8: with a 26-heavy-atom parent the 30-heavy-atom analogues failed 6 of 6 and 5 of 6
+  poses while the docked parent passed all 22 checks on all 6; making the largest member the parent cut failures from
+  20 poses across 5 analogues to 7 across 3.
+- The `attestation` extra moves to attestation-schema 0.3.0 (`>=0.3.0,<0.4`, was `>=0.1.0,<0.2`), published on PyPI
+  2026-12-07 with attestation 0.5.1. It is the first release on PyPI with attestation.dataset/1, so `smeltery export
+  dataset` works from a plain install and tests/test_dataset_record.py no longer skips in CI, and it carries the draft
+  attestation.heartbeat/1 sidecar the job runners can write. compat/stack.toml and compat/constraints.txt pin 0.3.0, and
+  the stack's attestation moves to the 0.5.1 release commit (3a554f5).
+
+### Fixed
+- `PairedPoses`'s default MCS search now runs on **heavy-atom** graphs and extends the core to hydrogens, as the
+  known-core branch already did (#161). The exact MCS is exponential in graph size, so the explicit hydrogens roughly
+  doubled the node count: PLB cdk8 `lig_39` vs `lig_30` (30 heavy atoms each, 53 with H) refused at
+  `mcs_timeout_s` of 10, 30 and 90 s on a core the heavy-atom search finds in about five seconds, and the error
+  advised raising a timeout that could not help. The core found is the same core — over 15 parent/analogue pairs the
+  heavy-atom search returned a core of the same size in every case, and the committed `examples/mwe_benzoic.py`
+  pairs, the danuglipron halogen fixtures and the pose ensembles they build are bit-identical. On a pair whose ring
+  is symmetric the search may now pick a different symmetry-equivalent match of equal size (verified injective,
+  element- and bond-preserving, and copied exactly onto the parent); no committed fixture does.
+- A failed job's error message is truncated in the **middle** rather than at 300 characters (`jobs.py`, #163).
+  smeltery's most useful messages name the problem first and the remedy last, so the old tail-truncation reliably
+  deleted the one sentence a reader acts on — "use relax_unmapped=True" vanished from a `PoseGeometryError` whose
+  per-pose detail ran long, which also made `tests/test_mcp_server.py` fail depending on how many poses were bad.
+  The message stays bounded at 300 characters and the elision is visible.
+
+### Added
+- `smeltery floor measure RESULTS... [--models A B] [--json OUT] [--provisional]` (`smeltery.floor_measure`,
+  docs/superpowers/specs/2026-11-28-measure-field-floor-design.md): the charge-model sensitivity floor of the paired
+  ddE from stored per-pose energies of any number of PLB-style systems, pooled (per-system floors, max, median, min,
+  spread, df-weighted shift SD). It reproduces L6 (cdk2 1.257) and L11 (tyk2 0.667 kcal/mol) from the committed
+  results. `--provisional` returns a `ProvisionalFloor` (`measured` always False, source begins `PROVISIONAL, NOT
+  MEASURED`, lists its systems) only with at least 3 systems within 1.5x; with the two that exist it refuses (exit 3).
+  No third system was measured, `FieldInteraction.systematic_floor` is still None, and docs/limits.md gains U3, not an
+  L-row.
+- Generator rejections in the run record (docs/superpowers/specs/2026-11-28-generator-rejections-in-the-record.md). A
+  config's `[generation] file` (written by `smeltery.generate.record.write_generation`) adds a leading `generate` row to
+  `results.funnel` -- raw outputs in, candidates out, a count per closed rejection reason, at most 50 rejected SMILES --
+  plus `results.generation_in` and `ext.smeltery.generation` in the core record (the frozen schema is untouched). The
+  dataset export gains `smeltery.generation` file metadata for such runs, `GET /api/runs/{id}/attrition` serves the
+  stages and the rejections, and the Bench Results page shows "Where candidates were lost". Records with no generation
+  step are unchanged.
+- Per-pose SCF resilience (docs/superpowers/specs/2026-11-28-scf-resilience-design.md, docs/troubleshooting.md). The
+  danuglipron halogen scan never gave a paired ddE because 7 SCFs failed on F and Cl analogues and a failed SCF stopped
+  the run. `[field_interaction]` takes `on_scf_failure = "drop"` (default `"raise"`, unchanged): a pose that fails
+  every rung of the bounded remedy ladder (now at most 5 rungs, and a new `guess = "minao" | "hcore"` knob; ferric has
+  no damping option; `tiers.DEFAULT_SCF_LADDER` is a ready ladder) is recorded and never retried, a failed vacuum leg
+  skips its field leg, and a plain run pairs over the poses that converged for both the analogue and the parent. The
+  record gains `results.dropped_poses`, `pose_index`, `pairing` (poses requested, `n_pairs` per analogue, each failed
+  pair with its reasons) and the run prints a `dropped:` line per failure. `[cut] min_pairs` (default 3 after a drop):
+  an analogue with fewer pairs is listed under `results.cut_unrankable`, and the cut claims no survivors. `paired_delta`
+  now refuses a non-finite per-pose value instead of differencing it. A finished SCF, failures included, stays in the
+  checkpoint, so a rerun does not repeat it. `[charge_sensitivity]` refuses a plain run with dropped poses.
+- Campaign jobs write a heartbeat, `RUN_DIR/attestation/heartbeat.json` (`attestation.heartbeat/1`, attestation-schema
+  0.3.0), from both backends (`smeltery.liveness`): a first beat when the job starts running, then one as each SCF line
+  is logged and each stage completes, throttled to one write per 15 s and never raising; the process removes its own
+  beat when it is done with the job. `attest runs status` and `runs watch` read it as liveness evidence for jobs in
+  flight. A plain `smeltery run` writes none. docs/jobs.md#heartbeatjson, tests/test_liveness.py.
 - A pinned compatible set and a ferric compatibility matrix (roadmap 46, docs/compatibility.md,
   docs/superpowers/specs/2026-11-20-compat-matrix-design.md). `compat/stack.toml` pins ferric, attestation-schema and
   mcp for smeltery's environment (equal to uv.lock's, enforced by tests/test_compat_stack.py) and attestation by full
@@ -158,6 +267,12 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   core record changed accordingly. Findings resolved at the freeze and v2 candidates: `docs/core-record.md`.
 
 ### Changed
+- **The release workflow keeps the GitHub Releases page in step with PyPI.** After the publish, a `github-release`
+  job creates (or, on a re-run, updates) the tag's release: notes are the tag's own `CHANGELOG.md` section
+  (`scripts/release_notes.py`), assets the published wheel and sdist (`scripts/github_release.sh`). The same notes
+  check runs before the build, so a tag whose section is missing, empty or undated fails before anything reaches
+  PyPI: date the section (`## [X.Y.Z] - YYYY-MM-DD`) before tagging. 0.1.0's release had been written by hand,
+  with no files attached. The logic is attestation's (attestation PR #74).
 - `smeltery export` tables are `smeltery.schema_version` 2: new columns `family` and `core_record_sha256` (sha256 of
   the run's core `attestation/run.json`, null without one), and `run_id` is the core record's run_id (a job's
   `--run-id`), no longer always `input_digest[:12]`, which remains derivable from `input_digest`. A core record
@@ -170,6 +285,11 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   passes `RunInput.run_id`), and settle fails a job whose record is not its own. The Temporal backend passes the
   workflow's start and close times to settle. `ext["smeltery.job"]` is `{backend, job_id, stages_completed}`: the
   message lives in `state.json` only. Without `flock` (Windows) state writes are refused. Docs: `docs/jobs.md`.
+
+### Fixed
+- A Temporal campaign job's `state.json` is written before its workflow starts. A worker that picked the workflow up
+  first found no job, so `campaign_begin` skipped submitted -> running and the history read submitted -> failed (or
+  complete). A workflow that fails to start takes the state away again, so the directory can be submitted again.
 
 ## [0.1.0] - 2026-11-09
 

@@ -48,4 +48,4 @@
 
 ## Evidence
 
-- **Anchor:** `tests/test_surface_esp.py::test_surface_esp_reproduces_the_rust_reference_to_1e_10`
+- **Anchor:** `tests/test_surface_esp.py::test_surface_esp_reproduces_the_converged_rust_reference`

@@ -411,27 +411,50 @@ def metrics(results: dict) -> list[dict]:
     return out
 
 
-def arm_metrics(results: dict) -> list[dict]:
+#: The quantity an arm is compared on by default, and the direction "best" means for the quantities smeltery knows
+#: one for. A quantity whose better direction depends on the campaign's goal (an absorption maximum: red-shifted for
+#: one dye series, matched to an emitter for a quencher) has none here, so its caller must state it.
+ARM_QUANTITY = "paired_ddE"
+QUANTITY_DIRECTIONS: dict[str, str] = {"paired_ddE": "min"}
+
+
+def quantity_direction(quantity: str, direction: str | None = None) -> str:
+    """The direction ("min" or "max") arm metrics of `quantity` rank by: `direction` when given, else the known one
+    (`QUANTITY_DIRECTIONS`). A quantity with neither is a ValueError -- "best" is never guessed."""
+    d = direction if direction is not None else QUANTITY_DIRECTIONS.get(quantity)
+    if d not in ("min", "max"):
+        raise ValueError(
+            f"no direction for quantity {quantity!r}: pass direction='min' or 'max'"
+            + (f" (got {direction!r})" if direction is not None else "")
+        )
+    return d
+
+
+def arm_metrics(results: dict, quantity: str = ARM_QUANTITY, direction: str | None = None) -> list[dict]:
     """The scalars an ARM is compared on, derived from this run's own results -- emitted only for a run the submitter
     named an arm of a family (`core_fields(arm=...)`), because that is what an arm exists for.
 
     `attest runs compare FAMILY` ranks a family's arms by a metric whose name AND labels are the same in every arm's
     record. The per-analogue `paired_ddE.*` metrics cannot serve: each arm screens different molecules, so their
-    `labels.analogue` differ. These two are label-free and directional: `best_paired_ddE` (the lowest paired ddE mean
-    among this run's analogues -- lower is better, the same direction the cut ranks on) and `mean_paired_ddE` (their
-    mean). Both carry the quantity's unit. `paired_ddE` holds analogues only (never the parent), so these are over the
-    analogues exactly. A run whose analogues have no finite mean gets neither: nothing is invented."""
-    unit = (results.get("units") or {}).get(DDE_QUANTITY)
+    `labels.analogue` differ. These two are label-free and directional: `best_<quantity>` (the best per-candidate
+    mean among this run's rows, in `direction`) and `mean_<quantity>` (their mean). For the default `paired_ddE` that
+    is `best_paired_ddE` / `mean_paired_ddE`, lower is better -- the direction the cut ranks on. `results[quantity]`
+    is `{name: {mean, sem, n}}`; `paired_ddE` holds analogues only (never the parent), so these are over the
+    analogues exactly. Both carry the quantity's unit: `results.units[DDE_QUANTITY]` for `paired_ddE` (the quantity
+    it pairs), else `results.units[quantity]`. A run with no finite mean gets neither: nothing is invented."""
+    d = quantity_direction(quantity, direction)
+    units = results.get("units") or {}
+    unit = units.get(DDE_QUANTITY) if quantity == "paired_ddE" else units.get(quantity)
     means = [
         float(m["mean"])
-        for m in (results.get("paired_ddE") or {}).values()
+        for m in (results.get(quantity) or {}).values()
         if isinstance(m, dict) and _number(m.get("mean")) and math.isfinite(float(m["mean"]))
     ]
     if not means:
         return []
     return [
-        _metric("best_paired_ddE", min(means), "min", unit),
-        _metric("mean_paired_ddE", sum(means) / len(means), "min", unit),
+        _metric(f"best_{quantity}", min(means) if d == "min" else max(means), d, unit),
+        _metric(f"mean_{quantity}", sum(means) / len(means), d, unit),
     ]
 
 
@@ -478,7 +501,7 @@ def data(legacy: dict, legacy_name: str, legacy_sha256: str) -> list[dict]:
     for key in sorted(config.get("inputs") or {}):
         entry = config["inputs"][key] or {}
         add(entry.get("copy"), entry.get("sha256"), "input")
-    for key in ("receptor", "decisions_in"):
+    for key in ("receptor", "decisions_in", "generation_in"):
         entry = results.get(key) or {}
         add(entry.get("file"), entry.get("sha256"), "input")
     for tier in legacy.get("tiers") or []:
@@ -504,6 +527,8 @@ def core_fields(
     config_unobserved: str | None = None,
     arm: str | None = None,
     extra_ext: dict | None = None,
+    arm_quantity: str = ARM_QUANTITY,
+    arm_direction: str | None = None,
 ) -> dict:
     """The core record, as plain JSON, for one finished (not partial) legacy record. Pure: no clock, no environment.
 
@@ -519,8 +544,9 @@ def core_fields(
     `arm`: smeltery has no arm of its own, so this is the submitter's (a campaign job's `JobSpec.arm`, validated by
     `jobs.check_spec`, reaching the run as `smeltery run --arm`), `None` without one -- which is every run outside a
     job, so those records are unchanged. A named arm also emits `arm_metrics`: the label-free scalars its family's
-    arms are compared on, derived from this run's own results. `extra_ext`: the submitter's own `ext` namespaces
-    (`JobSpec.ext`, e.g. `smeltery.al`), merged beside `ext.smeltery`, which is never rewritten.
+    arms are compared on, derived from this run's own results: of `arm_quantity` (default `paired_ddE`) ranked in
+    `arm_direction` (default: the quantity's known direction, `quantity_direction`). `extra_ext`: the submitter's
+    own `ext` namespaces (`JobSpec.ext`, e.g. `smeltery.al`), merged beside `ext.smeltery`, which is never rewritten.
     """
     results = legacy.get("results") or {}
     if "cut" not in results or "funnel" not in results:
@@ -540,6 +566,11 @@ def core_fields(
     ext["inputs"] = legacy.get("inputs") or {}  # derived from the config by the plan: smeltery's, not the config
     if "reuse" in results:  # stage reuse (smeltery.reuse): which stages were reused, from which run; no core slot
         ext["reuse"] = results["reuse"]
+    generated = next((r for r in results.get("funnel") or [] if r.get("kind") == "generate"), None)
+    if (
+        generated is not None
+    ):  # generator rejections (smeltery.generate.record): counts per closed reason, capped SMILES
+        ext["generation"] = {k: v for k, v in generated.items() if k not in ("stage", "kind")}
     if config is None:
         ext["config_unobserved"] = config_unobserved or "the campaign config the run read is not known"
     return {
@@ -554,7 +585,7 @@ def core_fields(
         "code": _code(legacy.get("smeltery"), legacy.get("smeltery_version"), results.get("builds")),
         "config": config if config is not None else {},
         "data": [*data(legacy, legacy_name, legacy_sha256), manifest],
-        "metrics": metrics(results) + (arm_metrics(results) if arm is not None else []),
+        "metrics": metrics(results) + (arm_metrics(results, arm_quantity, arm_direction) if arm is not None else []),
         "history": None,  # smeltery logs no curves: every value it records is final, so there is no sidecar
         "seeds": seeds(tiers),
         "dependencies": dependencies,
@@ -627,6 +658,8 @@ def write_core(
     config: dict | None = None,
     arm: str | None = None,
     extra_ext: dict | None = None,
+    arm_quantity: str = ARM_QUANTITY,
+    arm_direction: str | None = None,
 ) -> Path:
     """Write the core record for the legacy record at `legacy_path` into its directory (the run directory): steps,
     then `attestation/digests.json`, then `attestation/run.json` through `attestation_schema.write`. Returns run.json.
@@ -672,6 +705,8 @@ def write_core(
         config_unobserved=config_unobserved,
         arm=arm,
         extra_ext=extra_ext,
+        arm_quantity=arm_quantity,
+        arm_direction=arm_direction,
     )
     return _schema.write(_schema.from_dict(fields), run_dir, overwrite=overwrite)
 
@@ -684,6 +719,8 @@ def emit_core_record(
     config: dict | None = None,
     arm: str | None = None,
     extra_ext: dict | None = None,
+    arm_quantity: str = ARM_QUANTITY,
+    arm_direction: str | None = None,
 ) -> Path | None:
     """Write OUT/attestation/run.json beside the run record just written, replacing a core record a previous run into
     this OUT left (the legacy record it described was just replaced too). Additive: without the `attestation` extra it
@@ -708,6 +745,8 @@ def emit_core_record(
             config=config,
             arm=arm,
             extra_ext=extra_ext,
+            arm_quantity=arm_quantity,
+            arm_direction=arm_direction,
         )
     except (OSError, ValueError) as e:  # a schema RecordError is a ValueError naming the field it refused
         print(f"warning: core record not written: {e}", file=sys.stderr)

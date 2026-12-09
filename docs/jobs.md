@@ -3,7 +3,7 @@
 A campaign job is one `smeltery run CONFIG --out RUN_DIR`, submitted and left to run. `submit` returns at once; the
 other three commands look at the job later, from any shell. It implements attestation-schema's job-backend contract
 (`attestation_schema.jobs.JobBackend`: `submit`, `status`, `cancel`, `result`) in `smeltery.jobs`, and needs the
-`attestation` extra (attestation-schema 0.1.0 from PyPI).
+`attestation` extra (attestation-schema 0.3.0 or later, below 0.4, from PyPI).
 
 ```sh
 smeltery submit pipeline.toml --out runs/r1      # stages the config into runs/r1, prints the job id, returns
@@ -56,7 +56,6 @@ RUN_DIR/run-<digest12>.json ...     what `smeltery run --out` leaves (docs/gui-c
 RUN_DIR/attestation/state.json      the job's state (below), owned by the backend
 RUN_DIR/attestation/run.json        the core record, at every terminal state
 RUN_DIR/attestation/digests.json    the manifest the record binds
-RUN_DIR/attestation/heartbeat.json  while it runs: when it last made progress (below; attestation-schema >= 0.3)
 ```
 
 `submit` refuses (JobExistsError) a run directory holding `state.json` or `run.json`: resubmission is a new run
@@ -155,24 +154,24 @@ Every terminal record carries the job's `run_id`, `family`, `arm` (the submitter
   its digest and whether it was reused (read from `RUN_DIR/stages.partial.jsonl`, below), or null when the run left
   no stage log (a Temporal job of the old `PipelineRunWorkflow` type; `CampaignRunWorkflow` logs its stages too).
 
-## Heartbeat: liveness evidence for attestation
+### `heartbeat.json`
 
-`smeltery.liveness` writes `RUN_DIR/attestation/heartbeat.json` (`attestation.heartbeat/1`, attestation-schema's
-`HeartbeatWriter`: atomic, throttled to one write per 15 s, never raising) at the job's **progress points**: each SCF
-finishing (`calc_log.append_row`, written by a plain run's checkpoint and by a `--temporal` run's activities alike;
-`step` = SCFs this process finished) and each stage completing (`reuse.RunStages`). It is removed when the job settles,
-whoever beat last. attestation's `attest runs status` and `attest runs watch` then measure a running job's idle time
-from the beat instead of file mtimes, and report a beating process that is gone (`PID-GONE`, a `died` event) when
-they run on the same host; a beat from a Temporal worker on another host reads `PID-UNCHECKED`.
+`state.json` changes only on a transition, so a job hours into its measurement looks the same as a hung one. Since
+attestation-schema 0.3.0 a running job also has `RUN_DIR/attestation/heartbeat.json` (`attestation.heartbeat/1`, a
+draft sidecar), written by `smeltery.liveness` through the schema's `HeartbeatWriter` from the process doing the work,
+in both backends:
 
-Not on a timer, deliberately: a supervisor loop or the Temporal activity's own heartbeat keeps beating while the SCF
-child is deadlocked, which is what the beat is evidence against. One long SCF therefore shows as an old beat, which
-attestation reports as "may be alive", never as dead.
+- a first beat when the job moves to running (the local runner, or the Temporal `campaign_begin` activity);
+- a beat as each SCF line is logged (a plain run's `calcs.partial.jsonl`, a Temporal activity's `calcs.jsonl`), with
+  `step` = the SCF lines this process has logged for the job;
+- a beat as each stage completes (`stages.partial.jsonl`).
 
-Nothing is written for a run that is not a job (no `state.json`), and nothing at all with attestation-schema < 0.3 --
-which is what `uv.lock` resolves while the `attestation` extra is capped `<0.2` (pyproject.toml). Tests:
-`tests/test_liveness.py` (skips without the module, except the no-op test); attestation's `cross-repo` workflow runs
-them, and the whole lifecycle through `attest runs status/watch/scan`, against attestation's current schema.
+Writes are throttled to one per 15 s and never raise. The process removes its own beat when it is done with the job
+(the local runner after the run, the Temporal `campaign_settle` activity); a beat another worker wrote is left, and
+`attest runs status` reads beats only for jobs in flight. There is no timer thread: an old beat means the run has not
+reached its next SCF or stage, which during one long SCF is expected, so it is evidence, never a verdict. A plain
+`smeltery run --out OUT` (no `state.json`) gets no heartbeat. `attest runs status` uses a fresh beat as its
+`idle_basis` and reports `pid_alive`; `attest runs watch` reports `went_stale` / `resumed` / `died` from it.
 
 ## Resumability: resubmitting reuses completed stages
 
@@ -221,6 +220,20 @@ never timed: its funnel row says `seconds: null`). Core metrics are unchanged.
 runs; on a miss the measurement runs with `OUT/calcs.partial.jsonl` (`smeltery.checkpoint`), which resumes an
 interrupted measurement of the same OUT leg by leg; once it completes it is stored. A crash mid-measurement costs only
 its unfinished SCFs on a rerun into the same OUT; a resubmission after the measurement finished costs none.
+
+**Per SCF, across runs** (`smeltery.scf_reuse`). The stage key covers every candidate at once, so one candidate more
+(an active-learning iteration: the reference plus a new batch) used to rerun every SCF, the reference's included, and
+a measurement interrupted in one run directory was lost to a resubmission into another. On a stage miss each SCF leg
+is now looked up on its own key: the sha256 of the molecule exactly as ferric reads it (the xyz text, comment line
+included, and the net charge), a field leg's point charges (a vacuum leg has none, so it is shared across pockets),
+the rung, the tier's settings (without the field's provenance: the charges themselves are keyed), and the same code
+identity and refusal as a stage. Same key, same SCF: it is not run. Legs live in the stage store's `scf/` directory,
+in the same entry format, written the moment each SCF finishes, so a killed job's finished SCFs are reused by the
+resubmission into a new run directory. Order: the run's own checkpoint, then the leg store, then ferric. The record
+says what was reused and from where in `results.reuse.scf` (`ext.smeltery.reuse.scf`): `computed`, `stored`,
+`reused`, and per reused leg its candidate, pose, leg, rung, key and `reused_from` (the entry's digest, run_id, run
+directory and time). A reused line in `calcs.jsonl` is the line first logged, with this run's candidate and pose, and
+the original computation's `seconds`.
 
 ## Cancellation
 

@@ -2,9 +2,9 @@
 
 attestation's ledger runs that suite on every scan and QUARANTINES a run that breaks any rule: it never enters the
 ledger, and `attest runs scan` exits 1. Checking here fails smeltery's CI instead of a user's scan. The suite is in
-attestation-schema >= 0.2; with the 0.1 this repo's lock still resolves it skips, and attestation's cross-repo
-workflow runs it against attestation's current schema (attestation docs/superpowers/specs/
-2026-12-03-cross-repo-flow-design.md).
+attestation-schema >= 0.2 (the `attestation` extra resolves 0.3); without the extra the module skips. attestation's
+cross-repo workflow also runs it against attestation's current schema (attestation's
+docs/superpowers/specs/2026-12-03-cross-repo-flow-design.md).
 """
 
 from __future__ import annotations

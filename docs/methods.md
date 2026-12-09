@@ -40,12 +40,21 @@ A hook runs when the method's section is in the config (or its gate is switched 
 | Slot | Protocol | Gives |
 |---|---|---|
 | `pose_source` | `parent_poses(cfg, parent, ctx) -> list[Pose]` | the parent's poses; analogues are paired to them |
+| `candidate_poses` | `candidate_poses(cfg, candidates, parent, ctx) -> tier` | the pose stage for EVERY candidate, in place of the common-core pairing |
 | `field_source` | `field(cfg, parent, ctx) -> list[PointCharge]` | the pocket's point charges, in the poses' frame |
 | `measure` | `tier(cfg) -> tier` | the tier that measures dE_int |
 | `analysis` | `run(plan, rec, ctx) -> dict` | runs after the measurement; the dict is merged into `results[key]` |
 
-At most one active method per `pose_source`, `field_source` and `measure` slot is allowed (the config is refused
-otherwise); any number of analyses run. A builtin with `hook=None` keeps its own code path in `smeltery.planning`.
+At most one active method per `pose_source`, `candidate_poses`, `field_source` and `measure` slot is allowed (the
+config is refused otherwise); any number of analyses run. A builtin with `hook=None` keeps its own code path in
+`smeltery.planning`.
+
+A `pose_source` gives the PARENT's poses, and `[poses]` (`PairedPoses`) then pairs the analogues to them by copying
+the common core. A `candidate_poses` method instead places every candidate itself and **replaces** that pairing
+stage, so it can pair molecules that share no core. The two are mutually exclusive, and so is `candidate_poses` with
+`[docking]`; `[structure]` beside a `candidate_poses` method supplies only the field and receptor, and does not dock.
+Either way every candidate ends with the same number of poses in the same index order, which is what
+`funnel.paired_delta` pairs on, and `smeltery.planning.build_plan` refuses the run if that does not hold.
 
 An analysis that re-measures under other fields (`--temporal` support) also defines `extra_fields(plan, ctx) ->
 {model: [PointCharge]}` and `summarize(plan, rec, measured) -> dict`, and optionally `extra_models(cfg)` to count SCFs
@@ -234,6 +243,47 @@ the record states the count paired) and, when `skip_first` is non-zero, `[poses]
 each kept analogue pose embeds with the seed it had in the undropped ensemble. Setting `first_pose_index` yourself to
 something else is refused. `skip_first = 1` drops the bound conformer itself.
 
+## `[given_poses]`: every candidate's own pose, paired by one shared rigid motion
+
+`methods/given_poses.py`. A `candidate_poses` method in the `geometry` rung, step `poses`, order 26, `exclusive` with
+`[docking]` and `[bound_pose]`. It **replaces** the `[poses]` common-core pairing: no MCS is searched and no atom is
+copied between molecules, so an analogue that shares no core with the parent can still be measured.
+
+```toml
+[given_poses]
+file = "ligands.sdf"       # one 3-D record per candidate, matched by record name
+seed = 7                   # draws the shared rigid motions; no default
+n_poses = 6                # the given conformer plus n_poses - 1 shared motions
+jitter_deg = 15.0
+jitter_ang = 0.5
+pivot = "parent_centroid"  # or "all_centroid"
+```
+
+**Why it exists.** `PairedPoses` copies the maximum common substructure from the parent's pose, which needs a common
+core. A **topology change** — an analogue that deletes or inserts a linker atom — has none, and forced onto the
+parent's core it is placed one bond out and clashes with the receptor. Measured on PLB cdk8 `lig_28`, which deletes an
+amide carbonyl: 2.93 Å from the receptor in its own crystal pose, but failing PoseBusters'
+`minimum_distance_to_protein` in 5 of 6 core-copied poses.
+
+**What "paired" means here.** Pose 0 is each candidate's conformer as supplied. Pose *k* applies one rigid motion —
+the same rotation and translation about one shared pivot — to every candidate, so what parent and analogue share (the
+field, the displacement) still cancels in the difference. This is the pairing the PLB studies used
+([plb_plan.md](benchmarks/plb_plan.md) section 3.2, `scripts/run_plb_ddE.py`), and the rng draw is the same, so those
+series reproduce through the pipeline.
+
+**A different quantity from `[poses]`.** `settings()` reports `pairing = "shared_rigid_motion"`, which enters the
+input digest, so a shared-motion run cannot collide with a core-copied one. A core-copied ΔΔE and a shared-motion ΔΔE
+must not be compared. The `[poses]` core-copy knobs (`min_core_heavy`, `mcs_timeout_s`, `relax_unmapped`,
+`analogue_poses_given`, `first_pose_index`) play no part here and setting them is refused rather than ignored.
+
+**The supplied records.** Each must be in the atom order of `AddHs(MolFromSmiles(...))` of that candidate's SMILES;
+that is checked, because a permuted record would pair the wrong atoms. A missing candidate, a record with no
+conformer and a wrong atom order are each refused by name. A supplied conformer is never relaxed.
+
+**Because the motion is shared**, a pose that moves the set into the receptor fails the gate at the *same* pose index
+for every candidate. Choosing a seed whose poses all clear the receptor is a geometry choice; declare it (and the
+audit behind it) rather than trying seeds until the numbers look better.
+
 ## `[charge_sensitivity]`: the measurement repeated under another pocket charge model
 
 `methods/charge_sensitivity.py`. An `analysis` in the `ab_initio` rung, step `measure`, order 150. The same pocket
@@ -276,3 +326,21 @@ traceback; it is not recorded as a measured outcome.
 Its extra SCF lines go to `calcs.jsonl` with `field_model` set to the model name (and their `rung`), and the record
 keeps only their count (see [bench.md](bench.md#provenance-and-lineage)). Under `--temporal` the extra field legs
 share the vacuum leg with the primary field ([temporal-runs.md](temporal-runs.md)).
+
+## `[baseline]`: the baseline control
+
+`methods/baseline.py`, statistics in `baseline.py`. An `analysis` in the `empirical` rung, step `cut`, order 160. Off unless the section is in the config: then the run, its digest and its record bytes are exactly what they were without the method. On, it runs after the cut, reads `results.paired_ddE`, and writes `results.baseline` and nothing else.
+
+```toml
+[baseline]
+labels = "labels.csv"     # optional; name,value per analogue, the sign of ddE (higher = worse binding)
+logp = true               # Crippen logP of each analogue (default true)
+mmgbsa = false            # MM/GBSA ddG, only if its packages are installed
+mmgbsa_file = "mm.csv"    # or ddG_MM per analogue computed elsewhere (scripts/plb_mmgbsa.py)
+seed = 20261010
+n_boot = 10000            # at least 200
+```
+
+`labels` and `mmgbsa_file` are `name,value` lines (comma, tab or space; `#` comments; one header line allowed) and are input files: staged, and in the digest by content. Only ranks are used, so any monotone scale works. With no `labels` the baselines are computed and recorded and no comparison is made. Analogues without a label are listed under `unlabelled`; labels for names not in the run under `labels_not_in_run`.
+
+Per baseline (`results.baseline.baselines.<crippen_logp|mmgbsa>`): `status` (`computed` or `skipped` with `reason`), `n`, `values`, `rho_baseline`, `rho_ddE`, `delta_rho`, `delta_rho_ci95`, `bootstrap`, `rho_baseline_vs_ddE`, `underpowered`, `verdict`, `verdict_key`. `results.baseline.detectable` is the smallest significant |rho| and the power at a true r = 0.7 for the labelled n (exact permutation null, as L4 and L8); `results.baseline.verdict` joins the per-baseline phrases. The phrases and what each licenses are in [tiers/index.md](tiers/index.md#baseline-control).

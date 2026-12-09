@@ -20,7 +20,21 @@ dependencies = [
     # ferric publishes only pre-releases so far; the explicit pre-release floor
     # lets pip select them. The wheel is what a plain install and `uv sync` both
     # get; [tool.uv.sources] below says how to point at a checkout instead.
-    "ferric>=0.1.0rc10",
+    # rc13 is the floor for two reasons. `FieldInteraction(guess_from=...)` needs `run_rhf(dm0=...)`, which
+    # arrived in rc12 (the tier degrades to a cold guess rather than failing without it, `tiers._density_of`).
+    # rc13 also carries the DF-guess pre-stage, which cuts a drug-sized SCF's EXACT iterations by running
+    # a cheap density-fitted stage first (measured on one PLB cdk8 lig_39 def2-svp leg: 10 exact
+    # iterations after ~20 DF ones, against 20 exact from a cold start). The wall-clock saving is real but
+    # is NOT quantified here: the rc12-vs-rc13 timings taken in this session compared two different
+    # conformers, because the harness rebuilt the geometry per environment and RDKit 2026.03.6 leaves
+    # MMFFOptimizeMolecule unconverged (rc=1) where 2026.09.3 converges it (rc=0), 5.08 A apart. Quote a
+    # speedup only from legs that read ONE geometry file.
+    # Verified transparent at smeltery's settings: examples/mwe_benzoic.py on rc13 reproduces its ddE
+    # (+1.8097, +5.0243 kcal/mol), its SEMs, its cut and its run record hash run-c7233163cee5 exactly, and
+    # the committed PLB tyk2/PCM result tests pass. On one fixed geometry rc13 gives the same energy from
+    # five different guess/threshold combinations (spread 0.000e+00 Ha) and matches an independent PySCF
+    # reference to 10 digits. Each committed result file pins the ferric version it was computed with.
+    "ferric>=0.1.0rc13",
     "rdkit>=2024.3",
     "numpy>=1.26",
     # Core, not a `gui`/`bench` extra: `smeltery run --out` stages the config's input files, which rewrites
@@ -113,18 +127,18 @@ torch = ["torch>=2", "pyarrow>=15"]
 hub = ["huggingface_hub>=0.24", "pyarrow>=15"]
 # The core run record (`attestation.run/1`, frozen at attestation 9fb7eed; smeltery.core_record, docs/core-record.md): a second record beside
 # OUT/run-<digest12>.json, written through attestation-schema's own writer. smeltery depends on the stdlib-only schema
-# distribution, never on `attestation` itself. attestation-schema 0.1.0 is published on PyPI (content-identical to
-# attestation 9fb7eed's packages/attestation-schema), so the extra resolves from the index with plain pip or uv. Capped
-# below 0.2 because pre-1.0 minor releases may break the API.
+# distribution, never on `attestation` itself. attestation-schema 0.3.0 is published on PyPI (2026-12-07, tag
+# schema-v0.3.0 at attestation 3a554f5; 0.2.0 was never published), so the extra resolves from the index with plain pip
+# or uv. 0.3.0 is the floor: it is the first release on PyPI with attestation.dataset/1 (dataset directories,
+# `dataset_record.REQUIRED_SCHEMA`) and the draft attestation.heartbeat/1 sidecar the job runners write. Capped below
+# 0.4 because pre-1.0 minor releases may break the API.
 # attestation-schema supports Python >= 3.11 (from attestation 314e4ff), smeltery's own floor, so no marker.
-# Dataset directories (`smeltery export dataset`, smeltery.dataset_record) need attestation.dataset/1, which 0.1.0 does
-# not have: they refuse naming `dataset_record.REQUIRED_SCHEMA` (0.2.0) until this becomes ">=0.2.0,<0.3" once that
-# release is on PyPI -- and from that commit tests/test_dataset_record.py refuses to skip.
-# Job heartbeats (smeltery.liveness) need 0.3 (attestation_schema.heartbeat) and are a no-op below it; the
-# conformance test (tests/test_core_record_conformance.py) needs 0.2. Raise this to ">=0.3,<0.4" once 0.3.0 is on PyPI:
-# attestation's cross-repo workflow already runs smeltery's attestation tests against that schema, and its
-# scripts/check_producer_pin.py turns into an error the day a release this cap excludes is published.
-attestation = ["attestation-schema>=0.1.0,<0.2"]
+# From this floor tests/test_dataset_record.py refuses to skip the dataset tests.
+attestation = ["attestation-schema>=0.3.0,<0.4"]
+# Surrogate training/evaluation tracking (smeltery.propose.tracking): MLflow mirrors the attestation core record.
+# The neural surrogate (smeltery.propose.neural). Same torch window as ml-potential.
+neural = ["torch>=2.0,<=2.15.0", "numpy"]
+tracking = ["attestation-schema>=0.3.0,<0.4", "mlflow-skinny>=3,<4"]
 # `smeltery mcp` (smeltery.mcp, docs/mcp.md): the four screening tools over the official MCP Python SDK. The SDK's
 # server class is `mcp.server.mcpserver.MCPServer`, which is FastMCP renamed in 2.0, so the floor is >=2.3: on
 # mcp 1.x the import that module provides does not exist. It pulls pydantic/starlette/httpx, all pure Python, and

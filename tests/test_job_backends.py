@@ -450,6 +450,28 @@ def test_a_run_directory_holding_a_run_is_refused(harness, tmp_path):
     assert "# changed" not in (Path(h.run_dir) / "config.toml").read_text()
 
 
+def test_a_temporal_job_is_submitted_on_disk_before_its_workflow_can_start(tmp_path, monkeypatch):
+    """A worker's campaign_begin moves submitted -> running. Had the workflow started before state.json existed, a
+    quick worker found no job and the run went submitted -> failed with no running. So the state is on disk before
+    the workflow starts, and is taken away again when no workflow started."""
+    pytest.importorskip("temporalio", reason="the Temporal backend needs the `temporal` extra")
+    backend = jobs.TemporalJobBackend("127.0.0.1:1", "default", "q")
+    spec = _spec(tmp_path)
+    seen = []
+
+    def call(fn):
+        seen.append(schema_state.read_state(spec.run_dir))
+        raise jobs.BackendUnavailable("the server is down")
+
+    monkeypatch.setattr(backend, "_call", call)
+    with pytest.raises(jobs.BackendUnavailable):
+        backend.submit(spec)
+    assert seen[0] is not None and seen[0].state.value == "submitted"
+    assert not jobs.state_path(spec.run_dir).exists()  # no workflow started, so no job
+    with pytest.raises(jobs.BackendUnavailable):  # and the directory can be submitted again
+        backend.submit(spec)
+
+
 def test_an_unknown_handle_is_not_found(harness, tmp_path):
     ghost = schema.JobHandle(harness.name, "0" * 12, "ghost", str(tmp_path / "nowhere"))
     for call in (harness.backend.status, harness.backend.cancel, harness.backend.result):
@@ -652,3 +674,31 @@ def test_the_cli_submits_and_reports_a_job_with_the_default_runner(tmp_path, cap
     assert smeltery_main(["submit", str(cfg), "--out", str(out)]) == 2
     assert "already holds a run" in capsys.readouterr().err
     assert smeltery_main(["status", str(tmp_path)]) == 2  # no job there
+
+
+def test_a_long_error_keeps_its_remedy_not_just_its_diagnosis():
+    """Issue #163: a job's failure message is bounded, but the bound must not delete the remedy.
+
+    smeltery's most useful messages name the problem first and the fix last, so a plain `line[:300]`
+    reliably cut off the one sentence a reader acts on. The real message below is the one from
+    `gates.py` that `tests/test_mcp_server.py` asserts both halves of.
+    """
+    from smeltery.jobs import _clip
+
+    detail = "; ".join(f"pose {i}: bonded atoms too far apart: C0-C1 2.21 A (1 bond(s))" for i in (1, 3, 5))
+    line = (
+        f"error: stage 'field_interaction' failed: PoseGeometryError: propanol: 3 of 6 pose(s) are "
+        f"not this molecule ({detail}). For poses built by PairedPoses this is the unrelaxed "
+        f"substituent junction: use relax_unmapped=True."
+    )
+    assert len(line) > 300, "the fixture must exceed the cap, or it tests nothing"
+
+    clipped = _clip(line)
+    assert len(clipped) <= 300
+    assert "not this molecule" in clipped, "the diagnosis must survive"
+    assert "relax_unmapped=True" in clipped, "the remedy must survive (issue #163)"
+    assert " ... " in clipped, "the elision is visible, so nobody reads it as the whole message"
+
+    short = "error: stage 'pocket' failed: no such file"
+    assert _clip(short) == short, "a message under the cap is untouched"
+    assert _clip("  padded  ") == "padded"
