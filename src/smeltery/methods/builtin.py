@@ -399,8 +399,8 @@ def builtin_specs() -> list[MethodSpec]:
             wired=False,
             needs=("poses",),
             quantity="excitation",
-            why_unwired="a library tier for the active-learning proof of concept; smeltery run has no excited-state "
-            "funnel stage yet",
+            why_unwired="scored by `smeltery al run --excited PRESET` (excited_screen.ExcitedScreen), "
+            "not by a `smeltery run` funnel stage",
             summary=(
                 "Singlet excitation energies, oscillator strengths and an absorption maximum per conformer, via "
                 "ferric run_tddft (TDDFT, RPA/TDHF, CIS) / run_bse_tda (G0W0-BSE), or S1 alone by ΔSCF. For dye and "

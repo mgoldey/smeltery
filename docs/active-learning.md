@@ -117,9 +117,40 @@ smeltery al run --loop bhq --target pocket.pdb --reference-smiles "..." --pool p
   --iterations 4 --batch 6 --out loops/bhq --quantity lambda_max_nm --target-value 580
 ```
 
-A loop iteration screens through the pocket funnel, which has no excited-state stage, so its records carry no
-`lambda_max_nm` row yet: the objective is ready for one, and the screen that writes it is the next step
-([the design](superpowers/specs/2026-12-07-excited-state-methods-design.md)).
+### Scoring with the excited-state screen
+
+A loop iteration normally screens through the pocket funnel, which has no excited-state stage. For a dye or quencher
+objective, `--excited PRESET` swaps the funnel for the excited-state screen (`smeltery.excited_screen.ExcitedScreen`):
+each batch is labelled by the `ExcitedStates` tier ([tiers/excited_states.md](tiers/excited_states.md)) and the
+objective reads the result.
+
+```
+smeltery al run --loop bhq --excited tda-b3lyp-svp --solvent water \
+  --reference-smiles "CN(C)c1ccc(/N=N/c2ccc([N+](=O)[O-])cc2)cc1" --pool pool.smi \
+  --iterations 4 --batch 6 --quantity lambda_max_nm --target-value 580 --out loops/bhq
+```
+
+`--solvent` (a name or a dielectric constant; a number also needs `--solvent-optical-epsilon`) and
+`--solvent-response nonequilibrium|equilibrium` turn on the implicit-solvent response; `--n-conformers` and `--n-roots`
+override the tier. It writes, per iteration, `run-<digest>.json` (`results` for `lambda_max_nm`, `E_max_eV`, `f_max`,
+`S1_eV`, `f_S1`, the shape `--quantity` reads) and `excited.jsonl` (the full per-molecule `smeltery.excited/1`
+records). What it is, and is not:
+
+- **No target, no poses.** `--target` is not taken (the manifest records `target: ligand-only`); the tier builds its own
+  conformers, as it does outside the loop.
+- **In process, not a campaign job.** The job backend's ceiling, `cancel` and stage store do not apply. Reuse is a
+  per-molecule cache under `<out>/excited-cache`, keyed by the canonical SMILES and the tier's level of theory and
+  settings: the reference is computed once per loop and a restart does not recompute finished molecules.
+- **Unpriced.** There is no cost model for it, so `--budget` is refused (a loop cannot show it is under a budget it
+  cannot price). Time one molecule first; see the cost table in [excited-state-campaign.md](excited-state-campaign.md).
+- **No attestation core record.** That record's data model is the pocket funnel's (cut, funnel, tiers), so the
+  manifest's `core_record_sha256` is `null` for these iterations and `attest runs` has nothing to read. The run record
+  states the tier, its settings and the ferric and smeltery versions.
+- **A molecule the tier fails on** (no conformer embeds, SCF or response does not converge) is recorded with the
+  reason, `n = 0` and null labels, and the loop goes on; it is not retried or cached. A batch where every molecule
+  fails ends the iteration `failed`.
+- The floors stay unmeasured until the tier is calibrated on measured dyes, so a loop on these labels ranks by the
+  computed quantity and says nothing yet about the lab value.
 
 ## Cost and the budget
 
