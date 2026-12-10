@@ -141,11 +141,22 @@ records). What it is, and is not:
 - **In process, not a campaign job.** The job backend's ceiling, `cancel` and stage store do not apply. Reuse is a
   per-molecule cache under `<out>/excited-cache`, keyed by the canonical SMILES and the tier's level of theory and
   settings: the reference is computed once per loop and a restart does not recompute finished molecules.
-- **Unpriced.** There is no cost model for it, so `--budget` is refused (a loop cannot show it is under a budget it
-  cannot price). Time one molecule first; see the cost table in [excited-state-campaign.md](excited-state-campaign.md).
-- **No attestation core record.** That record's data model is the pocket funnel's (cut, funnel, tiers), so the
-  manifest's `core_record_sha256` is `null` for these iterations and `attest runs` has nothing to read. The run record
-  states the tier, its settings and the ferric and smeltery versions.
+- **Priced from measurement, not prediction.** A TDDFT or BSE cost depends on the molecule, so there is no structural
+  cost model. The screen records each molecule's process CPU time when it computes it (`screen.cpu_s` in the cache).
+  `--budget` prices an iteration as the molecules not yet labelled times a per-molecule price: `--cpu-h-per-molecule`
+  when you state one, otherwise the mean of the CPU time measured so far in this loop (read back from the cache on a
+  resume, for this level of theory only). With neither, `--budget` refuses: the first iteration of a fresh loop cannot
+  be priced, so state a price (time one molecule first; see the cost table in
+  [excited-state-campaign.md](excited-state-campaign.md)). The budget is on the predicted CPU-hours, as for the funnel.
+- **Its own attestation core record.** `attestation/run.json` beside the run record (`smeltery.excited_core`; needs the
+  `attestation` extra, otherwise it says so and writes none), and the manifest's `core_record_sha256` is its digest, so
+  `attest runs` reads the iteration. It states the loop as the family and the iteration as the arm, the tier and every
+  setting as `config`, the conformer seed, ferric, Python, RDKit and NumPy as dependencies, and per molecule and
+  quantity `<quantity>.mean|sem|n` (`labels.molecule`; a null, such as the `sem` of one conformer or the `lambda_max_nm`
+  of a molecule with no bright band, is left out rather than written). For a min or max objective the arm also gets
+  `best_<quantity>` and `mean_<quantity>`, the label-free scalars `attest runs compare` ranks arms on; a target-value
+  objective gets none, because "best" there is a distance, not a min or a max of the label. It passes attestation's
+  conformance suite (`tests/test_excited_core.py`).
 - **A molecule the tier fails on** (no conformer embeds, SCF or response does not converge) is recorded with the
   reason, `n = 0` and null labels, and the loop goes on; it is not retried or cached. A batch where every molecule
   fails ends the iteration `failed`.

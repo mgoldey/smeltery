@@ -514,7 +514,7 @@ def run_loop(
         arm = f"iter-{n:03d}"
         if screener is not None:
             cost_h = screener.predicted_cpu_h(ligand_set)
-            cost_basis = "an excited-state screen is not priced"
+            cost_basis = getattr(screener, "price_basis", "this screen states no price")
         else:
             try:
                 _cfg, built = screening.plan(
@@ -535,7 +535,8 @@ def run_loop(
                 return stop(
                     "over_budget",
                     f"iteration {n}: a budget of {budget_cpu_h:g} CPU-hours is set but this screen cannot be priced "
-                    f"({cost_basis}), so it cannot be shown to be under it",
+                    f"({cost_basis}), so it cannot be shown to be under it"
+                    + (" (state a price with --cpu-h-per-molecule)" if screener is not None else ""),
                 )
             if spent + cost_h > budget_cpu_h:
                 return stop(
@@ -560,7 +561,14 @@ def run_loop(
         if screener is not None:
             try:
                 outcome = screener.run(
-                    ligand_set, iter_dir, campaign=f"al:{loop}", arm=arm, ext={EXT_NAMESPACE: al_ext}
+                    ligand_set,
+                    iter_dir,
+                    campaign=f"al:{loop}",
+                    arm=arm,
+                    ext={EXT_NAMESPACE: al_ext},
+                    arm_quantity=objective.quantity,
+                    # "best" of a target-value objective is a distance, not a min or a max of the label
+                    arm_direction=objective.direction if objective.direction in ("min", "max") else None,
                 )
             except Exception as e:  # noqa: BLE001 - a screener's refusal is this iteration's failure, named
                 return stop("failed", f"iteration {n}: {e}")
@@ -705,7 +713,8 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     exc = run.add_argument_group(
         "excited-state screen",
         "score each batch with the ExcitedStates tier instead of the pocket funnel (docs/active-learning.md): no "
-        "target, runs in this process, unpriced (so no --budget), writes no attestation core record",
+        "target, runs in this process (not as a campaign job), prices from measured CPU time, writes its own "
+        "attestation core record",
     )
     exc.add_argument("--excited", metavar="PRESET", default=None, help="an excited.PRESETS tier, e.g. tda-b3lyp-svp")
     exc.add_argument(
@@ -725,6 +734,13 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     run.add_argument("--target-class", default=None, help="docs/mcp.md target class (default protein-pocket-rhf)")
     run.add_argument("--keep", type=int, default=None, help="cut survivors per screen (scoring is independent of it)")
     run.add_argument("--relax-unmapped", type=_bool, default=None)
+    exc.add_argument(
+        "--cpu-h-per-molecule",
+        type=float,
+        default=None,
+        help="the CPU-hours one molecule costs, so --budget can price the first iteration (later ones use the CPU "
+        "time measured so far unless this is given)",
+    )
     run.add_argument("--confirm", action="store_true", help="submit even over a configured SMELTERY_MAX_* ceiling")
     args = ap.parse_args(argv)
     env = os.environ if env is None else env
@@ -732,8 +748,11 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     if args.excited is None and args.target is None:
         print("smeltery al: --target is required (or --excited PRESET for the excited-state screen)", file=sys.stderr)
         return 2
-    if args.excited is not None and (args.target is not None or args.budget is not None):
-        print("smeltery al: --excited takes no --target and is unpriced, so no --budget", file=sys.stderr)
+    if args.excited is not None and args.target is not None:
+        print("smeltery al: --excited takes no --target", file=sys.stderr)
+        return 2
+    if args.excited is None and args.cpu_h_per_molecule is not None:
+        print("smeltery al: --cpu-h-per-molecule prices the excited-state screen (--excited PRESET)", file=sys.stderr)
         return 2
     if args.excited is not None and args.quantity == "paired_ddE":
         print("smeltery al: --excited writes no paired_ddE; pass --quantity (e.g. lambda_max_nm)", file=sys.stderr)
@@ -790,9 +809,15 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
                 tier = ExcitedStates(preset=args.excited, **tier_kw)
             except ValueError as e:
                 raise AlError(str(e)) from None
-            screener = ExcitedScreen(
-                tier, cache_dir=Path(args.out) / "excited-cache", parent_smiles=args.reference_smiles
-            )
+            try:
+                screener = ExcitedScreen(
+                    tier,
+                    cache_dir=Path(args.out) / "excited-cache",
+                    parent_smiles=args.reference_smiles,
+                    cpu_h_per_molecule=args.cpu_h_per_molecule,
+                )
+            except ValueError as e:
+                raise AlError(str(e)) from None
         manifest = run_loop(
             loop=args.loop,
             target=args.target,

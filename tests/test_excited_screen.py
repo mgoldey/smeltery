@@ -6,6 +6,7 @@ conformer: the plumbing (what is written, what the loop reads back, failure and 
 
 from __future__ import annotations
 
+import hashlib
 import json
 
 import pytest
@@ -122,6 +123,7 @@ def test_the_solvent_is_part_of_the_screens_identity():
 def loop(tmp_path, pool, **kw):
     kw.setdefault("iterations", 2)
     kw.setdefault("quantity", "S1_eV")
+    screener_kw = kw.pop("screener_kw", {})
     return al.run_loop(
         loop="t",
         target=None,
@@ -130,7 +132,9 @@ def loop(tmp_path, pool, **kw):
         batch=2,
         settings=None,
         out_dir=tmp_path / "loop",
-        screener=ExcitedScreen(tier(), cache_dir=tmp_path / "loop" / "excited-cache", parent_smiles="C=O"),
+        screener=ExcitedScreen(
+            tier(), cache_dir=tmp_path / "loop" / "excited-cache", parent_smiles="C=O", **screener_kw
+        ),
         **kw,
     )
 
@@ -144,7 +148,9 @@ def test_the_loop_scores_through_the_excited_screen(tmp_path):
     assert [it.state for it in m.iterations] == ["complete", "complete"]
     cands = [c for it in m.iterations for c in it.candidates]
     assert len(cands) == 4 and all(c["score"] is not None and c["n"] == 1 for c in cands)
-    assert all(it.core_record_sha256 is None for it in m.iterations)  # no attestation core record, said plainly
+    for it in m.iterations:  # each iteration has its own core record, and the manifest holds its real digest
+        run_json = tmp_path / "loop" / it.run_dir / "attestation" / "run.json"
+        assert it.core_record_sha256 == hashlib.sha256(run_json.read_bytes()).hexdigest()
     rec = json.loads(next((tmp_path / "loop" / "iter-000").glob("run-*.json")).read_text())
     assert rec["ext"]["smeltery.al"]["screen"]["screen"] == "excited-states"
     assert rec["ext"]["smeltery.al"]["iteration"] == 0
@@ -164,9 +170,44 @@ def test_the_loop_resumes_and_exhausts(tmp_path):
     assert m.stopped["reason"] == "exhausted"
 
 
-def test_a_budget_cannot_be_shown_for_an_unpriced_screen(tmp_path):
+def test_a_budget_cannot_be_shown_for_a_screen_with_no_price(tmp_path):
     m = loop(tmp_path, POOL, budget_cpu_h=1.0)
-    assert m.stopped["reason"] == "over_budget" and "not priced" in m.stopped["detail"]
+    assert m.stopped["reason"] == "over_budget" and "cannot be priced" in m.stopped["detail"]
+    assert "--cpu-h-per-molecule" in m.stopped["detail"] and "none has been measured" in m.stopped["detail"]
+
+
+def test_a_stated_price_lets_a_budget_run_and_stops_at_it(tmp_path):
+    # 3 molecules (the reference and two proposals) at 0.01 CPU-h each = 0.03 in iteration 0; the reference is
+    # labelled by then, so iteration 1 is 2 x 0.01. A budget of 0.04 admits the first and refuses the second.
+    m = loop(tmp_path, POOL, screener_kw={"cpu_h_per_molecule": 0.01}, budget_cpu_h=0.04, iterations=3)
+    assert [it.state for it in m.iterations] == ["complete"]
+    assert m.iterations[0].budget_spent_cpu_h == pytest.approx(0.03)
+    assert m.stopped["reason"] == "over_budget" and "would cross the budget of 0.04" in m.stopped["detail"]
+
+
+def test_the_measured_price_is_the_mean_cpu_time_of_what_was_computed(tmp_path):
+    screen = ExcitedScreen(tier(), cache_dir=tmp_path / "c", parent_smiles="C=O")
+    assert screen.predicted_cpu_h({"a": "C=O", "b": "CC=O"}) is None and "none has been measured" in screen.price_basis
+    screen.run({"a": "C=O", "b": "CC=O"}, tmp_path / "i0")
+    measured = screen._cpu_s
+    assert len(measured) == 2 and all(t > 0 for t in measured)
+    cost = screen.predicted_cpu_h({"a": "C=O", "c": "OC=O", "d": "CCC=O"})  # a is labelled; c and d are not
+    assert cost == pytest.approx(2 * sum(measured) / len(measured) / 3600.0)
+    assert "measured: mean CPU time of the 2 molecule(s)" in screen.price_basis and "2 of 3" in screen.price_basis
+    assert screen.predicted_cpu_h({"a": "C=O"}) == 0.0  # everything already labelled costs nothing
+    with pytest.raises(ValueError, match="positive"):
+        ExcitedScreen(tier(), cpu_h_per_molecule=0)
+
+
+def test_a_resumed_screen_reads_the_price_back_from_the_cache(tmp_path):
+    first = ExcitedScreen(tier(), cache_dir=tmp_path / "c")
+    first.run({"a": "C=O", "b": "CC=O"}, tmp_path / "i0")
+    second = ExcitedScreen(tier(), cache_dir=tmp_path / "c")  # a new process resuming the loop
+    assert second.predicted_cpu_h({"c": "OC=O"}) == pytest.approx(sum(first._cpu_s) / len(first._cpu_s) / 3600.0)
+    other = ExcitedScreen(
+        ExcitedStates(preset="cis-sto3g", n_conformers=1, n_roots=4, seed=7), cache_dir=tmp_path / "c"
+    )  # a different level of theory sharing the directory: its labels are not this price
+    assert other.predicted_cpu_h({"c": "OC=O"}) is None
 
 
 def test_the_cli_refuses_the_combinations_that_make_no_sense(tmp_path, capsys):
@@ -178,7 +219,9 @@ def test_the_cli_refuses_the_combinations_that_make_no_sense(tmp_path, capsys):
     assert "--target is required" in capsys.readouterr().err
     assert al.al_main([*base, *out, "--excited", "cis-sto3g"]) == 2  # paired_ddE is not written
     assert "pass --quantity" in capsys.readouterr().err
-    assert al.al_main([*base, *out, "--excited", "cis-sto3g", "--quantity", "S1_eV", "--budget", "1"]) == 2
-    assert "unpriced" in capsys.readouterr().err
+    assert al.al_main([*base, *out, "--excited", "cis-sto3g", "--quantity", "S1_eV", "--target", "x"]) == 2
+    assert "takes no --target" in capsys.readouterr().err
+    assert al.al_main([*base, *out, "--target", "x", "--cpu-h-per-molecule", "1"]) == 2
+    assert "prices the excited-state screen" in capsys.readouterr().err
     assert al.al_main([*base, *out, "--excited", "nope", "--quantity", "S1_eV"]) == 2
     assert "unknown preset" in capsys.readouterr().err
