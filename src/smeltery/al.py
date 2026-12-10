@@ -735,6 +735,13 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     run.add_argument("--keep", type=int, default=None, help="cut survivors per screen (scoring is independent of it)")
     run.add_argument("--relax-unmapped", type=_bool, default=None)
     exc.add_argument(
+        "--conformer-weighting",
+        choices=("uniform", "mmff-boltzmann"),
+        default=None,
+        help="combine a molecule's conformers uniformly (the default) or by Boltzmann weights of their MMFF94 energies",
+    )
+    exc.add_argument("--temperature-K", type=float, default=None, help="for --conformer-weighting mmff-boltzmann")
+    exc.add_argument(
         "--cpu-h-per-molecule",
         type=float,
         default=None,
@@ -793,7 +800,14 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
             from .excited_screen import ExcitedScreen
 
             tier_kw = {
-                k: v for k, v in (("n_conformers", args.n_conformers), ("n_roots", args.n_roots)) if v is not None
+                k: v
+                for k, v in (
+                    ("n_conformers", args.n_conformers),
+                    ("n_roots", args.n_roots),
+                    ("conformer_weighting", args.conformer_weighting),
+                    ("temperature_K", args.temperature_K),
+                )
+                if v is not None
             }
             if args.solvent is not None:
                 try:

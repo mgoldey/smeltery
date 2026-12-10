@@ -25,7 +25,7 @@
 - **Quantity:** `S1_eV`, unit `eV`: the lowest root, bright or not (a dark S1 below a bright S2 is common in azo dyes).
 - **Quantity:** `f_S1`, unit `dimensionless`: the lowest root's oscillator strength.
 - `delta-scf` writes `S1_eV` only; the other four stay `NaN` (null in a record), and `produces()` names `S1_eV` alone. Its ground, mixed and triplet energies and T1 per conformer stay in `ExcitedStates.delta_scf[name]`.
-- `broadened_spectrum(spectra, nm_grid, fwhm_eV)` turns the sticks into a conformer-averaged Gaussian band (oscillator strength per eV) to lay over a measured spectrum.
+- `broadened_spectrum(spectra, nm_grid, fwhm_eV, weights=None)` turns the sticks into a conformer-averaged Gaussian band (oscillator strength per eV; a Gaussian in energy, not a vibronic shape) to lay over a measured spectrum. `weights` are the conformers' Boltzmann weights when the tier weighted them (`tier.weights[name]`); without them it is the uniform average, as before.
 - The full per-conformer spectra (every root) stay in `ExcitedStates.spectra[name]` and, when a `ctx` is passed, in `ctx["excited_states"][name]`, for use as features or a per-molecule record (`src/smeltery/excited_record.py`).
 
 ## Native settings
@@ -40,6 +40,7 @@
 | `n_roots` | `6` |
 | `spin` | `singlet` |
 | `n_conformers` | `3` |
+| `conformer_weighting` | `uniform` (`mmff-boltzmann` is opt-in; `temperature_K` = 298.15 with it) |
 | `seed` | `61453` |
 | `window_nm` | `[250.0, 1000.0]` |
 | `f_bright` | `0.01` |
@@ -76,7 +77,7 @@ A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `b
 
 - An accuracy against experiment. No preset here has been compared against a measured absorption maximum; the presets are starting points, not recommendations.
 - A broadened band maximum. `lambda_max_nm` is a stick-spectrum reading (the brightest in-window root), with no vibronic or solvent broadening.
-- A calibrated solution-phase number. By default conformers are vacuum ETKDG + MMFF, unweighted, with no excited-state geometry optimisation; each of those moves an azo dye's band by tens of nm. `solvent=` (a ferric solvent name or dielectric constant) turns on IEF-PCM for the reference and, by default, the nonequilibrium IEF-PCM linear response of the solvent in the excitation (`solvent_response="equilibrium"` uses the static dielectric instead; a numeric solvent needs `solvent_optical_epsilon=`). It is on tda/casida/cis/rpa only, the solvent is part of the tier id so solvated and vacuum labels are never pooled, there is no state-specific relaxation; the optical dielectrics of named solvents are ferric's (n² from the Minnesota Solvent Descriptor Database).
+- A calibrated solution-phase number. By default conformers are vacuum ETKDG + MMFF, unweighted, with no excited-state geometry optimisation; `conformer_weighting="mmff-boltzmann"` (CLI `--conformer-weighting`, `--temperature-K`) weights them by exp(-(E-Emin)/kT) of their MMFF94 energies, and says what that is and is not: the label is the weighted mean over the conformers with a value, its standard error is that of a weighted mean (`sqrt(s_w^2 * sum w^2)`, reducing to the unweighted one for equal weights), and `n_eff = 1/sum w^2` is stored beside `n`, since a few dominant conformers are far fewer than `n` independent samples. The weights are MMFF94 vacuum energies of at most `n_conformers` RMS-pruned ETKDG conformers: a force-field ranking of a sample, not QM free energies of the full ensemble, so they are as good as the sampling and the force field, and it needs the conformers this tier embeds (poses from an upstream tier carry no MMFF energy, and it refuses rather than fall back to uniform). The weighting is part of the tier id (`+boltz[298.15K]`), so weighted and unweighted labels are never pooled; each of those moves an azo dye's band by tens of nm. `solvent=` (a ferric solvent name or dielectric constant) turns on IEF-PCM for the reference and, by default, the nonequilibrium IEF-PCM linear response of the solvent in the excitation (`solvent_response="equilibrium"` uses the static dielectric instead; a numeric solvent needs `solvent_optical_epsilon=`). It is on tda/casida/cis/rpa only, the solvent is part of the tier id so solvated and vacuum labels are never pooled, there is no state-specific relaxation; the optical dielectrics of named solvents are ferric's (n² from the Minnesota Solvent Descriptor Database).
 - A ranking. It is a descriptor with no floor, so `funnel.cut(tier=...)` refuses it.
 - An oscillator strength or an absorption maximum from `delta-scf`, a state of non-HOMO→LUMO character from it, or solvent with it (an SCF in PCM equilibrates the solvent to each state, which is not vertical absorption, so `solvent=` is refused).
 - A ΔSCF S1 of a molecule whose lowest singlet is not the promotion asked for: the transition is chosen by orbital index, not by state character.

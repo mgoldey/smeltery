@@ -57,17 +57,45 @@ def _num(x) -> float | None:
     return v if math.isfinite(v) else None
 
 
-def summarize(values: Sequence[float]) -> dict:
-    """`{mean, sem, n}` over the finite values; sem is the standard error (ddof=1), null below two samples."""
-    xs = [float(v) for v in values if _num(v) is not None]
-    n = len(xs)
-    if n == 0:
-        return {"mean": None, "sem": None, "n": 0}
-    mean = sum(xs) / n
-    if n < 2:
-        return {"mean": mean, "sem": None, "n": 1}
-    var = sum((x - mean) ** 2 for x in xs) / (n - 1)
-    return {"mean": mean, "sem": math.sqrt(var / n), "n": n}
+def summarize(values: Sequence[float], weights: Sequence[float] | None = None) -> dict:
+    """`{mean, sem, n}` over the finite values; sem is the standard error (ddof=1), null below two samples.
+
+    With `weights` (one per value, e.g. Boltzmann weights of conformers) the mean is the weighted mean over the finite
+    values, the weights renormalized over them, and the standard error is that of a weighted mean of independent
+    samples: sqrt(s_w^2 * sum(w^2)) with the reliability-weighted variance s_w^2 = sum(w (x - mean)^2) / (1 - sum(w^2)).
+    Uniform weights reduce it to the unweighted result exactly. `n` stays the count of finite values; `n_eff`
+    (1 / sum(w^2), the Kish effective count) is added, since a few dominant conformers leave far fewer than `n`
+    independent samples. A weight that is not a finite non-negative number, or weights that sum to zero over the
+    finite values, is an error."""
+    if weights is None:
+        xs = [float(v) for v in values if _num(v) is not None]
+        n = len(xs)
+        if n == 0:
+            return {"mean": None, "sem": None, "n": 0}
+        mean = sum(xs) / n
+        if n < 2:
+            return {"mean": mean, "sem": None, "n": 1}
+        var = sum((x - mean) ** 2 for x in xs) / (n - 1)
+        return {"mean": mean, "sem": math.sqrt(var / n), "n": n}
+    if len(weights) != len(values):
+        raise ValueError(f"{len(weights)} weights for {len(values)} values")
+    if any(not (isinstance(w, int | float) and math.isfinite(w) and w >= 0) for w in weights):
+        raise ValueError("weights must be finite non-negative numbers")
+    pairs = [(float(v), float(w)) for v, w in zip(values, weights, strict=True) if _num(v) is not None]
+    if not pairs:
+        return {"mean": None, "sem": None, "n": 0, "n_eff": 0.0}
+    total = sum(w for _, w in pairs)
+    if not total > 0:
+        raise ValueError("the weights of the finite values sum to zero")
+    w = [wi / total for _, wi in pairs]
+    xs = [x for x, _ in pairs]
+    mean = sum(wi * x for wi, x in zip(w, xs, strict=True))
+    sq = sum(wi * wi for wi in w)
+    n_eff = 1.0 / sq
+    if len(xs) < 2 or sq >= 1.0:  # one value, or one conformer holds all the weight: no spread to estimate
+        return {"mean": mean, "sem": None, "n": len(xs), "n_eff": n_eff}
+    var = sum(wi * (x - mean) ** 2 for wi, x in zip(w, xs, strict=True)) / (1.0 - sq)
+    return {"mean": mean, "sem": math.sqrt(var * sq), "n": len(xs), "n_eff": n_eff}
 
 
 def _canonical_and_key(smiles: str) -> tuple[str, str | None]:
@@ -104,6 +132,12 @@ def from_candidate(
     spectra = list(spectra if spectra is not None else tier.spectra.get(cand.name) or [])
     if not spectra:
         raise ValueError(f"{cand.name}: the excited-state tier has not run on it")
+    weights = tier.weights.get(cand.name)
+    if weights is not None and len(weights) != len(spectra):
+        raise ValueError(
+            f"{cand.name}: {len(spectra)} spectra but the tier weighted {len(weights)} conformers; "
+            "weights never silently fall back to uniform"
+        )
     smiles, key = _canonical_and_key(cand.smiles)
     from .excited import _net_charge
 
@@ -120,12 +154,22 @@ def from_candidate(
             "seed": tier.seed,
             "n_conformers_requested": tier.n_conformers,
             "n_conformers": len(spectra),
+            **(
+                {}
+                if weights is None
+                else {
+                    "weighting": tier.conformer_weighting,
+                    "temperature_K": tier.temperature_K,
+                    "conformer_energies_kcal": [_num(e) for e in tier.conformer_energies.get(cand.name, [])],
+                    "weights": list(weights),
+                }
+            ),
         },
         "excitations": {
             "energies_eV": [[_num(e) for e in s.energies_eV] for s in spectra],
             "oscillator_strengths": [[_num(f) for f in s.oscillator_strengths] for s in spectra],
         },
-        "labels": {q: summarize(cand.per_pose.get(q) or []) for q in QUANTITIES},
+        "labels": {q: summarize(cand.per_pose.get(q) or [], weights) for q in QUANTITIES},
         "prediction": _check_prediction(prediction) if prediction is not None else None,
         "measured": dict(EMPTY_MEASURED),
         "units": {

@@ -132,7 +132,7 @@ smeltery al run --loop bhq --excited tda-b3lyp-svp --solvent water \
 
 `--solvent` (a name or a dielectric constant; a number also needs `--solvent-optical-epsilon`) and
 `--solvent-response nonequilibrium|equilibrium` turn on the implicit-solvent response; `--n-conformers` and `--n-roots`
-override the tier. It writes, per iteration, `run-<digest>.json` (`results` for `lambda_max_nm`, `E_max_eV`, `f_max`,
+override the tier, and `--conformer-weighting mmff-boltzmann` (with `--temperature-K`) weights each molecule's conformers by their MMFF94 energies instead of equally ([tiers/excited_states.md](tiers/excited_states.md) says what that is and is not). It writes, per iteration, `run-<digest>.json` (`results` for `lambda_max_nm`, `E_max_eV`, `f_max`,
 `S1_eV`, `f_S1`, the shape `--quantity` reads) and `excited.jsonl` (the full per-molecule `smeltery.excited/1`
 records). What it is, and is not:
 
