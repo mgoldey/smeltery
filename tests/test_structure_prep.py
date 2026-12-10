@@ -264,7 +264,7 @@ def test_the_funnel_counts_every_stage_and_marks_the_cut_unranked():
 
     plan = build_plan(validate_config(cfg_of(GATED)))
     plan_rows = funnel_counts(plan)
-    assert [r["stage"] for r in plan_rows] == ["poses", "pocket", "parity", "forcefield"]
+    assert [r["stage"] for r in plan_rows] == ["poses", "pocket", "parity", "field_clash", "forcefield"]
     assert all(r["candidates_in"] == 2 == r["candidates_out"] for r in plan_rows)
     ranked = funnel_counts(plan, CutResult([["a"], ["b"]], ["a"], False, 2.0, 0.0))[-2:]
     assert ranked[0] == {

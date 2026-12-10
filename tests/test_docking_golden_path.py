@@ -80,7 +80,7 @@ def test_the_docked_golden_path_reports_the_honest_outcome(docked_run):
     assert ("posebusters", "gate", 3, 3) in stages and ("forcefield", "recorded", 3, 3) in stages
     assert stages[-1] == ("cut", "rank", 2, None)
     assert ("xtb", "recorded", 3, 3) in stages or not xtb_available()
-    assert set(trace["gates_applied"]) == {"G1", "G2", "G3", "G4"}  # docking adds no gate the CLI applies
+    assert set(trace["gates_applied"]) == {"G1", "G2", "G3", "G4", "G10"}  # docking adds none; G10 is default-on
 
 
 def test_a_rank_only_docking_score_cannot_be_differenced():

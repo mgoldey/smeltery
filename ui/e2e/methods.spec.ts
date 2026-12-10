@@ -25,7 +25,7 @@ test("every method has a section and every setting says what it does", async ({ 
   await page.goto("/methods");
   await expect(page.getByRole("heading", { name: "Methods", level: 1 })).toBeVisible();
   for (const m of ms) {
-    const sec = page.getByRole("region", { name: `Method ${m.key}` });
+    const sec = page.getByRole("region", { name: `Method ${m.key}`, exact: true });
     await expect(sec.getByRole("heading", { name: m.label })).toBeVisible();
     await expect(sec.locator("[data-param]")).toHaveCount(m.params.length);
     for (const p of m.params) {

@@ -48,6 +48,9 @@ atom = 2
 from_atom = 1
 distance = 3.0
 
+[field_clash]
+enabled = false  # toy charge placed arbitrarily; the gate is tested in tests/test_field_clash.py
+
 [cut]
 keep = 1
 z = 2.0
@@ -297,13 +300,13 @@ def test_the_record_carries_the_gate_results_of_the_gates_that_ran(tmp_path):
     plan = make_plan(tmp_path, CONFIG + "\n[gates]\nforcefield = true\n")
     path, _ = run_and_write(plan, tmp_path / "out")
     gates = json.loads(path.read_text())["results"]["gates"]
-    assert set(gates) == {"strain_kcal"}  # posebusters did not run: no key for it
+    assert set(gates) == {"field_clash", "strain_kcal"}  # posebusters did not run: no key for it
     for c in plan.candidates:
         assert gates["strain_kcal"][c.name] == [
             a - b for a, b in zip(c.per_pose["E_mmff"], c.per_pose["E_mmff_relaxed"], strict=True)
         ]
 
 
-def test_a_run_without_gates_has_no_gates_key(tmp_path):
+def test_a_run_with_no_optional_gates_records_only_the_always_on_field_clash(tmp_path):
     path, _ = run_and_write(make_plan(tmp_path), tmp_path / "out")
-    assert "gates" not in json.loads(path.read_text())["results"]
+    assert set(json.loads(path.read_text())["results"]["gates"]) == {"field_clash"}

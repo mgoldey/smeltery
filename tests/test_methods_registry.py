@@ -280,6 +280,7 @@ def test_pose_field_and_measure_hooks_are_consulted(slot_dummies):
     del cfg["pocket"]
     cfg.pop("poses")
     cfg.update(two_poses={}, one_charge={"q": -0.5}, cheap={"width": 3})
+    cfg["field_clash"] = {"enabled": False}  # one toy charge placed by a hook; pose geometry is not what this tests
     validate_config(cfg)
     plan = build_plan(cfg)
     assert len(plan.parent.poses) == 2 and all(len(c.poses) == 2 for c in plan.candidates)

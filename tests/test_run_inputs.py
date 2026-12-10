@@ -26,6 +26,9 @@ benzoic = "OC(=O)c1ccccc1"
 file = "{pocket}"  # the pocket
 
 {structure}
+[field_clash]
+enabled = false  # a tiny toy pocket; these tests are about staging, not the clash
+
 [cut]
 keep = 1
 floor = 0.0

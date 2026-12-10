@@ -35,11 +35,11 @@ Terms as smeltery uses them. Each entry names the page or source that owns the d
 
 **Funnel.** The staged pipeline that scores a series of analogues and cuts it down. It ranks only what it can resolve. See [README.md](../README.md).
 
-**Gate.** A named check or refusal around the pipeline, listed as G1 to G9 in [tiers/index.md](tiers/index.md). Most raise an error instead of producing a number that cannot be trusted. G9 (charge sensitivity) refuses nothing: it measures and raises the cut's floor. G6 (same formula) is available to callers; neither `cut` nor the CLI calls it. Gate stages in a run (parity, PoseBusters, MMFF strain) can only reject.
+**Gate.** A named check or refusal around the pipeline, listed as G1 to G10 in [tiers/index.md](tiers/index.md). Most raise an error instead of producing a number that cannot be trusted. G9 (charge sensitivity) refuses nothing: it measures and raises the cut's floor. G6 (same formula) is available to callers; neither `cut` nor the CLI calls it. Gate stages in a run (parity, field clash, PoseBusters, MMFF strain) can only reject; field clash may instead drop a pose index everywhere, and says which.
 
 **Golden path.** The documented route from a target to a shareable bundle: check, run, inspect, decide, bundle. See [golden-path.md](golden-path.md).
 
-**G1 to G9.** The ids of the gates: pose validity, common core, electron parity, unmeasured floor, not a free energy, same formula, declared quantity, declared unit, charge-model sensitivity. See [tiers/index.md](tiers/index.md).
+**G1 to G10.** The ids of the gates: pose validity, common core, electron parity, unmeasured floor, not a free energy, same formula, declared quantity, declared unit, charge-model sensitivity, field clash. See [tiers/index.md](tiers/index.md).
 
 **INCOMPLETE.** A bench verdict state: a required result key is missing, for example when a task died mid-SCF. Never shown as blank or as a winner. See [bench.md](bench.md).
 

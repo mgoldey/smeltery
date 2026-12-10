@@ -382,6 +382,42 @@ def _avoid_point3d_unwind_segfault() -> None:
         flatness._get_coords = _flatness_coords
 
 
+#: Closest allowed approach (Angstrom) between a pose atom and a pocket point charge. A point-charge field has
+#: no Pauli repulsion, so an atom inside a charge converges to a spurious, hugely negative dE_int and nothing
+#: downstream flags it. 1.0 A is the library's own line for "inside a charge rather than in contact with it"
+#: (`pocket.check_reference_pose`, and the hard-clash census of the gen-compare set). It catches gross overlaps
+#: (measured: 0.35-0.6 A gave -211 and +47 kcal/mol) and leaves ordinary close contacts alone. Crystal ligands
+#: measure 1.9-2.1 A (PLB cdk8 lig_19/28/39: 2.06, 1.89, 2.04), so a system with a crystal control can state a
+#: stricter limit in `[field_clash] min_distance_ang`; PLB cdk8 run 3 uses 1.5.
+MIN_FIELD_DISTANCE_ANG = 1.0
+
+
+def field_clash_distances(candidates: Sequence[Candidate], field) -> dict[str, list[float]]:
+    """Per candidate, per pose: the closest approach (Angstrom) of any atom to any charge in `field`."""
+    fc = np.asarray([c.xyz_ang for c in field], dtype=float)
+    if fc.size == 0:
+        raise ValueError("the field has no charges to measure a clash against")
+    out: dict[str, list[float]] = {}
+    for cand in candidates:
+        out[cand.name] = [
+            float(np.linalg.norm(np.asarray(p.coords_ang, dtype=float)[:, None] - fc[None], axis=-1).min())
+            for p in cand.poses
+        ]
+    return out
+
+
+def clashing_pose_indices(distances: dict[str, list[float]], min_ang: float) -> list[int]:
+    """Pose indices at which ANY candidate has an atom closer than `min_ang` to a charge.
+
+    An index is the unit because pose i of every candidate is paired with pose i of the parent: dropping a
+    pose for one candidate alone would unpair it, so a clash anywhere condemns the index everywhere.
+    """
+    n = {len(v) for v in distances.values()}
+    if len(n) != 1:
+        raise ValueError(f"candidates have {sorted(n)} poses; pose indices are not aligned")
+    return [i for i in range(n.pop()) if any(v[i] < min_ang for v in distances.values())]
+
+
 def posebusters_check(poses: Sequence[Pose], smiles: str, receptor: str | None = None) -> PoseReport:
     """Run PoseBusters on every pose of one molecule.
 

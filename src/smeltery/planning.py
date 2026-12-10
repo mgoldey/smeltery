@@ -24,7 +24,14 @@ from .config import ConfigError, StageError, gate_keys
 from .cost import available_memory_gb
 from .decisions import DecisionSet
 from .funnel import DEFAULT_MIN_PAIRS, cut, paired_delta, tier_floor, unpaired_delta
-from .gates import PoseGateError, check_candidate_poses, require_passing_poses
+from .gates import (
+    MIN_FIELD_DISTANCE_ANG,
+    PoseGateError,
+    check_candidate_poses,
+    clashing_pose_indices,
+    field_clash_distances,
+    require_passing_poses,
+)
 from .generate.record import GenerationFileError, generation_block, load_generation
 from .methods import (
     Analysis,
@@ -40,6 +47,14 @@ from .methods import (
 from .model import Candidate, PointCharge
 from .pocket import load_pocket
 from .pocket.loader import file_digest
+from .pocket_relax import (
+    DEFAULT_K_KCAL_PER_ANG2,
+    DEFAULT_WALL_ANG,
+    DEFAULT_XTB_MAX_ITER,
+    DEFAULT_XTB_WORKERS,
+    relax_candidate_poses,
+    relax_candidate_poses_xtb,
+)
 from .record import RunRecord, input_digest
 from .run_view import QUANTITY
 from .tiers import (
@@ -50,6 +65,7 @@ from .tiers import (
     PairedPoses,
     net_charge,
     parity_problem,
+    xtb_version,
 )
 
 
@@ -89,6 +105,24 @@ class Plan:
         }
         if "max_strain_kcal" in gates:  # only when set, so configs from before this knob keep their digests
             inputs["gates"]["max_strain_kcal"] = float(gates["max_strain_kcal"])
+        if "field_clash" in self.cfg:  # only when set, so configs from before this gate keep their digests
+            fc = self.cfg["field_clash"]
+            inputs["field_clash"] = {
+                "enabled": bool(fc.get("enabled", True)),
+                "min_distance_ang": float(fc.get("min_distance_ang", MIN_FIELD_DISTANCE_ANG)),
+                "on_clash": fc.get("on_clash", "raise"),
+            }
+        if "pocket_relax" in self.cfg:  # only when set, so configs from before this method keep their digests
+            pr = self.cfg["pocket_relax"]
+            inputs["pocket_relax"] = {
+                "wall_ang": float(pr.get("wall_ang", DEFAULT_WALL_ANG)),
+                "k_kcal_per_ang2": float(pr.get("k_kcal_per_ang2", DEFAULT_K_KCAL_PER_ANG2)),
+            }
+            if pr.get("xtb", False):  # only when on, so a tier-1-only run keeps its digest
+                inputs["pocket_relax"]["xtb"] = {
+                    "max_iter": int(pr.get("xtb_max_iter", DEFAULT_XTB_MAX_ITER)),
+                    "version": xtb_version(),
+                }
         if "pocket" not in self.extra_inputs:  # sites: the charges ARE the input; a file: its digest is
             inputs["field"] = [(c.q, c.xyz_ang) for c in self.field]
         if self.decisions_in is not None:  # only when given, so configs without [decisions] keep their digests
@@ -238,6 +272,168 @@ def _check_parity(candidates: list[Candidate]) -> None:
         why = parity_problem(c.name, sum(pt.GetAtomicNumber(s) for s in c.poses[0].symbols) - charge, charge)
         if why is not None:
             raise StageError(f"stage 'parity' failed: {why}", stage="parity")
+
+
+def _relax_in_pocket(cfg: dict, cands: list[Candidate], parent: Candidate, poses, field, log: list, results: dict):
+    """Tier 1 of the relax ladder (`pocket_relax`): MMFF94 + a wall against the pocket sites, core held exactly.
+
+    Runs on every analogue's poses in place, before the clash gate, which then judges the result. Needs the
+    common-core map of a paired run: a placed candidate (`[given_poses]`) has no core to hold fixed.
+    """
+    g = cfg["pocket_relax"]
+    maps = getattr(poses, "scaffold_maps", None) or {}
+    analogues = [c for c in cands if c is not parent]
+    missing = [c.name for c in analogues if c.name not in maps]
+    if missing:
+        raise StageError(
+            f"stage 'pocket_relax' failed: no common-core map for {missing}; [pocket_relax] needs the paired "
+            "[poses] pairing (the core is what is held fixed), not [given_poses]",
+            stage="pocket_relax",
+        )
+    sites = np.asarray([c.xyz_ang for c in field], dtype=float)
+    kw = {
+        "wall_ang": float(g.get("wall_ang", DEFAULT_WALL_ANG)),
+        "k": float(g.get("k_kcal_per_ang2", DEFAULT_K_KCAL_PER_ANG2)),
+    }
+    record: dict = {"wall_ang": kw["wall_ang"], "k_kcal_per_ang2": kw["k"], "candidates": {}}
+    bad = []
+    for c in analogues:
+        res = relax_candidate_poses(c, [a for a, _ in maps[c.name]], sites, **kw)
+        record["candidates"][c.name] = [
+            {
+                "converged": r.converged,
+                "closest_before_ang": r.min_before_ang,
+                "closest_after_ang": r.min_after_ang,
+                "mmff_before_kcal": r.mmff_before,
+                "mmff_after_kcal": r.mmff_after,
+                "wall_left_kcal": r.wall_after,
+                "free_atoms": r.n_moved,
+            }
+            for r in res
+        ]
+        bad += [f"{c.name} pose {i}" for i, r in enumerate(res) if not r.converged]
+    results["pocket_relax"] = record
+    if bad:
+        err = StageError(
+            f"stage 'pocket_relax' failed: the minimization did not converge for {', '.join(bad)}",
+            stage="pocket_relax",
+        )
+        err.gates = results
+        raise err
+    tiers_run = "MMFF94"
+    if g.get("xtb", False):
+        tiers_run = "MMFF94, then GFN2-xTB"
+        _relax_xtb_tier(g, analogues, maps, sites, field, kw, record, results)
+    worst = max(r["closest_after_ang"] for v in record["candidates"].values() for r in v)
+    if g.get("xtb", False):
+        worst = max(r["closest_after_ang"] for v in record["xtb"]["candidates"].values() for r in v)
+    _log(
+        log,
+        "pocket_relax",
+        f"pocket relax ({tiers_run} + {kw['wall_ang']:g} A wall): {len(analogues)} analogue(s) x "
+        f"{len(parent.poses)} pose(s) relaxed, core fixed",
+        len(cands),
+        len(cands),
+        "recorded",
+        closest_after_max_ang=worst,
+    )
+
+
+def _relax_xtb_tier(g: dict, analogues, maps, sites, field, kw: dict, record: dict, results: dict) -> None:
+    """Tier 2 of the relax ladder: GFN2-xTB in the field + the wall, continuing from the tier-1 geometry."""
+    from .tiers import XTB_MISSING_MESSAGE, ferric_charges, xtb_path
+
+    if xtb_path() is None:
+        raise StageError(
+            f"stage 'pocket_relax' failed: [pocket_relax] xtb = true but {XTB_MISSING_MESSAGE}", stage="pocket_relax"
+        )
+    max_iter = int(g.get("xtb_max_iter", DEFAULT_XTB_MAX_ITER))
+    workers = int(g.get("xtb_workers", DEFAULT_XTB_WORKERS))
+    charges = ferric_charges(field)
+    tier2: dict = {"engine": "GFN2-xTB, point-charge field, wall kept", "max_iter": max_iter, "candidates": {}}
+    bad = []
+    for c in analogues:
+        res = relax_candidate_poses_xtb(
+            c, [a for a, _ in maps[c.name]], sites, charges, workers=workers, max_iter=max_iter, **kw
+        )
+        tier2["candidates"][c.name] = [
+            {
+                "converged": r.converged,
+                "iterations": r.iterations,
+                "closest_before_ang": r.min_before_ang,
+                "closest_after_ang": r.min_after_ang,
+                "xtb_before_kcal": r.xtb_before_kcal,
+                "xtb_after_kcal": r.xtb_after_kcal,
+                "wall_left_kcal": r.wall_after,
+                "free_atoms": r.n_moved,
+            }
+            for r in res
+        ]
+        bad += [f"{c.name} pose {i}" for i, r in enumerate(res) if not r.converged]
+    record["xtb"] = tier2
+    if bad:
+        err = StageError(
+            f"stage 'pocket_relax' failed: the xtb minimization did not converge in {max_iter} iterations for "
+            f"{', '.join(bad)}",
+            stage="pocket_relax",
+        )
+        err.gates = results
+        raise err
+
+
+def _check_field_clash(cfg: dict, cands: list[Candidate], field, results: dict) -> str:
+    """G10: no pose atom inside a pocket charge. Raises, or (`on_clash = "drop"`) drops the pose index everywhere.
+
+    A point-charge field has no Pauli repulsion, so a pose inside the protein converges to a spurious, hugely
+    negative dE_int and nothing downstream objects. The distances are measured for every candidate and pose
+    before any SCF and recorded in `results["field_clash"]` whether or not the gate then rejects. Returns the
+    one-line summary the caller logs (the caller logs, so a test that replaces this check still gets its stage row).
+    """
+    g = cfg.get("field_clash", {})
+    if not g.get("enabled", True):
+        results["field_clash"] = {"enabled": False}
+        return "field clash gate DISABLED in config"
+    limit = float(g.get("min_distance_ang", MIN_FIELD_DISTANCE_ANG))
+    mode = g.get("on_clash", "raise")
+    dist = field_clash_distances(cands, field)
+    bad = clashing_pose_indices(dist, limit)
+    n = len(cands[0].poses)
+    results["field_clash"] = {
+        "enabled": True,
+        "min_distance_ang": limit,
+        "on_clash": mode,
+        "closest_ang": dist,
+        "clashing_pose_indices": bad,
+    }
+    if bad and mode == "raise":
+        detail = "; ".join(
+            f"pose {i}: " + ", ".join(f"{name} {d[i]:.2f} A" for name, d in dist.items() if d[i] < limit) for i in bad
+        )
+        err = StageError(
+            f"stage 'field_clash' failed: {len(bad)} of {n} pose(s) put an atom closer than {limit:g} A to a pocket "
+            f"charge ({detail}). A point-charge field has no repulsion, so the SCF would return a spurious dE_int. "
+            "Check that the parent is placed in the pocket (crystal ligands measure 1.9-2.1 A), or set "
+            '[field_clash] on_clash = "drop" to remove these pose indices from every candidate.',
+            stage="field_clash",
+        )
+        err.gates = results
+        raise err
+    if bad:
+        keep = [i for i in range(n) if i not in set(bad)]
+        if not keep:
+            raise StageError(
+                f"stage 'field_clash' failed: all {n} pose(s) are closer than {limit:g} A to a pocket charge; "
+                "nothing is left to drop to. Is the parent in the pocket?",
+                stage="field_clash",
+            )
+        for c in cands:
+            c.poses = [c.poses[i] for i in keep]
+            c.per_pose = {q: [v[i] for i in keep] if len(v) == n else v for q, v in c.per_pose.items()}
+            if len(c.receptor_flex) == n:
+                c.receptor_flex = [c.receptor_flex[i] for i in keep]
+    return f"field clash (>= {limit:g} A): " + (
+        f"dropped pose(s) {bad} for every candidate, {n - len(bad)} left" if bad else f"all {n} pose(s) clear"
+    )
 
 
 def _resolve(cfg: dict, name: str) -> Path:
@@ -568,6 +764,10 @@ def build_plan(cfg: dict, out_dir: Path | None = None, fetch=None) -> Plan:
         field, pocket_path = _stage("pocket", lambda: _load_field(cfg, parent, extra, log, prepared), log)
     _stage("parity", lambda: _check_parity(cands))
     gate_results: dict = {}
+    if "pocket_relax" in cfg:
+        _stage("pocket_relax", lambda: _relax_in_pocket(cfg, cands, parent, poses, field, log, gate_results), log)
+    clash_summary = _stage("field_clash", lambda: _check_field_clash(cfg, cands, field, gate_results))
+    _log(log, "field_clash", clash_summary or "field clash: not evaluated", len(cands), len(cands), "gate")
     after = _run_gates(cfg, cands, field, pocket_path, log, gate_results)
     tier = measurement_tier(cfg)
     if hasattr(tier, "field_provenance"):  # what run() will record, so plan and run digests agree

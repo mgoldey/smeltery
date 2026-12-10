@@ -3,7 +3,7 @@ tests/test_docking_golden_path.py; not a test module itself (pytest does not col
 
 What lives here
 ---------------
-* `CHECKS`: one check per gate G1..G9 of docs/tiers/index.md, each feeding the gate an input it refuses and
+* `CHECKS`: one check per gate G1..G10 of docs/tiers/index.md, each feeding the gate an input it refuses and
   asserting the refusal, plus `check_happy` (the honest outcome of a real `smeltery run`). A check raises
   AssertionError (or any exception) when it fails.
 * `MUTATIONS`: for each gate, how to switch ONLY that gate off. `if_false` recompiles the named function from
@@ -146,6 +146,7 @@ MUTATIONS: dict[str, list[Callable[[], Callable[[], None]]]] = {
         )
     ],
     "G3": [lambda: replace_function("smeltery.planning", "_check_parity", lambda old: _noop)],
+    "G10": [lambda: replace_function("smeltery.planning", "_check_field_clash", lambda old: _noop)],
     "G4": [
         lambda: replace_function(
             "smeltery.funnel", "tier_floor", _if_false_factory("smeltery.funnel", "tier_floor", ("floor is None",))
@@ -214,6 +215,7 @@ TRACE_POINTS: list[tuple[str, str, Callable[[tuple, dict], list[str]]]] = [
     ("smeltery.gates", "require_passing_poses", lambda a, k: ["G1"]),
     ("smeltery.tiers", "PairedPoses._paired", lambda a, k: ["G2"]),
     ("smeltery.planning", "_check_parity", lambda a, k: ["G3"]),
+    ("smeltery.planning", "_check_field_clash", lambda a, k: ["G10"]),
     ("smeltery.funnel", "tier_floor", lambda a, k: ["G4"]),
     (
         "smeltery.funnel",
@@ -395,6 +397,14 @@ def check_g3(ctx: Ctx) -> None:
     _refused(r, 3, "stage 'parity' failed", "radical", "odd electron count", what="G3")
 
 
+def check_g10(ctx: Ctx) -> None:
+    """G10 field clash: a pocket charge 0.2 A from a pose atom -> exit 3 from the 'field_clash' stage. The control
+    is the happy path itself, whose toy charge sits 3 A out and passes the default 1.0 A limit."""
+    site = "[[pocket.site]]\nq = 1.0\natom = 2\nfrom_atom = 1\ndistance = 0.2\n"
+    r = ctx.cli(config(pocket=site), "--plan")
+    _refused(r, 3, "stage 'field_clash' failed", "closer than", what="G10")
+
+
 def check_g4(ctx: Ctx) -> None:
     """G4 unmeasured floor: no [cut] floor while FieldInteraction's floor is None -> exit 2; and cut(tier=) raises."""
     r = ctx.cli(config(floor=None), "--plan")
@@ -566,6 +576,7 @@ def check_happy(ctx: Ctx, twice: bool = True, trace: Path | None = None) -> dict
         ("poses", "pair", 3, 3),
         ("pocket", "field", 3, 3),
         ("parity", "gate", 3, 3),
+        ("field_clash", "gate", 3, 3),
         ("posebusters", "gate", 3, 3),
         ("forcefield", "recorded", 3, 3),
         *([("xtb", "recorded", 3, 3)] if xtb_available() else []),
@@ -604,6 +615,7 @@ CHECKS: dict[str, Callable[[Ctx], None]] = {
     "G7": check_g7,
     "G8": check_g8,
     "G9": check_g9,
+    "G10": check_g10,
 }
 
 

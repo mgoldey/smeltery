@@ -41,6 +41,9 @@ atom = 2
 from_atom = 1
 distance = 3.0
 
+[field_clash]
+enabled = false  # toy charge placed arbitrarily; the gate is tested in tests/test_field_clash.py
+
 [cut]
 keep = 1
 z = 2.0
@@ -65,6 +68,9 @@ q = 1.0
 atom = 2
 from_atom = 1
 distance = 3.0
+
+[field_clash]
+enabled = false  # toy charge placed arbitrarily; the gate is tested in tests/test_field_clash.py
 
 [cut]
 keep = 1
@@ -306,7 +312,7 @@ def test_the_forcefield_gate_records_strain_per_candidate(tmp_path, capsys):
     p = tmp_path / "ff.toml"
     p.write_text(SMALL.format(floor=0.0) + "\n[gates]\nforcefield = true\n")
     plan = build_plan(load_config(p))
-    assert [e["stage"] for e in plan.stage_log] == ["poses", "pocket", "forcefield"]
+    assert [e["stage"] for e in plan.stage_log] == ["poses", "pocket", "field_clash", "forcefield"]
     strain = plan.stage_log[-1]["strain"]
     assert set(strain) == {"ethanol", "propanol", "butanol"} and all(len(v) == 3 for v in strain.values())
     assert [t["name"] for t in plan.tiers] == ["paired_poses", "forcefield", "field_interaction"]
@@ -355,7 +361,8 @@ def test_gates_report_every_pose_of_every_candidate_before_failing(tmp_path, mon
     assert "stage 'posebusters' failed" in err and "propanol" in err and "butanol" in err
     assert "ethanol" not in err.split("failed:", 1)[1].split("relax_unmapped")[0]  # the passing parent is not blamed
     gates = json.loads((out / "gates.json").read_text())
-    assert set(gates) == {"posebusters"} and set(gates["posebusters"]) == {"ethanol", "propanol", "butanol"}
+    assert set(gates) == {"field_clash", "posebusters"}
+    assert set(gates["posebusters"]) == {"ethanol", "propanol", "butanol"}
     for name, failed in [("ethanol", []), ("propanol", ["bond_lengths"]), ("butanol", ["internal_clash", "planar"])]:
         poses = gates["posebusters"][name]["poses"]
         assert len(poses) == 3 and all(x["failed_checks"] == failed for x in poses)
@@ -442,7 +449,8 @@ def test_later_gates_do_not_run_on_poses_posebusters_rejected(tmp_path, monkeypa
     assert main(["run", str(p), "--out", str(out)]) == 3
     err = capsys.readouterr().err
     assert "stage 'posebusters' failed" in err and "stage 'forcefield'" not in err
-    assert set(json.loads((out / "gates.json").read_text())) == {"posebusters"}  # no strain recorded for bad poses
+    # no strain recorded for bad poses
+    assert set(json.loads((out / "gates.json").read_text())) == {"field_clash", "posebusters"}
 
 
 def test_no_gates_json_without_out_and_none_when_the_gates_pass(tmp_path, monkeypatch):
@@ -615,8 +623,8 @@ def test_each_stage_records_its_seconds(monkeypatch):
     monkeypatch.setattr(planning, "time", types.SimpleNamespace(perf_counter=lambda: next(ticks) * 0.25))
     cfg = validate_config(tomllib.loads(SMALL.format(floor=0.0)))
     plan = build_plan(cfg)
-    assert [e["stage"] for e in plan.stage_log] == ["poses", "pocket"]
-    assert [e["seconds"] for e in plan.stage_log] == [0.25, 0.25]  # "pocket" logs from inside its _stage
+    assert [e["stage"] for e in plan.stage_log] == ["poses", "pocket", "field_clash"]
+    assert [e["seconds"] for e in plan.stage_log] == [0.25, 0.25, 0.25]  # "pocket" logs from inside its _stage
     plan.tier = _KnownValues(
         plan.tier, {"ethanol": [0.0, 0.0, 0.0], "propanol": [1.0, 1.1, 0.9], "butanol": [3.0, 3.1, 2.9]}
     )

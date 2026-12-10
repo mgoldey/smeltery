@@ -327,6 +327,78 @@ Its extra SCF lines go to `calcs.jsonl` with `field_model` set to the model name
 keeps only their count (see [bench.md](bench.md#provenance-and-lineage)). Under `--temporal` the extra field legs
 share the vacuum leg with the primary field ([temporal-runs.md](temporal-runs.md)).
 
+## `[field_clash]`: no pose atom inside a pocket charge (G10, on by default)
+
+`gates.field_clash_distances`, run by `planning._check_field_clash` after the pocket and before PoseBusters. An
+`implicit` gate: it always runs, and `[field_clash]` only tunes it.
+
+```toml
+[field_clash]
+min_distance_ang = 1.0   # default; closest allowed atom-to-charge distance
+on_clash = "raise"       # or "drop"
+enabled = true           # false switches it off; the record then says it was off
+```
+
+**Why it exists.** A point-charge field has no Pauli repulsion. A pose with an atom inside a charge does not fail: it
+converges cleanly to a density polarized into a Coulomb well and returns a large spurious dE_int, and nothing
+downstream objects. Measured on PLB cdk8 with the parent never placed in the pocket (poses at the coordinate origin,
+0.35-1.28 A from a charge): dE_int of +47 and -211 kcal/mol, all six analogues agreeing to 0.8 kcal/mol on the -211
+pose, because the pairing cancels the common term and leaves the noise. Crystal ligands measure 1.89-2.06 A (lig_28,
+lig_39, lig_19); 1.0 A is "inside a charge" (`pocket.check_reference_pose`) and is the default, which catches gross
+overlaps (0.35-0.6 A) and leaves ordinary close contacts alone. A system with a crystal control can state a stricter
+limit: the PLB cdk8 paired run uses 1.5 A.
+
+**`raise`** stops the run (exit 3) naming every offending pose and candidate with its distance, and leaves the
+distances in `gates.json`. **`drop`** removes a clashing pose INDEX from every candidate, because pose *i* of each
+candidate is paired with pose *i* of the parent: dropping one candidate's pose would unpair it. Which indices went is
+recorded in `results["gates"]["field_clash"]` with every closest approach. If no index survives it raises. `smeltery
+run` records the gate even when it is switched off.
+
+**What it does not check.** A distance to a charge site, not a van der Waals contact: a pose can pass and still be
+sterically poor. It does not know whether the parent is in the right pocket; an unplaced parent at the origin fails
+it only because the origin happens to be inside the protein.
+
+## `[pocket_relax]`: pocket-aware relax of the substituent (the relax ladder)
+
+`pocket_relax.relax_pose_in_pocket`, run by `planning._relax_in_pocket` after the pocket and before the clash gate.
+Opt-in: present only when the section is in the config.
+
+```toml
+[pocket_relax]
+wall_ang = 1.75          # default; free atoms closer than this to a charge site are penalized
+k_kcal_per_ang2 = 100.0  # default stiffness
+xtb = false              # tier 2: continue with GFN2-xTB in the field (needs the xtb binary)
+xtb_max_iter = 300       # L-BFGS iterations per pose in tier 2
+xtb_workers = 4          # poses relaxed in parallel in tier 2, one single-threaded xtb process each
+```
+
+`PairedPoses(relax_unmapped=True)` relaxes the new substituent in vacuum, so in a tight site it can land inside the
+protein. Measured on PLB cdk8 with the parent at its crystal pose: lig_28 and lig_30 sat 1.43 and 1.28 A from a
+charge at the unjittered pose, so G10 refused every pose index they take part in. This stage minimizes MMFF94 plus a
+flat-bottomed quadratic wall, `0.5 k (wall - d)^2` for each free atom and charge site closer than `wall`, with the
+common core held bit for bit where the parent pose put it. With it, lig_28 and lig_30 clear G10 at the crystal pose.
+
+**Limits.** The core is fixed, so it cannot rescue a core that already clashes (the parent's own jitter); it is a
+steric floor, not a binding model; the wall is uniform in the element, because the field carries charge sites and no
+element. It needs the paired `[poses]` pairing (the core map is what is held fixed) and is refused beside
+`[given_poses]`. Set `wall_ang` a margin above `[field_clash] min_distance_ang` so a pose that finishes on the wall
+still passes.
+
+**Tier 2 (`xtb = true`).** Continues from the tier-1 geometry with the same free atoms and the same fixed core, but
+the energy is GFN2-xTB in the pocket's point-charge field plus the same wall (`pocket_relax.relax_pose_xtb`).
+GFN2 sees the substituent's electronic structure, which MMFF94 cannot, and the field's force on it, which MMFF94 does
+not; xtb returns that force with the gradient, checked against finite differences in `tests/test_xtb_relax.py`.
+A point-charge field has no repulsion for xtb either, so the wall stays, and it is **soft against a full charge**: a
++1 site pulls an oxygen to inside the wall's edge (about 1.35 A with `wall_ang = 1.75`, `k = 100` in the unit test),
+so tier 2 can leave a pose closer to a site than tier 1 did. The record keeps tier 2's closest approach, so check it
+against `[field_clash] min_distance_ang`; G10 stays the judge of whether a pose is usable. Not converged in
+`xtb_max_iter` is a stage error, not a silent partial relax. xtb is a pinned external binary (6.7.x), recorded in
+the plan inputs by version, and the run refuses to start tier 2 without it. Cost is about 0.3 s per energy and
+gradient at 1100 charges, times the iterations, per pose.
+
+The record keeps, per candidate and pose, the closest approach before and after, the MMFF94 energy before and after,
+and the wall energy left; with tier 2, the same under `xtb` with the GFN2 energies in the field.
+
 ## `[baseline]`: the baseline control
 
 `methods/baseline.py`, statistics in `baseline.py`. An `analysis` in the `empirical` rung, step `cut`, order 160. Off unless the section is in the config: then the run, its digest and its record bytes are exactly what they were without the method. On, it runs after the cut, reads `results.paired_ddE`, and writes `results.baseline` and nothing else.
