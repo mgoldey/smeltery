@@ -82,7 +82,8 @@ What this does **not** do: make `smeltery run` compute excitations. The loop scr
 Closing that needs an excited-state screen: a ligand-only target class, a funnel stage that runs `ExcitedStates` on
 each candidate and writes `excited_record.results_block` rows into the run record, and job-spec plumbing for the
 tier's settings. That touches `cli.py`, `jobs.py` and the screening plan, which other open work is changing, so it is
-left as the next step.
+left as the next step. (Built since, as `smeltery.excited_screen` and `al run --excited`: an in-process screen with no
+target, no attestation core record and no cost model, not a funnel stage or a campaign job; see docs/active-learning.md.)
 
 ## Floors
 
