@@ -39,6 +39,10 @@ moves S1 from 2.57 eV, the bright charge-transfer state, to 3.10 eV).
   vacuum are not evidence about the series; the calibration step is.
 - Both TDA variants run on a single vacuum conformer here. Solvent and conformer averaging are not modelled beyond
   the unweighted ETKDG/MMFF conformer mean, and each moves an azo band by tens of nm.
+- **`drpa` and `bse` run now, but neither is a calibrated choice for dyes.** Both are HF-reference methods (`drpa-svp`,
+  `bse-svp`), with no solvent; `bse` is closed shell and G0W0@HF, and ferric has not compared it with a published
+  BSE code. They need a ferric build that carries `run_tddft(kernel=)` / `run_bse_full` (not yet in a release); the tier refuses
+  with `ExcitedMethodUnavailable` otherwise. Treat them as arms to calibrate against `tda-b3lyp-svp`, not replacements.
 - A dark S1 below a bright band is the normal case (azobenzene's n→π*), which is why the tier records `S1_eV`/`f_S1`
   separately from `lambda_max_nm`. A quencher is judged on the bright band; do not pick S1 as the absorption.
 

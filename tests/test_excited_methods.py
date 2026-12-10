@@ -9,7 +9,6 @@ ferric are in tests/test_excited.py.
 from __future__ import annotations
 
 import math
-import re
 import sys
 import types
 
@@ -45,12 +44,40 @@ def test_the_table_quantities_are_the_tiers_quantities():
 
 
 @pytest.mark.parametrize("name", ["drpa", "bse"])
-def test_a_declared_unimplemented_method_is_refused_with_its_reason(name):
-    assert not METHODS[name].implemented and METHODS[name].why_unimplemented
-    with pytest.raises(ExcitedMethodUnavailable, match="not implemented"):
-        resolve(name)
-    with pytest.raises(ExcitedMethodUnavailable, match=re.escape(METHODS[name].why_unimplemented)):
-        ExcitedStates(method=name)
+def test_drpa_and_bse_are_implemented_and_resolve(name):
+    assert METHODS[name].implemented and not METHODS[name].why_unimplemented
+    assert METHODS[name].ferric_call
+    assert resolve(name) is METHODS[name]
+    assert name in excited.METHODS
+    assert ExcitedStates(method=name, basis="sto-3g").method == name
+
+
+def test_tier_ids_separate_drpa_bse_from_casida_and_bse_tda():
+    ids = {
+        n: ExcitedStates(method=n, basis="sto-3g").method_tier()["id"]
+        for n in ("casida", "rpa", "drpa", "bse-tda", "bse")
+    }
+    assert ids["rpa"] == ids["casida"] and len(set(ids.values())) == 4
+    assert ids["drpa"] == "drpa-hf/sto-3g"
+    assert ids["bse"] == "bse-g0w0@hf/sto-3g"
+
+
+class _OldFerric:
+    """A ferric that predates both methods."""
+
+    __version__ = "0.0.0"
+
+    @staticmethod
+    def run_tddft(mol, bs, aux, functional=None, n_roots=3, method="tda"):
+        raise AssertionError("must be refused before running")
+
+
+def test_a_ferric_without_the_methods_is_refused_with_a_clear_message():
+    with pytest.raises(ExcitedMethodUnavailable, match="no run_bse_full"):
+        excited_methods.ferric_feature(_OldFerric, "run_bse_full")
+    with pytest.raises(ExcitedMethodUnavailable, match=r"takes no kernel="):
+        excited_methods.ferric_feature(_OldFerric, "run_tddft", "kernel")
+    assert excited_methods.ferric_feature(_OldFerric, "run_tddft") is _OldFerric.run_tddft
 
 
 def test_an_unknown_method_lists_the_known_ones():
@@ -58,7 +85,7 @@ def test_an_unknown_method_lists_the_known_ones():
         ExcitedStates(method="eom-ccsd")
 
 
-@pytest.mark.parametrize("name", ["cis", "rpa", "bse-tda"])
+@pytest.mark.parametrize("name", ["cis", "rpa", "drpa", "bse-tda", "bse"])
 def test_hf_reference_methods_refuse_a_functional(name):
     with pytest.raises(ValueError, match="no functional"):
         ExcitedStates(method=name, functional="b3lyp")
@@ -67,7 +94,7 @@ def test_hf_reference_methods_refuse_a_functional(name):
 def test_solvent_only_on_linear_response_methods_that_support_it():
     for name in ("tda", "casida", "cis", "rpa"):
         assert ExcitedStates(method=name, solvent="water").method_tier()["solvent"]["solvent"] == "water"
-    for name in ("bse-tda", "delta-scf"):
+    for name in ("drpa", "bse-tda", "bse", "delta-scf"):
         with pytest.raises(ValueError, match="no implicit-solvent response"):
             ExcitedStates(method=name, solvent="water")
 

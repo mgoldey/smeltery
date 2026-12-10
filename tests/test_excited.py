@@ -112,6 +112,45 @@ def test_bse_tda_smoke():
     assert all(e > 0 for e in t.spectra["water"][0].energies_eV)
 
 
+def _ferric_takes(fn_name, keyword=None):
+    import inspect
+
+    fn = getattr(ferric, fn_name, None)
+    if fn is None:
+        return False
+    if keyword is None:
+        return True
+    try:
+        return keyword in inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return keyword in (getattr(fn, "__text_signature__", "") or "")
+
+
+@pytest.mark.skipif(not _ferric_takes("run_tddft", "kernel"), reason="ferric without run_tddft(kernel=)")
+def test_drpa_runs_and_differs_from_tdhf():
+    def s1(method):
+        t = ExcitedStates(method=method, basis="sto-3g", n_roots=3, n_conformers=1, seed=7)
+        c = Candidate(name="x", smiles="C=O")
+        t.run([c], {})
+        return c.per_pose["S1_eV"][0]
+
+    drpa, tdhf = s1("drpa"), s1("casida")
+    assert drpa > 0 and math.isfinite(drpa)
+    assert drpa != tdhf  # no exact exchange is a different response
+
+
+@pytest.mark.skipif(not _ferric_takes("run_bse_full"), reason="ferric without run_bse_full")
+def test_bse_full_runs_and_sits_below_bse_tda():
+    def s1(method):
+        t = ExcitedStates(method=method, basis="def2-svp", auxbasis="def2-svp-ri", n_roots=3, n_conformers=1, seed=1)
+        c = Candidate(name="water", smiles="O")
+        t.run([c], {})
+        return c.per_pose["S1_eV"][0]
+
+    full, tda = s1("bse"), s1("bse-tda")
+    assert full > 0 and full <= tda + 1e-9  # the B block lowers the lowest root
+
+
 # ---- the per-molecule record -----------------------------------------------------------------------------------
 
 
