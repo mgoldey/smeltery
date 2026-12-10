@@ -14,12 +14,18 @@ above it (1.75 vs 1.5 A) so a pose that finishes ON the wall still passes the ga
 
 It cannot rescue a core that already clashes (the core is fixed by design, so that is the parent pose's
 problem), and it does not move a pose to a better place; it only stops the substituent from being inside
-the pocket. The next tier of the ladder (an xtb cluster relax of what this tier cannot clear) is not
-built, and the gate stays the judge of whether a pose is usable.
+the pocket. The gate stays the judge of whether a pose is usable.
+
+Tier 2 (`relax_pose_xtb`, opt-in with `xtb = true`) continues from the tier-1 geometry: the same free atoms,
+the same fixed core, but the energy is GFN2-xTB in the pocket's point-charge field (xtb reads the charges and
+returns their force on the atoms, checked against finite differences) plus the same wall. GFN2 sees the
+substituent's electronic structure, which MMFF94 cannot, and sees the field, which MMFF94 does not. The field has
+no repulsion for xtb either, so the wall stays: it is what keeps an atom out of an opposite charge.
 """
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
@@ -134,4 +140,106 @@ def relax_candidate_poses(cand, core_atoms: list[int], sites_ang: np.ndarray, **
         r = relax_pose_in_pocket(mol, p.coords_ang, core_atoms, sites_ang, label=f"{cand.name} pose {i}", **kw)
         cand.poses[i] = Pose(p.symbols, r.xyz)
         out.append(r)
+    return out
+
+
+HARTREE_TO_KCAL = 627.5094740631
+DEFAULT_XTB_MAX_ITER = 300
+DEFAULT_XTB_WORKERS = 4
+
+
+@dataclass(frozen=True)
+class XtbRelaxResult:
+    xyz: np.ndarray
+    converged: bool
+    iterations: int
+    min_before_ang: float
+    min_after_ang: float
+    xtb_before_kcal: float  # GFN2 total energy in the field, wall excluded
+    xtb_after_kcal: float
+    wall_after: float
+    n_moved: int
+
+
+def relax_pose_xtb(
+    symbols,
+    xyz: np.ndarray,
+    charge: int,
+    fixed: list[int],
+    sites_ang: np.ndarray,
+    point_charges_bohr,
+    *,
+    wall_ang: float = DEFAULT_WALL_ANG,
+    k: float = DEFAULT_K_KCAL_PER_ANG2,
+    max_iter: int = DEFAULT_XTB_MAX_ITER,
+) -> XtbRelaxResult:
+    """Minimize GFN2-xTB (in the point-charge field) + wall over every atom not in `fixed`. Fixed atoms come back
+    bit for bit. `point_charges_bohr` rows are (q, x, y, z) in Bohr, as `tiers.ferric_charges` gives them."""
+    from scipy.optimize import minimize
+
+    from .tiers import xtb_energy_gradient
+
+    x0 = np.asarray(xyz, dtype=float)
+    n = len(x0)
+    fixed_set = set(fixed)
+    free = np.array([i for i in range(n) if i not in fixed_set], dtype=int)
+    sites = np.asarray(sites_ang, dtype=float)
+    rows = list(point_charges_bohr)
+
+    def closest(x: np.ndarray) -> float:
+        return float(np.linalg.norm(x[:, None, :] - sites[None, :, :], axis=-1).min())
+
+    def energy(x: np.ndarray):
+        e, g = xtb_energy_gradient(symbols, x, charge, rows)
+        return e * HARTREE_TO_KCAL, g * HARTREE_TO_KCAL
+
+    e_before, _ = energy(x0)
+    if free.size == 0:
+        return XtbRelaxResult(x0, True, 0, closest(x0), closest(x0), e_before, e_before, 0.0, 0)
+
+    def full(v: np.ndarray) -> np.ndarray:
+        x = x0.copy()
+        x[free] = v.reshape(-1, 3)
+        return x
+
+    def fun(v: np.ndarray):
+        x = full(v)
+        e, g = energy(x)
+        e_w, g_w = _wall(x, free, sites, wall_ang, k)
+        return e + e_w, (g + g_w)[free].ravel()
+
+    res = minimize(fun, x0[free].ravel(), jac=True, method="L-BFGS-B", options={"maxiter": max_iter})
+    x1 = full(res.x)
+    x1[list(fixed)] = x0[list(fixed)]
+    e_after, _ = energy(x1)
+    return XtbRelaxResult(
+        x1,
+        bool(res.success),
+        int(res.nit),
+        closest(x0),
+        closest(x1),
+        e_before,
+        e_after,
+        _wall(x1, free, sites, wall_ang, k)[0],
+        int(free.size),
+    )
+
+
+def relax_candidate_poses_xtb(
+    cand, core_atoms: list[int], sites_ang: np.ndarray, point_charges_bohr, *, workers: int = DEFAULT_XTB_WORKERS, **kw
+) -> list[XtbRelaxResult]:
+    """Tier 2 over every pose of `cand`, in place, core fixed. One xtb subprocess per energy call, so poses run
+    in parallel threads (each subprocess is single-threaded)."""
+    from .tiers import net_charge
+
+    q = net_charge(cand.smiles)
+    poses = list(cand.poses)
+
+    def one(p: Pose) -> XtbRelaxResult:
+        return relax_pose_xtb(p.symbols, p.coords_ang, q, core_atoms, sites_ang, point_charges_bohr, **kw)
+
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(poses)))) as ex:
+        out = list(ex.map(one, poses))
+    for i, (p, r) in enumerate(zip(poses, out, strict=True)):
+        cand.poses[i] = Pose(p.symbols, r.xyz)
     return out

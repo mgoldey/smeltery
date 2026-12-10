@@ -47,7 +47,14 @@ from .methods import (
 from .model import Candidate, PointCharge
 from .pocket import load_pocket
 from .pocket.loader import file_digest
-from .pocket_relax import DEFAULT_K_KCAL_PER_ANG2, DEFAULT_WALL_ANG, relax_candidate_poses
+from .pocket_relax import (
+    DEFAULT_K_KCAL_PER_ANG2,
+    DEFAULT_WALL_ANG,
+    DEFAULT_XTB_MAX_ITER,
+    DEFAULT_XTB_WORKERS,
+    relax_candidate_poses,
+    relax_candidate_poses_xtb,
+)
 from .record import RunRecord, input_digest
 from .run_view import QUANTITY
 from .tiers import (
@@ -58,6 +65,7 @@ from .tiers import (
     PairedPoses,
     net_charge,
     parity_problem,
+    xtb_version,
 )
 
 
@@ -110,6 +118,11 @@ class Plan:
                 "wall_ang": float(pr.get("wall_ang", DEFAULT_WALL_ANG)),
                 "k_kcal_per_ang2": float(pr.get("k_kcal_per_ang2", DEFAULT_K_KCAL_PER_ANG2)),
             }
+            if pr.get("xtb", False):  # only when on, so a tier-1-only run keeps its digest
+                inputs["pocket_relax"]["xtb"] = {
+                    "max_iter": int(pr.get("xtb_max_iter", DEFAULT_XTB_MAX_ITER)),
+                    "version": xtb_version(),
+                }
         if "pocket" not in self.extra_inputs:  # sites: the charges ARE the input; a file: its digest is
             inputs["field"] = [(c.q, c.xyz_ang) for c in self.field]
         if self.decisions_in is not None:  # only when given, so configs without [decisions] keep their digests
@@ -307,17 +320,65 @@ def _relax_in_pocket(cfg: dict, cands: list[Candidate], parent: Candidate, poses
         )
         err.gates = results
         raise err
+    tiers_run = "MMFF94"
+    if g.get("xtb", False):
+        tiers_run = "MMFF94, then GFN2-xTB"
+        _relax_xtb_tier(g, analogues, maps, sites, field, kw, record, results)
     worst = max(r["closest_after_ang"] for v in record["candidates"].values() for r in v)
+    if g.get("xtb", False):
+        worst = max(r["closest_after_ang"] for v in record["xtb"]["candidates"].values() for r in v)
     _log(
         log,
         "pocket_relax",
-        f"pocket relax (MMFF94 + {kw['wall_ang']:g} A wall): {len(analogues)} analogue(s) x {len(parent.poses)} "
-        "pose(s) relaxed, core fixed",
+        f"pocket relax ({tiers_run} + {kw['wall_ang']:g} A wall): {len(analogues)} analogue(s) x "
+        f"{len(parent.poses)} pose(s) relaxed, core fixed",
         len(cands),
         len(cands),
         "recorded",
         closest_after_max_ang=worst,
     )
+
+
+def _relax_xtb_tier(g: dict, analogues, maps, sites, field, kw: dict, record: dict, results: dict) -> None:
+    """Tier 2 of the relax ladder: GFN2-xTB in the field + the wall, continuing from the tier-1 geometry."""
+    from .tiers import XTB_MISSING_MESSAGE, ferric_charges, xtb_path
+
+    if xtb_path() is None:
+        raise StageError(
+            f"stage 'pocket_relax' failed: [pocket_relax] xtb = true but {XTB_MISSING_MESSAGE}", stage="pocket_relax"
+        )
+    max_iter = int(g.get("xtb_max_iter", DEFAULT_XTB_MAX_ITER))
+    workers = int(g.get("xtb_workers", DEFAULT_XTB_WORKERS))
+    charges = ferric_charges(field)
+    tier2: dict = {"engine": "GFN2-xTB, point-charge field, wall kept", "max_iter": max_iter, "candidates": {}}
+    bad = []
+    for c in analogues:
+        res = relax_candidate_poses_xtb(
+            c, [a for a, _ in maps[c.name]], sites, charges, workers=workers, max_iter=max_iter, **kw
+        )
+        tier2["candidates"][c.name] = [
+            {
+                "converged": r.converged,
+                "iterations": r.iterations,
+                "closest_before_ang": r.min_before_ang,
+                "closest_after_ang": r.min_after_ang,
+                "xtb_before_kcal": r.xtb_before_kcal,
+                "xtb_after_kcal": r.xtb_after_kcal,
+                "wall_left_kcal": r.wall_after,
+                "free_atoms": r.n_moved,
+            }
+            for r in res
+        ]
+        bad += [f"{c.name} pose {i}" for i, r in enumerate(res) if not r.converged]
+    record["xtb"] = tier2
+    if bad:
+        err = StageError(
+            f"stage 'pocket_relax' failed: the xtb minimization did not converge in {max_iter} iterations for "
+            f"{', '.join(bad)}",
+            stage="pocket_relax",
+        )
+        err.gates = results
+        raise err
 
 
 def _check_field_clash(cfg: dict, cands: list[Candidate], field, results: dict) -> str:

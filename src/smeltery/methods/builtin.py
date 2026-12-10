@@ -224,12 +224,16 @@ def builtin_specs() -> list[MethodSpec]:
             order=45,
             needs=("poses", "field"),
             validate=_config_check("_validate_pocket_relax"),
-            summary="Tier 1 of the relax ladder: each analogue's substituent is minimized with MMFF94 plus a wall "
-            "against every pocket charge site, the common core held exactly. Paired poses only; opt-in. "
+            summary="The relax ladder: each analogue's substituent is minimized with MMFF94 plus a wall against every "
+            "pocket charge site (tier 1), then optionally with GFN2-xTB in the field plus the wall (tier 2), "
+            "the common core held exactly. Paired poses only; opt-in. "
             "G10 field_clash stays the judge of the result.",
             params=(
                 Param("wall_ang", "float", 1.75, help="A; sites closer than this to a free atom are penalized"),
                 Param("k_kcal_per_ang2", "float", 100.0, help="kcal/mol/A^2 stiffness of the wall"),
+                Param("xtb", "bool", False, help="tier 2: continue the relax with GFN2-xTB in the field (needs xtb)"),
+                Param("xtb_max_iter", "int", 300, help="L-BFGS iterations per pose in tier 2"),
+                Param("xtb_workers", "int", 4, help="poses relaxed in parallel in tier 2 (one xtb process each)"),
             ),
         ),
         MethodSpec(

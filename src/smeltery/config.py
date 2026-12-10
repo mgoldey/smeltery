@@ -248,12 +248,19 @@ def _validate_pocket_relax(cfg: dict) -> None:
     got = cfg.get("pocket_relax", {})
     if not isinstance(got, dict):
         raise ConfigError("[pocket_relax] must be a table")
-    _check_keys("[pocket_relax]", got, {"wall_ang", "k_kcal_per_ang2"})
+    _check_keys("[pocket_relax]", got, {"wall_ang", "k_kcal_per_ang2", "xtb", "xtb_max_iter", "xtb_workers"})
     for key in ("wall_ang", "k_kcal_per_ang2"):
         if key in got:
             v = got[key]
             if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
                 raise ConfigError(f"[pocket_relax] {key} must be a positive number")
+    if "xtb" in got and not isinstance(got["xtb"], bool):
+        raise ConfigError("[pocket_relax] xtb must be true or false")
+    for key in ("xtb_max_iter", "xtb_workers"):
+        if key in got:
+            v = got[key]
+            if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+                raise ConfigError(f"[pocket_relax] {key} must be an integer >= 1")
 
 
 def _validate_cut(cfg: dict) -> None:

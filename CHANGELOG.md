@@ -19,7 +19,9 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   instead of refusing, and its docked-pose counts can fall accordingly.
 - `[pocket_relax]`: tier 1 of a relax ladder for paired analogues. MMFF94 plus a wall against every pocket charge
   site, core held exactly, so a substituent relaxed in vacuum does not land inside the protein (lig_28 and lig_30
-  cleared G10 at the crystal pose with it). Opt-in; the second tier (an xtb relax) is not built.
+  cleared G10 at the crystal pose with it). Opt-in. `xtb = true` adds tier 2: GFN2-xTB in the field plus the same
+  wall, continuing from the tier-1 geometry (`tiers.xtb_energy_gradient` reads xtb's gradient, which includes the
+  field's force). The wall is soft against a full charge, so tier 2 can end closer to a site than tier 1; G10 judges.
 - `FieldInteraction(guess_from=...)`: start an SCF from a converged density (ferric's `run_rhf(dm0=...)`) instead of a
   fresh MINAO guess -- `"leg"` runs the field leg from the vacuum leg of the SAME pose, `"pose"` also runs each pose
   from the previous one. **It defaults to `"off"`, and the measurement says to leave it there.** On benzoic acid at

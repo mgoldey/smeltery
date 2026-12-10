@@ -358,7 +358,7 @@ run` records the gate even when it is switched off.
 sterically poor. It does not know whether the parent is in the right pocket; an unplaced parent at the origin fails
 it only because the origin happens to be inside the protein.
 
-## `[pocket_relax]`: pocket-aware relax of the substituent (tier 1 of the relax ladder)
+## `[pocket_relax]`: pocket-aware relax of the substituent (the relax ladder)
 
 `pocket_relax.relax_pose_in_pocket`, run by `planning._relax_in_pocket` after the pocket and before the clash gate.
 Opt-in: present only when the section is in the config.
@@ -367,6 +367,9 @@ Opt-in: present only when the section is in the config.
 [pocket_relax]
 wall_ang = 1.75          # default; free atoms closer than this to a charge site are penalized
 k_kcal_per_ang2 = 100.0  # default stiffness
+xtb = false              # tier 2: continue with GFN2-xTB in the field (needs the xtb binary)
+xtb_max_iter = 300       # L-BFGS iterations per pose in tier 2
+xtb_workers = 4          # poses relaxed in parallel in tier 2, one single-threaded xtb process each
 ```
 
 `PairedPoses(relax_unmapped=True)` relaxes the new substituent in vacuum, so in a tight site it can land inside the
@@ -379,9 +382,22 @@ common core held bit for bit where the parent pose put it. With it, lig_28 and l
 steric floor, not a binding model; the wall is uniform in the element, because the field carries charge sites and no
 element. It needs the paired `[poses]` pairing (the core map is what is held fixed) and is refused beside
 `[given_poses]`. Set `wall_ang` a margin above `[field_clash] min_distance_ang` so a pose that finishes on the wall
-still passes. **The relax ladder is not complete:** the second tier, an xtb relax of what this one cannot clear, is
-not built; G10 stays the judge of whether a pose is usable. The record keeps, per candidate and pose, the closest
-approach before and after, the MMFF94 energy before and after, and the wall energy left.
+still passes.
+
+**Tier 2 (`xtb = true`).** Continues from the tier-1 geometry with the same free atoms and the same fixed core, but
+the energy is GFN2-xTB in the pocket's point-charge field plus the same wall (`pocket_relax.relax_pose_xtb`).
+GFN2 sees the substituent's electronic structure, which MMFF94 cannot, and the field's force on it, which MMFF94 does
+not; xtb returns that force with the gradient, checked against finite differences in `tests/test_xtb_relax.py`.
+A point-charge field has no repulsion for xtb either, so the wall stays, and it is **soft against a full charge**: a
++1 site pulls an oxygen to inside the wall's edge (about 1.35 A with `wall_ang = 1.75`, `k = 100` in the unit test),
+so tier 2 can leave a pose closer to a site than tier 1 did. The record keeps tier 2's closest approach, so check it
+against `[field_clash] min_distance_ang`; G10 stays the judge of whether a pose is usable. Not converged in
+`xtb_max_iter` is a stage error, not a silent partial relax. xtb is a pinned external binary (6.7.x), recorded in
+the plan inputs by version, and the run refuses to start tier 2 without it. Cost is about 0.3 s per energy and
+gradient at 1100 charges, times the iterations, per pose.
+
+The record keeps, per candidate and pose, the closest approach before and after, the MMFF94 energy before and after,
+and the wall energy left; with tier 2, the same under `xtb` with the GFN2 energies in the field.
 
 ## `[baseline]`: the baseline control
 

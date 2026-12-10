@@ -1478,6 +1478,62 @@ def xtb_singlepoint(symbols, coords_ang, charge: int = 0, point_charges_bohr=(),
     return float(m.group(1))
 
 
+_XTB_GRADIENT_RE = re.compile(
+    r"^\s*(-?\d+\.\d+(?:[eEdD][-+]?\d+)?)\s+(-?\d+\.\d+(?:[eEdD][-+]?\d+)?)\s+(-?\d+\.\d+(?:[eEdD][-+]?\d+)?)\s*$"
+)
+_BOHR_PER_ANG = 1.0 / 0.529177210903
+
+
+def xtb_energy_gradient(
+    symbols, coords_ang, charge: int = 0, point_charges_bohr=(), timeout: float = 600.0
+) -> tuple[float, np.ndarray]:
+    """GFN2-xTB energy (Hartree) and its gradient w.r.t. the ATOM coordinates (Hartree/Angstrom, shape (n, 3)).
+
+    Same conventions as `xtb_singlepoint` (point charges in Bohr, in a `pcharge` file in the work dir). The
+    gradient is read from xtb's Turbomole-style `gradient` file (Hartree/Bohr) and converted. It includes the
+    force from the point charges on the atoms; `tests/test_xtb_gradient.py` checks that against finite
+    differences. Raises on any failure; never returns a placeholder.
+    """
+    if xtb_path() is None:
+        raise XtbUnavailableError(XTB_MISSING_MESSAGE)
+    n = len(symbols)
+    if n != len(coords_ang):
+        raise ValueError(f"{n} symbols but {len(coords_ang)} coordinates")
+    with tempfile.TemporaryDirectory(prefix="smeltery-xtb-") as wd_name:
+        wd = Path(wd_name)
+        lines = [str(n), ""]
+        lines += [f"{s:<3s} {x:16.10f} {y:16.10f} {z:16.10f}" for s, (x, y, z) in zip(symbols, coords_ang, strict=True)]
+        (wd / "mol.xyz").write_text("\n".join(lines) + "\n")
+        rows = list(point_charges_bohr)
+        if rows:
+            body = [str(len(rows))] + [f"{q:18.10f} {x:18.10f} {y:18.10f} {z:18.10f}" for q, x, y, z in rows]
+            (wd / "pcharge").write_text("\n".join(body) + "\n")
+        proc = subprocess.run(
+            [XTB, "mol.xyz", "--gfn", "2", "--chrg", str(charge), "--grad"],
+            cwd=wd,
+            env=_xtb_env(),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        gfile = wd / "gradient"
+        gtext = gfile.read_text() if gfile.exists() else ""
+    m = _XTB_ENERGY_RE.search(proc.stdout)
+    grad_rows = [
+        [float(v.replace("D", "e").replace("d", "e")) for v in mm.groups()]
+        for mm in (_XTB_GRADIENT_RE.match(line) for line in gtext.splitlines())
+        if mm
+    ]
+    # the file lists n coordinate rows, then n gradient rows; the coordinate rows carry an element symbol, so the
+    # numeric-only match above keeps just the gradient rows
+    if proc.returncode != 0 or m is None or len(grad_rows) != n:
+        raise RuntimeError(
+            f"xtb --grad exited {proc.returncode} without an energy and {n} gradient rows "
+            f"(got {len(grad_rows)}): {proc.stderr.strip()[:300]}"
+        )
+    return float(m.group(1)), np.asarray(grad_rows, dtype=float) * _BOHR_PER_ANG
+
+
 def _net_charge(smiles: str) -> int:
     mol = Chem.MolFromSmiles(smiles)
     if mol is None:
