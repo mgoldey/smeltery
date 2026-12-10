@@ -52,6 +52,9 @@ atom = 0
 from_atom = 1
 distance = 3.0
 
+[field_clash]
+enabled = false   # a toy site 3 A from an atom; these tests are about the pairing, not the clash
+
 [cut]
 keep = 1
 z = 2.0

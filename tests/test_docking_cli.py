@@ -56,6 +56,9 @@ n_poses = 3
 [pocket]
 file = "{POCKET}"
 
+[field_clash]
+enabled = false  # a toy ethanol pocket; a docked butanol pose can sit 0.5 A from a site. These tests are about docking
+
 [cut]
 keep = 1
 z = 2.0
@@ -93,7 +96,7 @@ def test_the_parent_is_docked_and_analogues_pair_to_its_docked_poses_exactly(tmp
             for a, p in plan.poses.scaffold_maps[cand.name]:
                 # the core is an exact copy of the DOCKED parent pose, even after the substituent was relaxed
                 assert np.array_equal(pose.coords_ang[a], parent.poses[i].coords_ang[p])
-    assert [e["stage"] for e in plan.stage_log] == ["docking", "poses", "pocket"]
+    assert [e["stage"] for e in plan.stage_log] == ["docking", "poses", "pocket", "field_clash"]
 
 
 def test_the_parent_poses_are_the_docked_ones_not_a_fresh_ensemble(tmp_path):
@@ -160,7 +163,14 @@ def test_end_to_end_with_every_gate_runs_records_each_stage_and_reproduces_the_p
     (path,) = out.glob("run-*.json")
     rec = json.loads(path.read_text())
     assert rec["input_digest"] == digest  # the plan and the run describe the same inputs
-    assert [e["stage"] for e in rec["results"]["stages"]] == ["docking", "poses", "pocket", "posebusters", "forcefield"]
+    assert [e["stage"] for e in rec["results"]["stages"]] == [
+        "docking",
+        "poses",
+        "pocket",
+        "field_clash",
+        "posebusters",
+        "forcefield",
+    ]
     assert [t["name"] for t in rec["tiers"]] == ["docking", "paired_poses", "forcefield", "field_interaction"]
     ddE = rec["results"]["paired_ddE"]
     assert set(ddE) == {"propanol", "butanol"}

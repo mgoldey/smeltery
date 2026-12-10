@@ -32,6 +32,12 @@ atom = 1
 from_atom = 2
 distance = 3.0
 
+# G10 is on by default. This scaffold's single toy site is placed from the parent's own pose, so an analogue embedded
+# on its own can land inside it; the gate is off here ONLY for that. Delete this table once [pocket] names a real
+# pocket, so poses that sit inside a charge are refused again.
+[field_clash]
+enabled = false
+
 [cut]
 keep = 1
 z = 2.0
