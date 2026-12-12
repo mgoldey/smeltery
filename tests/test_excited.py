@@ -9,10 +9,11 @@ from __future__ import annotations
 import json
 import math
 
+import numpy as np
 import pytest
 
 from smeltery import excited_record as er
-from smeltery.excited import ABSORPTION_MAX_RULE, QUANTITIES, ExcitedStates, Spectrum, absorption_max
+from smeltery.excited import ABSORPTION_MAX_RULE, GEOMETRY, QUANTITIES, ExcitedStates, Spectrum, absorption_max
 from smeltery.model import Candidate
 
 ferric = pytest.importorskip("ferric")
@@ -326,3 +327,56 @@ def test_solvated_tier_runs_and_moves_the_roots():
     vac, noneq, eq = s1(), s1(solvent="water"), s1(solvent="water", solvent_response="equilibrium")
     assert vac != noneq  # the solvated run moves S1
     assert noneq != eq  # the response dielectric is part of the answer
+
+
+# ---- geometry optimization -------------------------------------------------------------------------------------
+
+
+def test_geometry_optimization_is_part_of_the_tier_identity_and_absent_by_default():
+    plain = ExcitedStates(preset="cis-sto3g")
+    opt = ExcitedStates(preset="cis-sto3g", geometry_optimization="pbe-svp")
+    assert "geometry_optimization" not in plain.settings()
+    assert "geometry_optimization" not in plain.method_tier()  # every earlier record is unchanged
+    assert opt.settings()["geometry_optimization"] == "pbe-svp"
+    assert opt.method_tier()["geometry_optimization"] == "pbe-svp"
+    assert opt.method_tier()["id"] != plain.method_tier()["id"]
+    assert "+opt[pbe-svp]" in opt.method_tier()["id"]
+    assert plain.geometry_recipe() == GEOMETRY
+    assert "PBE/def2-SVP" in opt.geometry_recipe() and opt.geometry_recipe().startswith(GEOMETRY)
+    assert "geometry optimization" in opt.estimate_cost([])["basis"]
+
+
+def test_unknown_geometry_optimization_is_refused():
+    with pytest.raises(ValueError, match="geometry_optimization must be"):
+        ExcitedStates(preset="cis-sto3g", geometry_optimization="b3lyp-tzvp")
+
+
+@pytest.mark.skipif(not hasattr(ferric, "run_optimize"), reason="ferric without run_optimize")
+def test_geometry_optimization_relaxes_each_pose_and_leaves_the_input_poses_alone():
+    c = Candidate(name="x", smiles="C=O")
+    t = ExcitedStates(preset="cis-sto3g", n_roots=3, n_conformers=1, seed=7, geometry_optimization="pbe-svp")
+    t.run([c], {})
+    before, after = c.poses[0], t.optimized_poses["x"][0]
+    assert before.symbols == after.symbols
+    # the optimizer moved the atoms; the candidate's own poses are untouched
+    assert float(np.abs(before.coords_ang - after.coords_ang).max()) > 1e-3
+    assert t.spectra["x"][0].energies_eV
+    # C=O bond length at PBE/def2-SVP, in Angstrom
+    d = float(np.linalg.norm(after.coords_ang[0] - after.coords_ang[1]))
+    assert 1.18 < d < 1.26
+    plain = ExcitedStates(preset="cis-sto3g", n_roots=3, n_conformers=1, seed=7)
+    c2 = Candidate(name="x", smiles="C=O")
+    plain.run([c2], {})
+    assert plain.optimized_poses == {}
+    assert plain.spectra["x"][0].energies_eV != t.spectra["x"][0].energies_eV
+
+
+@pytest.mark.skipif(not hasattr(ferric, "run_optimize"), reason="ferric without run_optimize")
+def test_an_unconverged_optimization_is_refused_not_used(monkeypatch):
+    import smeltery.excited as ex
+
+    monkeypatch.setattr(ex, "OPTIMIZATION_MAX_STEPS", 1)
+    t = ExcitedStates(preset="cis-sto3g", n_roots=3, n_conformers=1, seed=7, geometry_optimization="pbe-svp")
+    with pytest.raises(ex.ExcitedStateError, match="did not converge|optimization failed"):
+        t.run([Candidate(name="x", smiles="CC(=O)N")], {})
+    assert "x" not in t.spectra

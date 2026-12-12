@@ -38,7 +38,7 @@ import math
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from .excited import ABSORPTION_MAX_RULE, GEOMETRY, QUANTITIES, ExcitedStates, Spectrum, ferric_version
+from .excited import ABSORPTION_MAX_RULE, QUANTITIES, ExcitedStates, Spectrum, ferric_version
 from .model import Candidate
 
 SCHEMA = "smeltery.excited/1"
@@ -150,7 +150,7 @@ def from_candidate(
         "net_charge": _net_charge(smiles),
         "method_tier": tier.method_tier(),
         "geometry": {
-            "source": GEOMETRY,
+            "source": tier.geometry_recipe(),
             "seed": tier.seed,
             "n_conformers_requested": tier.n_conformers,
             "n_conformers": len(spectra),

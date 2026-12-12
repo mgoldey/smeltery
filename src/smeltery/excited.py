@@ -59,6 +59,18 @@ GEOMETRY = (
     "unspecified acyclic double bonds (azo N=N, C=C, C=N) set to E"
 )
 
+#: Optional geometry refinement of each conformer before its spectrum is computed. "pbe-svp" is the recipe the
+#: calibration against measured dye spectra used: a vacuum PBE/def2-SVP optimization (ferric `run_optimize`). On the
+#: first twelve azo (dye, solvent) pairs of that calibration it cut the mean absolute error of the first bright
+#: root from 86 nm (MMFF94 geometries) to 38 nm; that is interim, small and uncertain, not a validated floor.
+GEOMETRY_OPTIMIZATIONS = ("none", "pbe-svp")
+GEOMETRY_OPTIMIZATION_STEP = (
+    "each conformer then optimized at PBE/def2-SVP in vacuum (ferric run_optimize, energy convergence 1e-5 Ha, "
+    "at most 150 steps); a conformer that does not converge is refused"
+)
+OPTIMIZATION_MAX_STEPS = 150
+OPTIMIZATION_E_CONV = 1e-5
+
 #: Per-pose quantities the tier writes, and their units.
 QUANTITIES: dict[str, str] = {
     "lambda_max_nm": "nm",
@@ -243,6 +255,10 @@ class ExcitedStates:
     #: energies at `temperature_K`; needs the conformers this tier embeds, which carry those energies).
     conformer_weighting: str = "uniform"
     temperature_K: float = 298.15
+    #: "none" (the conformers as embedded; the default, and what every earlier record is) or "pbe-svp" (each conformer
+    #: optimized at PBE/def2-SVP in vacuum first; see `GEOMETRY_OPTIMIZATIONS`). The optimized geometries are kept in
+    #: `optimized_poses`; a pose handed in by an upstream tier is optimized too, and left unchanged in `cand.poses`.
+    geometry_optimization: str = "none"
     #: ΔSCF only: the promotion HOMO-h -> LUMO+p as `(h, p)`; `(0, 0)` is HOMO -> LUMO.
     delta_scf_transition: tuple[int, int] = (0, 0)
     #: ΔSCF only: a mixed state closer than this to the ground state (eV) has collapsed and is refused.
@@ -254,6 +270,8 @@ class ExcitedStates:
     #: `{candidate name: [MMFF94 kcal/mol per pose]}` and the normalized Boltzmann weights (weighted only); by `run`.
     conformer_energies: dict[str, list[float]] = field(default_factory=dict)
     weights: dict[str, list[float]] = field(default_factory=dict)
+    #: `{candidate name: [optimized Pose per pose]}` when `geometry_optimization` is on; by `run`.
+    optimized_poses: dict[str, list[Pose]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.preset is not None and self.preset not in PRESETS:
@@ -277,6 +295,10 @@ class ExcitedStates:
         if self.conformer_weighting not in CONFORMER_WEIGHTINGS:
             raise ValueError(
                 f"conformer_weighting must be one of {CONFORMER_WEIGHTINGS}, got {self.conformer_weighting!r}"
+            )
+        if self.geometry_optimization not in GEOMETRY_OPTIMIZATIONS:
+            raise ValueError(
+                f"geometry_optimization must be one of {GEOMETRY_OPTIMIZATIONS}, got {self.geometry_optimization!r}"
             )
         if not self.temperature_K > 0:
             raise ValueError(f"temperature_K must be positive, got {self.temperature_K!r}")
@@ -317,8 +339,9 @@ class ExcitedStates:
             calc = "delta-scf[h-{}->l+{}]".format(*self.delta_scf_transition)
         solv = "" if self.solvent is None else f"+{self._solvent_tag()}"
         boltz = "" if self.conformer_weighting == "uniform" else f"+boltz[{self.temperature_K:g}K]"
+        opt = "" if self.geometry_optimization == "none" else f"+opt[{self.geometry_optimization}]"
         out = {
-            "id": f"{calc}-{fn}/{self.basis.lower()}{solv}{boltz}",
+            "id": f"{calc}-{fn}/{self.basis.lower()}{solv}{boltz}{opt}",
             "preset": self.preset,
             "method": self.method,
             "family": spec.family,
@@ -332,7 +355,15 @@ class ExcitedStates:
         }
         if self.conformer_weighting != "uniform":  # absent for the default, so every earlier record is unchanged
             out["conformers"] = {"weighting": self.conformer_weighting, "temperature_K": self.temperature_K}
+        if self.geometry_optimization != "none":  # likewise absent by default
+            out["geometry_optimization"] = self.geometry_optimization
         return out
+
+    def geometry_recipe(self) -> str:
+        """How the geometries behind a label were made: `GEOMETRY`, plus the optimization step when it is on."""
+        if self.geometry_optimization == "none":
+            return GEOMETRY
+        return f"{GEOMETRY}; {GEOMETRY_OPTIMIZATION_STEP}"
 
     def _solvent_tag(self) -> str:
         return f"pcm[{str(self.solvent).lower()},{self.solvent_response}]"
@@ -370,6 +401,8 @@ class ExcitedStates:
         if self.conformer_weighting != "uniform":
             out["conformer_weighting"] = self.conformer_weighting
             out["temperature_K"] = self.temperature_K
+        if self.geometry_optimization != "none":
+            out["geometry_optimization"] = self.geometry_optimization
         return out
 
     def produces(self) -> dict[str, str]:
@@ -389,6 +422,8 @@ class ExcitedStates:
             if self.spec.states == "state"
             else f"one SCF plus a {self.method} solve for {self.n_roots} roots"
         )
+        if self.geometry_optimization != "none":
+            work += " after a PBE/def2-SVP geometry optimization (minutes for a dye of 20 heavy atoms)"
         return {"quantity": "wall_time", "unit": "s", "predicted": None, "basis": f"unmeasured: {work} per conformer"}
 
     def run(self, candidates: list[Candidate], ctx: dict | None = None) -> None:
@@ -403,9 +438,14 @@ class ExcitedStates:
             weights = self._conformer_weights(cand, energies)
             charge = _net_charge(cand.smiles)
             self.delta_scf.pop(cand.name, None)
+            poses = list(cand.poses)
+            self.optimized_poses.pop(cand.name, None)
+            if self.geometry_optimization != "none":
+                poses = [self._optimize(ferric, p, charge, f"{cand.name} pose {i}") for i, p in enumerate(poses)]
+                self.optimized_poses[cand.name] = poses
             spectra = [
                 self._one(ferric, pose, bs, aux, charge, f"{cand.name} pose {i}", cand.name)
-                for i, pose in enumerate(cand.poses)
+                for i, pose in enumerate(poses)
             ]
             self.spectra[cand.name] = spectra
             self.weights.pop(cand.name, None)
@@ -435,6 +475,30 @@ class ExcitedStates:
             )
         return boltzmann_weights(energies, self.temperature_K)
 
+    def _optimize(self, ferric, pose: Pose, charge: int, label: str) -> Pose:
+        """`pose` relaxed at PBE/def2-SVP in vacuum. Refused, never returned half-relaxed, when it does not converge."""
+        excited_methods.ferric_feature(ferric, "run_optimize")
+        mol = ferric.Molecule.from_xyz_string(pose.to_xyz(label), charge=charge)
+        try:
+            res = ferric.run_optimize(
+                mol,
+                "def2-svp",
+                max_steps=OPTIMIZATION_MAX_STEPS,
+                e_conv=OPTIMIZATION_E_CONV,
+                method="scf",
+                xc="pbe",
+            )
+        except Exception as exc:  # noqa: BLE001 - name the conformer it failed on
+            raise ExcitedStateError(f"{label}: geometry optimization failed: {exc}") from exc
+        if not res.converged:
+            raise ExcitedStateError(
+                f"{label}: the PBE/def2-SVP geometry optimization did not converge in {OPTIMIZATION_MAX_STEPS} steps"
+            )
+        lines = res.mol().to_xyz_string().strip().splitlines()[2:]
+        symbols = tuple(ln.split()[0] for ln in lines)
+        coords = np.array([[float(x) for x in ln.split()[1:4]] for ln in lines])
+        return Pose(symbols, coords)
+
     def _one(self, ferric, pose: Pose, bs, aux, charge: int, label: str, cand_name: str | None = None) -> Spectrum:
         if self.method == "delta-scf":
             return self._delta_scf(ferric, pose, bs, charge, label, cand_name)
@@ -455,7 +519,7 @@ class ExcitedStates:
                     excited_methods.ferric_feature(ferric, "run_tddft", "kernel")
                     kw["kernel"] = self.spec.ferric_kernel
                 if self.solvent is not None:
-                    kw = {"solvent": self.solvent, "pcm_solvation": self.solvent_response}
+                    kw.update(solvent=self.solvent, pcm_solvation=self.solvent_response)
                     if self.solvent_optical_epsilon is not None:
                         kw["pcm_eps_optical"] = self.solvent_optical_epsilon
                 res = ferric.run_tddft(

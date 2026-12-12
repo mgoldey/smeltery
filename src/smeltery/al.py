@@ -742,6 +742,13 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     )
     exc.add_argument("--temperature-K", type=float, default=None, help="for --conformer-weighting mmff-boltzmann")
     exc.add_argument(
+        "--geometry-optimization",
+        choices=("none", "pbe-svp"),
+        default=None,
+        help="relax each conformer at PBE/def2-SVP in vacuum before its spectrum (default none: MMFF94 geometries; "
+        "costs minutes per molecule)",
+    )
+    exc.add_argument(
         "--cpu-h-per-molecule",
         type=float,
         default=None,
@@ -806,6 +813,7 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
                     ("n_roots", args.n_roots),
                     ("conformer_weighting", args.conformer_weighting),
                     ("temperature_K", args.temperature_K),
+                    ("geometry_optimization", args.geometry_optimization),
                 )
                 if v is not None
             }

@@ -117,6 +117,16 @@ def test_the_solvent_is_part_of_the_screens_identity():
     assert sol.identity()["method_tier"]["solvent"]["solvent"] == "water"
 
 
+def test_the_geometry_optimization_is_part_of_the_screens_identity_and_cache_key():
+    plain = ExcitedScreen(tier())
+    opt = ExcitedScreen(
+        ExcitedStates(preset="cis-sto3g", n_roots=3, n_conformers=1, seed=7, geometry_optimization="pbe-svp")
+    )
+    assert plain.identity() != opt.identity()
+    assert plain._key("C=O") != opt._key("C=O")  # noqa: SLF001 - the cache key is the contract under test
+    assert opt.identity()["settings"]["geometry_optimization"] == "pbe-svp"
+
+
 # ---- the loop ---------------------------------------------------------------------------------------------------
 
 
