@@ -40,14 +40,14 @@
 | `n_roots` | `6` |
 | `spin` | `singlet` |
 | `n_conformers` | `3` |
-| `conformer_weighting` | `uniform` (`mmff-boltzmann` is opt-in; `temperature_K` = 298.15 with it) |
-| `geometry_optimization` | `none` (`pbe-svp` is opt-in: each conformer relaxed at PBE/def2-SVP in vacuum first; a conformer that does not converge in 150 steps is refused, and the tier id gains `+opt[pbe-svp]`) |
 | `seed` | `61453` |
 | `window_nm` | `[250.0, 1000.0]` |
 | `f_bright` | `0.01` |
 | `solvent` | `None` |
 | `delta_scf_transition` | `[0, 0]` |
 | `delta_scf_collapse_eV` | `0.05` |
+
+Three opt-in settings are absent from `settings()` (and so from every earlier record and cache key) until they are set: `conformer_weighting` (`mmff-boltzmann`, with `temperature_K`, default 298.15), and `geometry_optimization` (`pbe-svp`: each conformer relaxed at PBE/def2-SVP in vacuum first; a conformer that does not converge in 150 steps is refused). Each adds a suffix to the tier id (`+boltz[...]`, `+opt[pbe-svp]`).
 
 A `preset` (`cis-sto3g`, `tda-b3lyp-svp`, `tda-pbe0-svp`, `tda-camb3lyp-svp`, `bse-tda-svp`, `bse-svp`, `rpa-svp`, `drpa-svp`, `delta-scf-hf-sto3g`, `delta-scf-b3lyp-svp`) fills method, functional, basis and auxbasis; explicit fields override it. `functional=None` runs CIS/TDHF on an RHF reference; `cis`, `rpa`, `drpa`, `bse-tda` and `bse` take no functional. `delta_scf_transition=(h, p)` promotes HOMO−h → LUMO+p (`delta-scf` only), and a mixed state within `delta_scf_collapse_eV` of the ground state is refused as collapsed. `delta-scf` uses no auxiliary basis.
 
