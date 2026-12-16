@@ -12,11 +12,13 @@ records into bias / MAE / RMSE / rank correlation against experiment.
 It was running in a cloud container that is reclaimed whenever the session is
 idle, so it kept dying. It is resumable, so a machine that stays on can finish it.
 
-## State at handoff
+## State
 
-- `data/calib2.jsonl`: 29 finished records, 14 of the 29 (dye, solvent) pairs with
-  at most 28 heavy atoms complete (both geometries). 15 pairs remain, all 27 or
-  28 heavy atoms.
+- `data/calib2.jsonl`: all 29 (dye, solvent) pairs with at most 28 heavy atoms are
+  complete on both geometries (13 distinct dyes). The 15 pairs left at handoff were
+  finished on a 12-core local machine on 2026-12-16 (about 4.3 min per spectrum).
+  The file also keeps the failed attempts (records with an `error` field: memory
+  budget too small); `calib_stats.py` ignores them.
 - `data/geoms/*.xyz`: the PBE-optimized geometries already computed (named by the
   first 12 hex digits of the SHA-1 of the SMILES). Keep them; they take 20-40 min each.
 - `data/azo_pairs.json`: the 77 (dye, solvent) pairs of the azo subset of the
@@ -40,6 +42,14 @@ Python 3.11 or 3.12 (Smeltery requires `>=3.11,<3.13`), 4+ cores, about 8 GB fre
 The records here were made with ferric 0.1.0rc14, Python 3.12.3 and RDKit
 2026.9.3 on 4 cores. Use the same ferric release; a different one may shift
 energies slightly.
+
+Pin RDKit too: the lock resolves RDKit 2026.3.6, whose MMFF conformer differs
+enough that `--check` fails (0.023 eV). With `rdkit==2026.9.3` installed the check
+reproduces the stored record exactly, and on a cached PBE geometry ferric
+reproduces it to 2e-10 eV, so the MMFF conformer is the only source of drift.
+
+The 28-heavy-atom spectra need about 8.3 GB for TDA with PCM. If ferric's default
+budget (taken from free memory) is lower, set `FERRIC_MEM_BUDGET_GB` (11 worked).
 
 ## Run
 
@@ -73,16 +83,36 @@ Band definitions it reports: `S1`, the first root with oscillator strength
 >= 0.1, the brightest root, and the brightest root below 700 nm. The first
 bright root is the one I would use.
 
-## Results so far (cap 24: 10 pairs, only 6 distinct dyes, 22-24 heavy atoms)
+## Results (all 29 pairs, 13 dyes, 22-28 heavy atoms)
+
+Per (dye, solvent) pair, `python calib_stats.py 28`:
 
 | geometry | band | bias nm | MAE | RMSE | worst | rho |
 |---|---|---|---|---|---|---|
-| mmff | first f>=0.1 | -17 | 61 | 76 | 147 | -0.15 |
-| pbe-opt | first f>=0.1 | +35 | 40 | 47 | 77 | +0.31 |
+| mmff | first f>=0.1 | -99 | 114 | 130 | 225 | +0.22 |
+| pbe-opt | S1 | +28 | 34 | 43 | 88 | +0.39 |
+| pbe-opt | first f>=0.1 | +5 | 32 | 39 | 88 | +0.67 |
+| pbe-opt | brightest | -31 | 53 | 57 | 97 | +0.54 |
 
-Optimized geometries roughly halve the error; ranking is still poor. Four of
-the ten pairs are one dye in four solvents, so there are about six independent
-points.
+Several dyes appear in up to seven solvents, and the solvent spread of the
+computed values is small (under 10 nm per dye), so the pairs are not independent.
+Averaged over solvents, one point per dye:
+
+| geometry | band | dyes | bias nm | MAE | rho | permutation p |
+|---|---|---|---|---|---|---|
+| pbe-opt | first f>=0.1 | 13 | +7 | 31 | +0.60 | 0.018 |
+| mmff | first f>=0.1 | 13 | -94 | 111 | -0.02 | 0.53 |
+
+So with a PBE-optimized geometry and the first bright root, the tier is roughly
+unbiased with about 30 nm mean error, and ranks these dyes better than chance.
+On the MMFF conformer it is not usable (about 100 nm too blue, no ranking).
+The earlier interim cap-24 numbers (pbe-opt MAE 40, rho +0.31 on 6 dyes) were
+from the hardest part of the set.
+
+The two sulfonated quinolone azo dyes, flagged below as possible tautomer cases,
+came out at +7 nm and -38 nm (solvent-averaged), so they are not outliers here.
+The worst pairs are a 24-heavy-atom acetyl/anilino azo dye (+56 to +77 nm in
+every solvent) and one 28-heavy-atom naphthyl dye in DMSO (+88 nm).
 
 ## Caveats to keep in mind when reading new results
 
@@ -94,4 +124,5 @@ points.
 - Solvent enters only through the PCM response, with a vacuum geometry and no
   vibronic band shape; the computed value is a vertical excitation compared with
   an experimental band maximum.
-- The statistics are from a small, narrow sample and are interim.
+- 13 dyes is a small sample, all azo, 22-28 heavy atoms; the error and the
+  ranking may not carry over to other chromophore classes or sizes.

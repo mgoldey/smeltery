@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 cap = int(sys.argv[1])
 EV = 1239.841984
 rs = [json.loads(ln) for ln in open(HERE + "/data/calib2.jsonl")]
-rs = [r for r in rs if r["heavy"] <= cap]
+rs = [r for r in rs if r["heavy"] <= cap and "error" not in r]  # failed attempts are retried, not scored
 by = {}
 for r in rs:
     by.setdefault((r["smiles"], r["solvent"]), {})[r["geometry"]] = r
