@@ -1,0 +1,1080 @@
+[
+ {
+  "smiles": "CC(=O)Nc1ccc(S(=O)(=O)O)c(N=Nc2c(O)c3ccccc3n(C)c2=O)c1",
+  "solvent": "acetone",
+  "exp_nm": 425.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1433"
+  ]
+ },
+ {
+  "smiles": "CC(=O)Nc1ccc(S(=O)(=O)O)c(N=Nc2c(O)c3ccccc3n(C)c2=O)c1",
+  "solvent": "dichloromethane",
+  "exp_nm": 435.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1401"
+  ]
+ },
+ {
+  "smiles": "CC(=O)Nc1ccc(S(=O)(=O)O)c(N=Nc2c(O)c3ccccc3n(C)c2=O)c1",
+  "solvent": "dmso",
+  "exp_nm": 428.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1441"
+  ]
+ },
+ {
+  "smiles": "CC(=O)Nc1ccc(S(=O)(=O)O)c(N=Nc2c(O)c3ccccc3n(C)c2=O)c1",
+  "solvent": "methanol",
+  "exp_nm": 423.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1425"
+  ]
+ },
+ {
+  "smiles": "CC(=O)Nc1ccc(S(=O)(=O)O)c(N=Nc2c(O)c3ccccc3n(C)c2=O)c1",
+  "solvent": "thf",
+  "exp_nm": 435.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1409"
+  ]
+ },
+ {
+  "smiles": "CC(=O)Nc1ccc(S(=O)(=O)O)c(N=Nc2c(O)c3ccccc3n(C)c2=O)c1",
+  "solvent": "toluene",
+  "exp_nm": 437.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1393"
+  ]
+ },
+ {
+  "smiles": "CC(=O)Nc1ccc(S(=O)(=O)O)c(N=Nc2c(O)c3ccccc3n(C)c2=O)c1",
+  "solvent": "water",
+  "exp_nm": 417.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1449"
+  ]
+ },
+ {
+  "smiles": "CC(=O)c1ccc(N=Nc2ccc(Nc3ccccc3)cc2)cc1",
+  "solvent": "dichloromethane",
+  "exp_nm": 432.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 24,
+  "refs": [
+   "10.1016/j.molstruc.2015.07.010"
+  ],
+  "tags": [
+   "13449"
+  ]
+ },
+ {
+  "smiles": "CC(=O)c1ccc(N=Nc2ccc(Nc3ccccc3)cc2)cc1",
+  "solvent": "dmso",
+  "exp_nm": 459.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 24,
+  "refs": [
+   "10.1016/j.molstruc.2015.07.010"
+  ],
+  "tags": [
+   "13445"
+  ]
+ },
+ {
+  "smiles": "CC(=O)c1ccc(N=Nc2ccc(Nc3ccccc3)cc2)cc1",
+  "solvent": "methanol",
+  "exp_nm": 443.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 24,
+  "refs": [
+   "10.1016/j.molstruc.2015.07.010"
+  ],
+  "tags": [
+   "13448"
+  ]
+ },
+ {
+  "smiles": "CC(=O)c1ccc(N=Nc2ccc(Nc3ccccc3)cc2)cc1",
+  "solvent": "thf",
+  "exp_nm": 438.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 24,
+  "refs": [
+   "10.1016/j.molstruc.2015.07.010"
+  ],
+  "tags": [
+   "13450"
+  ]
+ },
+ {
+  "smiles": "CC(=O)c1ccc(N=Nc2ccc(Nc3ccccc3)cc2)cc1",
+  "solvent": "toluene",
+  "exp_nm": 429.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 24,
+  "refs": [
+   "10.1016/j.molstruc.2015.07.010"
+  ],
+  "tags": [
+   "13453"
+  ]
+ },
+ {
+  "smiles": "CCN(CC)c1cc(NC(C)=O)c(N=Nc2cc3c(=O)[nH][nH]c(=O)c3cc2[N+](=O)[O-])cc1OC",
+  "solvent": "dmso",
+  "exp_nm": 553.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 34,
+  "refs": [
+   "10.1016/j.dyepig.2014.12.019"
+  ],
+  "tags": [
+   "11885"
+  ]
+ },
+ {
+  "smiles": "CCN(CC)c1cc(NC(C)=O)c(N=Nc2ccc3c(=O)[nH][nH]c(=O)c3c2[N+](=O)[O-])cc1OC",
+  "solvent": "dmso",
+  "exp_nm": 550.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 34,
+  "refs": [
+   "10.1016/j.dyepig.2014.12.019"
+  ],
+  "tags": [
+   "11888"
+  ]
+ },
+ {
+  "smiles": "CCN(CC)c1ccc(N=Nc2cc3c(=O)[nH][nH]c(=O)c3cc2[N+](=O)[O-])c(NC(C)=O)c1",
+  "solvent": "dmso",
+  "exp_nm": 519.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 32,
+  "refs": [
+   "10.1016/j.dyepig.2014.12.019"
+  ],
+  "tags": [
+   "11879"
+  ]
+ },
+ {
+  "smiles": "CCN(CC)c1ccc(N=Nc2cc3c(=O)[nH][nH]c(=O)c3cc2[N+](=O)[O-])cc1",
+  "solvent": "dmso",
+  "exp_nm": 514.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 28,
+  "refs": [
+   "10.1016/j.dyepig.2014.12.019"
+  ],
+  "tags": [
+   "11873"
+  ]
+ },
+ {
+  "smiles": "CCN(CC)c1ccc(N=Nc2ccc3c(=O)[nH][nH]c(=O)c3c2[N+](=O)[O-])c(NC(C)=O)c1",
+  "solvent": "dmso",
+  "exp_nm": 523.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 32,
+  "refs": [
+   "10.1016/j.dyepig.2014.12.019"
+  ],
+  "tags": [
+   "11882"
+  ]
+ },
+ {
+  "smiles": "CCN(CC)c1ccc(N=Nc2ccc3c(=O)[nH][nH]c(=O)c3c2[N+](=O)[O-])cc1",
+  "solvent": "dmso",
+  "exp_nm": 499.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 28,
+  "refs": [
+   "10.1016/j.dyepig.2014.12.019"
+  ],
+  "tags": [
+   "11876"
+  ]
+ },
+ {
+  "smiles": "CCN(CC)c1ccc(N=Nc2nc3ccc(Br)cc3s2)cc1",
+  "solvent": "dichloromethane",
+  "exp_nm": 518.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 23,
+  "refs": [
+   "10.1016/j.snb.2017.12.097"
+  ],
+  "tags": [
+   "13842"
+  ]
+ },
+ {
+  "smiles": "CCN(CC)c1ccc(N=Nc2nc3ccc(OC)cc3s2)cc1",
+  "solvent": "dichloromethane",
+  "exp_nm": 517.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 24,
+  "refs": [
+   "10.1016/j.snb.2017.12.097"
+  ],
+  "tags": [
+   "13838"
+  ]
+ },
+ {
+  "smiles": "CCN(CC)c1ccc(N=Nc2nc3ccc([N+](=O)[O-])cc3s2)cc1",
+  "solvent": "dichloromethane",
+  "exp_nm": 549.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 25,
+  "refs": [
+   "10.1016/j.snb.2017.12.097"
+  ],
+  "tags": [
+   "13840"
+  ]
+ },
+ {
+  "smiles": "CCOC(=O)c1ccc2nc(N=Nc3ccc(N(CC)CC)cc3)sc2c1",
+  "solvent": "dichloromethane",
+  "exp_nm": 526.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 27,
+  "refs": [
+   "10.1016/j.snb.2017.12.097"
+  ],
+  "tags": [
+   "13844"
+  ]
+ },
+ {
+  "smiles": "CN(CCO)c1ccc(N=Nc2ccc([N+](=O)[O-])cc2)cc1",
+  "solvent": "methanol",
+  "exp_nm": 487.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 22,
+  "refs": [
+   "10.1021/jp076026v"
+  ],
+  "tags": [
+   "2264"
+  ]
+ },
+ {
+  "smiles": "COc1ccc(N=Nc2c(O)c3ccccc3n(C)c2=O)c(S(=O)(=O)O)c1",
+  "solvent": "acetone",
+  "exp_nm": 451.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 27,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1431"
+  ]
+ },
+ {
+  "smiles": "COc1ccc(N=Nc2c(O)c3ccccc3n(C)c2=O)c(S(=O)(=O)O)c1",
+  "solvent": "dichloromethane",
+  "exp_nm": 451.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 27,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1399"
+  ]
+ },
+ {
+  "smiles": "COc1ccc(N=Nc2c(O)c3ccccc3n(C)c2=O)c(S(=O)(=O)O)c1",
+  "solvent": "dmso",
+  "exp_nm": 447.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 27,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1439"
+  ]
+ },
+ {
+  "smiles": "COc1ccc(N=Nc2c(O)c3ccccc3n(C)c2=O)c(S(=O)(=O)O)c1",
+  "solvent": "methanol",
+  "exp_nm": 448.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 27,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1423"
+  ]
+ },
+ {
+  "smiles": "COc1ccc(N=Nc2c(O)c3ccccc3n(C)c2=O)c(S(=O)(=O)O)c1",
+  "solvent": "thf",
+  "exp_nm": 449.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 27,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1407"
+  ]
+ },
+ {
+  "smiles": "COc1ccc(N=Nc2c(O)c3ccccc3n(C)c2=O)c(S(=O)(=O)O)c1",
+  "solvent": "toluene",
+  "exp_nm": 449.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 27,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1391"
+  ]
+ },
+ {
+  "smiles": "COc1ccc(N=Nc2c(O)c3ccccc3n(C)c2=O)c(S(=O)(=O)O)c1",
+  "solvent": "water",
+  "exp_nm": 447.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 27,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1447"
+  ]
+ },
+ {
+  "smiles": "COc1ccc2nc(N=Nc3ccc(N(C)C)cc3)sc2c1",
+  "solvent": "dichloromethane",
+  "exp_nm": 506.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 22,
+  "refs": [
+   "10.1016/j.snb.2017.12.097"
+  ],
+  "tags": [
+   "13836"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2C(=O)O)c(O)c2ccccc21",
+  "solvent": "acetone",
+  "exp_nm": 407.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 28,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1434"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2C(=O)O)c(O)c2ccccc21",
+  "solvent": "dichloromethane",
+  "exp_nm": 420.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 28,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1402"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2C(=O)O)c(O)c2ccccc21",
+  "solvent": "dmso",
+  "exp_nm": 417.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 28,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1442"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2C(=O)O)c(O)c2ccccc21",
+  "solvent": "methanol",
+  "exp_nm": 406.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 28,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1426"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2C(=O)O)c(O)c2ccccc21",
+  "solvent": "thf",
+  "exp_nm": 408.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 28,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1410"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2C(=O)O)c(O)c2ccccc21",
+  "solvent": "toluene",
+  "exp_nm": 421.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 28,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1394"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2C(=O)O)c(O)c2ccccc21",
+  "solvent": "water",
+  "exp_nm": 421.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 28,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1450"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2S(=O)(=O)O)c(O)c2ccccc21",
+  "solvent": "acetone",
+  "exp_nm": 421.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1432"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2S(=O)(=O)O)c(O)c2ccccc21",
+  "solvent": "dichloromethane",
+  "exp_nm": 415.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1400"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2S(=O)(=O)O)c(O)c2ccccc21",
+  "solvent": "dmso",
+  "exp_nm": 419.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1440"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2S(=O)(=O)O)c(O)c2ccccc21",
+  "solvent": "methanol",
+  "exp_nm": 422.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1424"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2S(=O)(=O)O)c(O)c2ccccc21",
+  "solvent": "thf",
+  "exp_nm": 428.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1408"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2S(=O)(=O)O)c(O)c2ccccc21",
+  "solvent": "toluene",
+  "exp_nm": 430.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1392"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2S(=O)(=O)O)c(O)c2ccccc21",
+  "solvent": "water",
+  "exp_nm": 413.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1448"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(N=Nc3ccc(S(=O)(=O)O)cc3)cc2)c(O)c2ccccc21",
+  "solvent": "acetone",
+  "exp_nm": 453.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 33,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1430"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(N=Nc3ccc(S(=O)(=O)O)cc3)cc2)c(O)c2ccccc21",
+  "solvent": "dichloromethane",
+  "exp_nm": 457.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 33,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1398"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(N=Nc3ccc(S(=O)(=O)O)cc3)cc2)c(O)c2ccccc21",
+  "solvent": "dmso",
+  "exp_nm": 460.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 33,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1438"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(N=Nc3ccc(S(=O)(=O)O)cc3)cc2)c(O)c2ccccc21",
+  "solvent": "methanol",
+  "exp_nm": 452.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 33,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1422"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(N=Nc3ccc(S(=O)(=O)O)cc3)cc2)c(O)c2ccccc21",
+  "solvent": "thf",
+  "exp_nm": 454.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 33,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1406"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(N=Nc3ccc(S(=O)(=O)O)cc3)cc2)c(O)c2ccccc21",
+  "solvent": "toluene",
+  "exp_nm": 458.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 33,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1390"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(N=Nc3ccc(S(=O)(=O)O)cc3)cc2)c(O)c2ccccc21",
+  "solvent": "water",
+  "exp_nm": 447.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 33,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1446"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccc([N+](=O)[O-])cc3S(=O)(=O)O)cc2)c(O)c2ccccc21",
+  "solvent": "acetone",
+  "exp_nm": 483.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 35,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1428"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccc([N+](=O)[O-])cc3S(=O)(=O)O)cc2)c(O)c2ccccc21",
+  "solvent": "dichloromethane",
+  "exp_nm": 487.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 35,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1396"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccc([N+](=O)[O-])cc3S(=O)(=O)O)cc2)c(O)c2ccccc21",
+  "solvent": "dmso",
+  "exp_nm": 487.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 35,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1436"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccc([N+](=O)[O-])cc3S(=O)(=O)O)cc2)c(O)c2ccccc21",
+  "solvent": "methanol",
+  "exp_nm": 475.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 35,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1420"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccc([N+](=O)[O-])cc3S(=O)(=O)O)cc2)c(O)c2ccccc21",
+  "solvent": "thf",
+  "exp_nm": 490.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 35,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1404"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccc([N+](=O)[O-])cc3S(=O)(=O)O)cc2)c(O)c2ccccc21",
+  "solvent": "toluene",
+  "exp_nm": 486.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 35,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1388"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccc([N+](=O)[O-])cc3S(=O)(=O)O)cc2)c(O)c2ccccc21",
+  "solvent": "water",
+  "exp_nm": 476.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 35,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1444"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccccc3)c(S(=O)(=O)O)c2)c(O)c2ccccc21",
+  "solvent": "acetone",
+  "exp_nm": 407.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 32,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1429"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccccc3)c(S(=O)(=O)O)c2)c(O)c2ccccc21",
+  "solvent": "dichloromethane",
+  "exp_nm": 415.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 32,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1397"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccccc3)c(S(=O)(=O)O)c2)c(O)c2ccccc21",
+  "solvent": "dmso",
+  "exp_nm": 396.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 32,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1437"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccccc3)c(S(=O)(=O)O)c2)c(O)c2ccccc21",
+  "solvent": "methanol",
+  "exp_nm": 400.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 32,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1421"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccccc3)c(S(=O)(=O)O)c2)c(O)c2ccccc21",
+  "solvent": "thf",
+  "exp_nm": 412.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 32,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1405"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccccc3)c(S(=O)(=O)O)c2)c(O)c2ccccc21",
+  "solvent": "toluene",
+  "exp_nm": 414.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 32,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1389"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(Nc3ccccc3)c(S(=O)(=O)O)c2)c(O)c2ccccc21",
+  "solvent": "water",
+  "exp_nm": 385.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 32,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1445"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(S(=O)(=O)O)c3ccccc23)c(O)c2ccccc21",
+  "solvent": "acetone",
+  "exp_nm": 465.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1435"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(S(=O)(=O)O)c3ccccc23)c(O)c2ccccc21",
+  "solvent": "dichloromethane",
+  "exp_nm": 467.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1403"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(S(=O)(=O)O)c3ccccc23)c(O)c2ccccc21",
+  "solvent": "dmso",
+  "exp_nm": 470.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1443"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(S(=O)(=O)O)c3ccccc23)c(O)c2ccccc21",
+  "solvent": "methanol",
+  "exp_nm": 468.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1427"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(S(=O)(=O)O)c3ccccc23)c(O)c2ccccc21",
+  "solvent": "thf",
+  "exp_nm": 467.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1411"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(S(=O)(=O)O)c3ccccc23)c(O)c2ccccc21",
+  "solvent": "toluene",
+  "exp_nm": 469.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1395"
+  ]
+ },
+ {
+  "smiles": "Cn1c(=O)c(N=Nc2ccc(S(=O)(=O)O)c3ccccc23)c(O)c2ccccc21",
+  "solvent": "water",
+  "exp_nm": 456.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 29,
+  "refs": [
+   "10.1016/j.dyepig.2019.04.028"
+  ],
+  "tags": [
+   "1451"
+  ]
+ },
+ {
+  "smiles": "OCc1cc(N=Nc2ccc(-c3c4ccccc4cc4ccccc34)cc2F)ccc1O",
+  "solvent": "dmso",
+  "exp_nm": 405.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 32,
+  "refs": [
+   "10.1016/j.tetlet.2014.07.120"
+  ],
+  "tags": [
+   "9722"
+  ]
+ },
+ {
+  "smiles": "OCc1cc(N=Nc2ccc(-c3ccc4ccccc4c3)cc2F)ccc1O",
+  "solvent": "dmso",
+  "exp_nm": 392.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 28,
+  "refs": [
+   "10.1016/j.tetlet.2014.07.120"
+  ],
+  "tags": [
+   "9721"
+  ]
+ },
+ {
+  "smiles": "OCc1cc(N=Nc2ccc(-c3cccs3)cc2F)ccc1O",
+  "solvent": "dmso",
+  "exp_nm": 399.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 23,
+  "refs": [
+   "10.1016/j.tetlet.2014.07.120"
+  ],
+  "tags": [
+   "9720"
+  ]
+ },
+ {
+  "smiles": "OCc1cc(N=Nc2ccc(C#Cc3ccc4ccc5cccc6ccc3c4c56)cc2F)ccc1O",
+  "solvent": "dmso",
+  "exp_nm": 408.0,
+  "n_reports": 1,
+  "spread_nm": 0.0,
+  "heavy": 36,
+  "refs": [
+   "10.1016/j.tetlet.2014.07.120"
+  ],
+  "tags": [
+   "9723"
+  ]
+ }
+]
