@@ -59,6 +59,18 @@ GEOMETRY = (
     "unspecified acyclic double bonds (azo N=N, C=C, C=N) set to E"
 )
 
+#: Optional geometry refinement of each conformer before its spectrum is computed. "pbe-svp" is the recipe the
+#: calibration against measured dye spectra used: a vacuum PBE/def2-SVP optimization (ferric `run_optimize`). On the
+#: first twelve azo (dye, solvent) pairs of that calibration it cut the mean absolute error of the first bright
+#: root from 86 nm (MMFF94 geometries) to 38 nm; that is interim, small and uncertain, not a validated floor.
+GEOMETRY_OPTIMIZATIONS = ("none", "pbe-svp")
+GEOMETRY_OPTIMIZATION_STEP = (
+    "each conformer then optimized at PBE/def2-SVP in vacuum (ferric run_optimize, energy convergence 1e-5 Ha, "
+    "at most 150 steps); a conformer that does not converge is refused"
+)
+OPTIMIZATION_MAX_STEPS = 150
+OPTIMIZATION_E_CONV = 1e-5
+
 #: Per-pose quantities the tier writes, and their units.
 QUANTITIES: dict[str, str] = {
     "lambda_max_nm": "nm",
@@ -159,6 +171,14 @@ def _default_unspecified_double_bonds_to_e(mol) -> int:
 def conformers(smiles: str, n: int, seed: int, prune_rms_ang: float = 0.5) -> list[Pose]:
     """Up to `n` ETKDG + MMFF conformers (heavy-atom RMS-pruned), in `gates.mol_with_h` atom order. Deterministic in
     `seed`. Fewer than `n` come back when pruning merges them (a rigid dye has few distinct conformers)."""
+    return conformers_with_energies(smiles, n, seed, prune_rms_ang)[0]
+
+
+def conformers_with_energies(
+    smiles: str, n: int, seed: int, prune_rms_ang: float = 0.5
+) -> tuple[list[Pose], list[float] | None]:
+    """`conformers` and each one's MMFF94 energy (kcal/mol), in the same order; None for the energies when MMFF has no
+    parameters for the molecule (the geometries are then ETKDG's, unoptimized)."""
     from rdkit.Chem import AllChem
 
     from .gates import mol_with_h
@@ -174,12 +194,28 @@ def conformers(smiles: str, n: int, seed: int, prune_rms_ang: float = 0.5) -> li
     ids = list(AllChem.EmbedMultipleConfs(mol, numConfs=int(n), params=params))
     if not ids:
         raise ExcitedStateError(f"ETKDG could not embed {smiles!r}")
+    energies: list[float] | None = None
     try:
-        AllChem.MMFFOptimizeMoleculeConfs(mol, maxIters=2000)
+        out = AllChem.MMFFOptimizeMoleculeConfs(mol, maxIters=2000)
+        energies = [float(e) for _, e in out]
     except Exception:  # noqa: BLE001 - no MMFF parameters: the ETKDG geometry is kept, as structure.from_smiles does
         pass
     symbols = tuple(a.GetSymbol() for a in mol.GetAtoms())
-    return [Pose(symbols, np.asarray(mol.GetConformer(i).GetPositions(), dtype=float)) for i in ids]
+    poses = [Pose(symbols, np.asarray(mol.GetConformer(i).GetPositions(), dtype=float)) for i in ids]
+    return poses, energies if energies is not None and len(energies) == len(poses) else None
+
+
+#: kcal/mol per kelvin (the molar gas constant), for the Boltzmann weights of MMFF energies.
+KCAL_PER_MOL_K = 0.0019872041
+CONFORMER_WEIGHTINGS = ("uniform", "mmff-boltzmann")
+
+
+def boltzmann_weights(energies_kcal: list[float], temperature_K: float) -> list[float]:
+    """Normalized Boltzmann weights exp(-(E_i - E_min) / kT) of conformer energies (kcal/mol)."""
+    e0 = min(energies_kcal)
+    w = [math.exp(-(e - e0) / (KCAL_PER_MOL_K * temperature_K)) for e in energies_kcal]
+    z = sum(w)
+    return [x / z for x in w]
 
 
 def _net_charge(smiles: str) -> int:
@@ -214,6 +250,15 @@ class ExcitedStates:
     solvent_response: str = "nonequilibrium"
     #: n^2 of a solvent given as a number (named solvents use ferric's table).
     solvent_optical_epsilon: float | None = None
+    #: How the conformers of one molecule are combined into its label: "uniform" (each counts once; the default, and
+    #: what every earlier record is) or "mmff-boltzmann" (weights exp(-(E - Emin)/kT) of the conformers' MMFF94
+    #: energies at `temperature_K`; needs the conformers this tier embeds, which carry those energies).
+    conformer_weighting: str = "uniform"
+    temperature_K: float = 298.15
+    #: "none" (the conformers as embedded; the default, and what every earlier record is) or "pbe-svp" (each conformer
+    #: optimized at PBE/def2-SVP in vacuum first; see `GEOMETRY_OPTIMIZATIONS`). The optimized geometries are kept in
+    #: `optimized_poses`; a pose handed in by an upstream tier is optimized too, and left unchanged in `cand.poses`.
+    geometry_optimization: str = "none"
     #: ΔSCF only: the promotion HOMO-h -> LUMO+p as `(h, p)`; `(0, 0)` is HOMO -> LUMO.
     delta_scf_transition: tuple[int, int] = (0, 0)
     #: ΔSCF only: a mixed state closer than this to the ground state (eV) has collapsed and is refused.
@@ -222,6 +267,11 @@ class ExcitedStates:
     spectra: dict[str, list[Spectrum]] = field(default_factory=dict)
     #: ΔSCF only: `{candidate name: [{E0_Ha, E_mixed_Ha, E_triplet_Ha, S1_eV, T1_eV} per pose]}`, filled by `run`.
     delta_scf: dict[str, list[dict]] = field(default_factory=dict)
+    #: `{candidate name: [MMFF94 kcal/mol per pose]}` and the normalized Boltzmann weights (weighted only); by `run`.
+    conformer_energies: dict[str, list[float]] = field(default_factory=dict)
+    weights: dict[str, list[float]] = field(default_factory=dict)
+    #: `{candidate name: [optimized Pose per pose]}` when `geometry_optimization` is on; by `run`.
+    optimized_poses: dict[str, list[Pose]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.preset is not None and self.preset not in PRESETS:
@@ -242,6 +292,18 @@ class ExcitedStates:
             raise ValueError(f"{self.method} needs a functional")
         if self.n_roots < 1 or self.n_conformers < 1:
             raise ValueError("n_roots and n_conformers must be positive")
+        if self.conformer_weighting not in CONFORMER_WEIGHTINGS:
+            raise ValueError(
+                f"conformer_weighting must be one of {CONFORMER_WEIGHTINGS}, got {self.conformer_weighting!r}"
+            )
+        if self.geometry_optimization not in GEOMETRY_OPTIMIZATIONS:
+            raise ValueError(
+                f"geometry_optimization must be one of {GEOMETRY_OPTIMIZATIONS}, got {self.geometry_optimization!r}"
+            )
+        if not self.temperature_K > 0:
+            raise ValueError(f"temperature_K must be positive, got {self.temperature_K!r}")
+        if self.conformer_weighting == "uniform" and self.temperature_K != 298.15:
+            raise ValueError("temperature_K only matters with conformer_weighting='mmff-boltzmann'")
         h, p = self.delta_scf_transition
         if int(h) < 0 or int(p) < 0:
             raise ValueError("delta_scf_transition is (h, p) for HOMO-h -> LUMO+p, both >= 0")
@@ -276,8 +338,10 @@ class ExcitedStates:
         if spec.name == "delta-scf" and self.delta_scf_transition != (0, 0):
             calc = "delta-scf[h-{}->l+{}]".format(*self.delta_scf_transition)
         solv = "" if self.solvent is None else f"+{self._solvent_tag()}"
-        return {
-            "id": f"{calc}-{fn}/{self.basis.lower()}{solv}",
+        boltz = "" if self.conformer_weighting == "uniform" else f"+boltz[{self.temperature_K:g}K]"
+        opt = "" if self.geometry_optimization == "none" else f"+opt[{self.geometry_optimization}]"
+        out = {
+            "id": f"{calc}-{fn}/{self.basis.lower()}{solv}{boltz}{opt}",
             "preset": self.preset,
             "method": self.method,
             "family": spec.family,
@@ -289,6 +353,17 @@ class ExcitedStates:
             "transition": list(self.delta_scf_transition) if spec.name == "delta-scf" else None,
             "solvent": self._solvent_record(),
         }
+        if self.conformer_weighting != "uniform":  # absent for the default, so every earlier record is unchanged
+            out["conformers"] = {"weighting": self.conformer_weighting, "temperature_K": self.temperature_K}
+        if self.geometry_optimization != "none":  # likewise absent by default
+            out["geometry_optimization"] = self.geometry_optimization
+        return out
+
+    def geometry_recipe(self) -> str:
+        """How the geometries behind a label were made: `GEOMETRY`, plus the optimization step when it is on."""
+        if self.geometry_optimization == "none":
+            return GEOMETRY
+        return f"{GEOMETRY}; {GEOMETRY_OPTIMIZATION_STEP}"
 
     def _solvent_tag(self) -> str:
         return f"pcm[{str(self.solvent).lower()},{self.solvent_response}]"
@@ -307,7 +382,7 @@ class ExcitedStates:
         """The tier's native knobs. The level of theory (`method_tier`), the absorption-max rule
         (`ABSORPTION_MAX_RULE`) and the geometry recipe (`GEOMETRY`) are reported in the record's `method_tier`,
         `provenance` and `geometry`, not here."""
-        return {
+        out = {
             "preset": self.preset,
             "method": self.method,
             "functional": self.functional,
@@ -323,6 +398,12 @@ class ExcitedStates:
             "delta_scf_transition": list(self.delta_scf_transition),
             "delta_scf_collapse_eV": self.delta_scf_collapse_eV,
         }
+        if self.conformer_weighting != "uniform":
+            out["conformer_weighting"] = self.conformer_weighting
+            out["temperature_K"] = self.temperature_K
+        if self.geometry_optimization != "none":
+            out["geometry_optimization"] = self.geometry_optimization
+        return out
 
     def produces(self) -> dict[str, str]:
         """The quantities this method fills; the rest of `QUANTITIES` stay NaN (ΔSCF has no oscillator strength, so
@@ -341,6 +422,8 @@ class ExcitedStates:
             if self.spec.states == "state"
             else f"one SCF plus a {self.method} solve for {self.n_roots} roots"
         )
+        if self.geometry_optimization != "none":
+            work += " after a PBE/def2-SVP geometry optimization (minutes for a dye of 20 heavy atoms)"
         return {"quantity": "wall_time", "unit": "s", "predicted": None, "basis": f"unmeasured: {work} per conformer"}
 
     def run(self, candidates: list[Candidate], ctx: dict | None = None) -> None:
@@ -349,15 +432,27 @@ class ExcitedStates:
         bs = ferric.BasisSet.bundled(self.basis)
         aux = ferric.BasisSet.bundled(self.auxbasis) if self.auxbasis is not None else None
         for cand in candidates:
+            energies: list[float] | None = None
             if not cand.poses:
-                cand.poses = conformers(cand.smiles, self.n_conformers, self.seed)
+                cand.poses, energies = conformers_with_energies(cand.smiles, self.n_conformers, self.seed)
+            weights = self._conformer_weights(cand, energies)
             charge = _net_charge(cand.smiles)
             self.delta_scf.pop(cand.name, None)
+            poses = list(cand.poses)
+            self.optimized_poses.pop(cand.name, None)
+            if self.geometry_optimization != "none":
+                poses = [self._optimize(ferric, p, charge, f"{cand.name} pose {i}") for i, p in enumerate(poses)]
+                self.optimized_poses[cand.name] = poses
             spectra = [
                 self._one(ferric, pose, bs, aux, charge, f"{cand.name} pose {i}", cand.name)
-                for i, pose in enumerate(cand.poses)
+                for i, pose in enumerate(poses)
             ]
             self.spectra[cand.name] = spectra
+            self.weights.pop(cand.name, None)
+            self.conformer_energies.pop(cand.name, None)
+            if weights is not None:
+                self.weights[cand.name] = weights
+                self.conformer_energies[cand.name] = list(energies or [])
             if ctx is not None:
                 ctx.setdefault("excited_states", {})[cand.name] = spectra
             rows = [absorption_max(s, self.window_nm, self.f_bright) for s in spectra]
@@ -366,6 +461,43 @@ class ExcitedStates:
             cand.per_pose["f_max"] = [r[2] for r in rows]
             cand.per_pose["S1_eV"] = [s.energies_eV[0] if s.energies_eV else math.nan for s in spectra]
             cand.per_pose["f_S1"] = [s.oscillator_strengths[0] if s.energies_eV else math.nan for s in spectra]
+
+    def _conformer_weights(self, cand: Candidate, energies: list[float] | None) -> list[float] | None:
+        """None for uniform weighting; else the Boltzmann weights of the conformers' MMFF94 energies. Refused, never
+        quietly uniform, when the conformers have no MMFF energies: poses handed in by an upstream tier carry none, and
+        a molecule MMFF has no parameters for has none."""
+        if self.conformer_weighting == "uniform":
+            return None
+        if energies is None:
+            raise ExcitedStateError(
+                f"{cand.name}: conformer_weighting='mmff-boltzmann' needs MMFF94 energies, which come only with the "
+                "conformers this tier embeds and only for a molecule MMFF has parameters for"
+            )
+        return boltzmann_weights(energies, self.temperature_K)
+
+    def _optimize(self, ferric, pose: Pose, charge: int, label: str) -> Pose:
+        """`pose` relaxed at PBE/def2-SVP in vacuum. Refused, never returned half-relaxed, when it does not converge."""
+        excited_methods.ferric_feature(ferric, "run_optimize")
+        mol = ferric.Molecule.from_xyz_string(pose.to_xyz(label), charge=charge)
+        try:
+            res = ferric.run_optimize(
+                mol,
+                "def2-svp",
+                max_steps=OPTIMIZATION_MAX_STEPS,
+                e_conv=OPTIMIZATION_E_CONV,
+                method="scf",
+                xc="pbe",
+            )
+        except Exception as exc:  # noqa: BLE001 - name the conformer it failed on
+            raise ExcitedStateError(f"{label}: geometry optimization failed: {exc}") from exc
+        if not res.converged:
+            raise ExcitedStateError(
+                f"{label}: the PBE/def2-SVP geometry optimization did not converge in {OPTIMIZATION_MAX_STEPS} steps"
+            )
+        lines = res.mol().to_xyz_string().strip().splitlines()[2:]
+        symbols = tuple(ln.split()[0] for ln in lines)
+        coords = np.array([[float(x) for x in ln.split()[1:4]] for ln in lines])
+        return Pose(symbols, coords)
 
     def _one(self, ferric, pose: Pose, bs, aux, charge: int, label: str, cand_name: str | None = None) -> Spectrum:
         if self.method == "delta-scf":
@@ -387,7 +519,7 @@ class ExcitedStates:
                     excited_methods.ferric_feature(ferric, "run_tddft", "kernel")
                     kw["kernel"] = self.spec.ferric_kernel
                 if self.solvent is not None:
-                    kw = {"solvent": self.solvent, "pcm_solvation": self.solvent_response}
+                    kw.update(solvent=self.solvent, pcm_solvation=self.solvent_response)
                     if self.solvent_optical_epsilon is not None:
                         kw["pcm_eps_optical"] = self.solvent_optical_epsilon
                 res = ferric.run_tddft(
@@ -427,7 +559,9 @@ class ExcitedStates:
         return Spectrum((s1_ev,), (math.nan,))
 
 
-def broadened_spectrum(spectra: list[Spectrum], nm_grid, fwhm_eV: float = 0.3) -> np.ndarray:
+def broadened_spectrum(
+    spectra: list[Spectrum], nm_grid, fwhm_eV: float = 0.3, weights: list[float] | None = None
+) -> np.ndarray:
     """The conformer-averaged absorption band on `nm_grid`: each root a Gaussian in ENERGY of full width `fwhm_eV`
     and area its oscillator strength, summed over roots, averaged over conformers, sampled at the energies of the
     wavelengths in `nm_grid`. Units: oscillator strength per eV. Roots with no oscillator strength (NaN, e.g. ΔSCF)
@@ -440,11 +574,14 @@ def broadened_spectrum(spectra: list[Spectrum], nm_grid, fwhm_eV: float = 0.3) -
     out = np.zeros_like(grid_e)
     if not spectra:
         return out
-    for spec in spectra:
+    if weights is not None and len(weights) != len(spectra):
+        raise ValueError(f"{len(weights)} weights for {len(spectra)} conformers")
+    w = [1.0 / len(spectra)] * len(spectra) if weights is None else [float(x) / sum(weights) for x in weights]
+    for spec, wi in zip(spectra, w, strict=True):
         for e, f in zip(spec.energies_eV, spec.oscillator_strengths, strict=True):
             if math.isfinite(e) and math.isfinite(f) and e > 0:
-                out += f * norm * np.exp(-0.5 * ((grid_e - e) / sigma) ** 2)
-    return out / len(spectra)
+                out += wi * f * norm * np.exp(-0.5 * ((grid_e - e) / sigma) ** 2)
+    return out
 
 
 def ferric_version() -> str | None:
