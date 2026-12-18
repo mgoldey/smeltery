@@ -25,3 +25,6 @@ src/smeltery/bench/web/
 # prebuilt/** artifacts glob in pyproject.toml).
 dist/
 src/smeltery/prebuilt/**/run/temporal/
+
+# per-molecule results of the excited-state prebuilt builds (scripts/build_prebuilt.py)
+/.cache/

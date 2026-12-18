@@ -46,6 +46,8 @@ writes `poses`, `field` or `receptor`, so the 3-D views say the run has no pose 
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import time
 from dataclasses import dataclass, field
@@ -58,6 +60,14 @@ from .excited_methods import ExcitedMethodUnavailable
 from .funnel import CutResult, cut
 from .model import Candidate, Measurement
 from .record import RunRecord, input_digest, write_text_atomic
+
+
+def _canonical(smiles: str) -> str:
+    from rdkit import Chem
+
+    mol = Chem.MolFromSmiles(smiles)
+    return smiles if mol is None else Chem.MolToSmiles(mol)
+
 
 SECTION = "excited_states"
 #: What the cut ranks on, per conformer: the distance of the absorption band from the target, in nm.
@@ -208,18 +218,59 @@ def _molecule(c: Candidate) -> Measurement:
     return Measurement.from_samples(offsets, "nm")
 
 
-def run(plan: ExcitedPlan, out_dir: Path, config_info: dict | None = None) -> tuple[Path, RunRecord, CutResult]:
-    """Compute every candidate, cut, and write `run-<digest12>.json` and `excited.jsonl` into `out_dir`."""
+def cache_key(tier: ExcitedStates, smiles: str) -> str:
+    """One molecule at one tier: its canonical SMILES, the level of theory and every setting that moves a label."""
+    blob = json.dumps([_canonical(smiles), tier.method_tier(), tier.settings()], sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def _cached(cache: Path | None, key: str) -> dict | None:
+    if cache is None:
+        return None
+    try:
+        got = json.loads((cache / f"{key[:24]}.json").read_text())
+    except (OSError, ValueError):
+        return None
+    return got if got.get("key") == key else None
+
+
+def _store(cache: Path, key: str, per_pose: dict, record: dict) -> None:
+    cache.mkdir(parents=True, exist_ok=True)
+    tmp = cache / f".{key[:24]}.tmp"
+    tmp.write_text(json.dumps({"key": key, "per_pose": per_pose, "record": record}, sort_keys=True))
+    tmp.replace(cache / f"{key[:24]}.json")
+
+
+def run(
+    plan: ExcitedPlan, out_dir: Path, config_info: dict | None = None, cache: Path | None = None
+) -> tuple[Path, RunRecord, CutResult]:
+    """Compute every candidate, cut, and write `run-<digest12>.json` and `excited.jsonl` into `out_dir`.
+
+    With `cache`, each molecule's per-conformer values and record are kept there as soon as it is computed, keyed
+    by `cache_key`, and read back instead of recomputed: a run that fails on one molecule (memory, a killed worker)
+    resumes from the next. Keep the cache outside `out_dir`, which a failed build may delete. The record lists the
+    molecules read back (`results.excited_cache`)."""
     tier, target = plan.tier, plan.target_nm
     t0 = time.perf_counter()
-    records = []
+    records, reused = [], []
     for c in plan.candidates:
+        key = cache_key(tier, c.smiles)
+        hit = _cached(cache, key)
+        if hit is not None:
+            c.per_pose.update({q: [math.nan if v is None else v for v in vs] for q, vs in hit["per_pose"].items()})
+            records.append({**hit["record"], "name": c.name})
+            reused.append(c.name)
+            continue
         try:
             tier.run([c], {})
         except (ExcitedStateError, ExcitedMethodUnavailable) as e:
             raise StageError(f"stage '{SECTION}' failed: {e}", stage=SECTION) from e
+        rec = er.from_candidate(c, tier, parent_smiles=plan.parent.smiles)
+        if cache is not None:
+            _store(cache, key, {q: [_finite(v) for v in c.per_pose[q]] for q in tier.produces()}, rec)
+        records.append(rec)
+    for c in plan.candidates:
         c.per_pose[SCORE] = [abs(v - target) for v in c.per_pose[BAND]]
-        records.append(er.from_candidate(c, tier, parent_smiles=plan.parent.smiles))
     seconds = time.perf_counter() - t0
     per_mol = {c.name: _molecule(c) for c in plan.candidates}
     p = per_mol[plan.parent.name]
@@ -262,6 +313,8 @@ def run(plan: ExcitedPlan, out_dir: Path, config_info: dict | None = None) -> tu
         "units": units,
         "excited_records": {"file": er_file(), "n": len(records)},
     }
+    if cache is not None:  # only with a cache, so a run without one keeps its record shape
+        results["excited_cache"] = {"reused": reused}
     if res.notes:
         results["cut"]["notes"] = res.notes
     if config_info is not None:

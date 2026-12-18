@@ -149,3 +149,36 @@ def test_a_run_writes_the_contract_record(tmp_path, monkeypatch):
     assert r["paired_ddE"]["acrolein"]["mean"] == pytest.approx(40.0 - 33.0)
     assert res.survivors == ["hexatriene"]
     assert not run.has_pose_output
+
+
+def test_a_cached_run_resumes_without_recomputing(tmp_path, monkeypatch):
+    from smeltery import excited_record
+    from smeltery.excited import ExcitedStates
+
+    computed: list[str] = []
+
+    def counting(self, cands, ctx=None):
+        computed.extend(c.name for c in cands)
+        if c_fail and cands[0].name == "acrolein":
+            raise excited_run.ExcitedStateError("acrolein pose 0: out of memory")
+        fake_run(self, cands, ctx)
+
+    monkeypatch.setattr(ExcitedStates, "run", counting)
+    monkeypatch.setattr(excited_record, "from_candidate", lambda c, t, **kw: {"schema": "x", "name": c.name})
+    monkeypatch.setattr(excited_record, "write_jsonl", lambda p, recs: p.write_text("".join("{}\n" for _ in recs)))
+    cache = tmp_path / "cache"
+    c_fail = True
+    with pytest.raises(excited_run.StageError, match="out of memory"):
+        excited_run.run(excited_run.build(cfg()), tmp_path / "a", cache=cache)
+    assert computed == ["butadiene", "hexatriene", "acrolein"]
+    computed.clear()
+    c_fail = False
+    _, rec, res = excited_run.run(excited_run.build(cfg()), tmp_path / "b", cache=cache)
+    assert computed == ["acrolein"]  # the two finished molecules were read back
+    assert rec.results["excited_cache"] == {"reused": ["butadiene", "hexatriene"]}
+    assert res.survivors == ["hexatriene"]
+    # another tier setting is another key: nothing is reused
+    other = cfg(excited_states={**CFG["excited_states"], "n_roots": 5})
+    computed.clear()
+    excited_run.run(excited_run.build(other), tmp_path / "c", cache=cache)
+    assert computed == ["butadiene", "hexatriene", "acrolein"]
