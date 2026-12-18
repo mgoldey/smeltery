@@ -1,0 +1,382 @@
+{
+ "stage": "develop",
+ "seeds": [
+  100,
+  101,
+  102,
+  103,
+  104,
+  105,
+  106,
+  107,
+  108,
+  109
+ ],
+ "summary": {
+  "primary": {
+   "all_three": true,
+   "holm_reject_at_0.05": {
+    "passive": true,
+    "random": true,
+    "similarity": true
+   }
+  },
+  "settings": {
+   "dedup / correlated-error": {
+    "arms": {
+     "ei": {
+      "mean_hit_scaffolds": 4.9,
+      "mean_hits": 5.766666666666667
+     },
+     "greedy": {
+      "mean_hit_scaffolds": 5.366666666666666,
+      "mean_hits": 6.133333333333334
+     },
+     "passive": {
+      "mean_hit_scaffolds": 4.1,
+      "mean_hits": 4.4
+     },
+     "random": {
+      "mean_hit_scaffolds": 2.1333333333333333,
+      "mean_hits": 2.1333333333333333
+     },
+     "similarity": {
+      "mean_hit_scaffolds": 2.8666666666666667,
+      "mean_hits": 3.1
+     }
+    },
+    "ei_minus": {
+     "greedy": {
+      "ci95": [
+       -1.0,
+       0.26666666666666666
+      ],
+      "mean": -0.36666666666666664,
+      "p_one_sided": 0.8831116888311169,
+      "tasks": {
+       "ClCCl 450": -0.3,
+       "ClCCl 520": 0.2,
+       "ClCCl 600": -1.0
+      },
+      "tasks_ahead": 1
+     },
+     "passive": {
+      "ci95": [
+       0.4,
+       2.3333333333333335
+      ],
+      "mean": 1.3666666666666667,
+      "p_one_sided": 0.0023997600239976003,
+      "tasks": {
+       "ClCCl 450": 0.3,
+       "ClCCl 520": 2.6,
+       "ClCCl 600": 1.2
+      },
+      "tasks_ahead": 3
+     },
+     "random": {
+      "ci95": [
+       3.0,
+       4.3
+      ],
+      "mean": 3.6333333333333333,
+      "p_one_sided": 9.999000099990002e-05,
+      "tasks": {
+       "ClCCl 450": 1.5,
+       "ClCCl 520": 5.5,
+       "ClCCl 600": 3.9
+      },
+      "tasks_ahead": 3
+     },
+     "similarity": {
+      "ci95": [
+       1.5666666666666667,
+       3.7333333333333334
+      ],
+      "mean": 2.6666666666666665,
+      "p_one_sided": 9.999000099990002e-05,
+      "tasks": {
+       "ClCCl 450": 1.2,
+       "ClCCl 520": 3.8,
+       "ClCCl 600": 3.0
+      },
+      "tasks_ahead": 3
+     }
+    }
+   },
+   "dedup / exact": {
+    "arms": {
+     "ei": {
+      "mean_hit_scaffolds": 5.1,
+      "mean_hits": 6.0
+     },
+     "greedy": {
+      "mean_hit_scaffolds": 5.166666666666667,
+      "mean_hits": 6.033333333333333
+     },
+     "passive": {
+      "mean_hit_scaffolds": 3.8666666666666667,
+      "mean_hits": 4.166666666666667
+     },
+     "random": {
+      "mean_hit_scaffolds": 2.1333333333333333,
+      "mean_hits": 2.1333333333333333
+     },
+     "similarity": {
+      "mean_hit_scaffolds": 3.2666666666666666,
+      "mean_hits": 3.7
+     }
+    },
+    "ei_minus": {
+     "greedy": {
+      "ci95": [
+       -0.7333333333333333,
+       0.7333333333333333
+      ],
+      "mean": -0.03333333333333333,
+      "p_one_sided": 0.5629437056294371,
+      "tasks": {
+       "ClCCl 450": -0.2,
+       "ClCCl 520": 0.3,
+       "ClCCl 600": -0.2
+      },
+      "tasks_ahead": 1
+     },
+     "passive": {
+      "ci95": [
+       1.0333333333333334,
+       2.6
+      ],
+      "mean": 1.8333333333333333,
+      "p_one_sided": 9.999000099990002e-05,
+      "tasks": {
+       "ClCCl 450": 0.6,
+       "ClCCl 520": 4.1,
+       "ClCCl 600": 0.8
+      },
+      "tasks_ahead": 3
+     },
+     "random": {
+      "ci95": [
+       3.2666666666666666,
+       4.4
+      ],
+      "mean": 3.8666666666666667,
+      "p_one_sided": 9.999000099990002e-05,
+      "tasks": {
+       "ClCCl 450": 0.7,
+       "ClCCl 520": 7.0,
+       "ClCCl 600": 3.9
+      },
+      "tasks_ahead": 3
+     },
+     "similarity": {
+      "ci95": [
+       1.3333333333333333,
+       3.3
+      ],
+      "mean": 2.3,
+      "p_one_sided": 9.999000099990002e-05,
+      "tasks": {
+       "ClCCl 450": -0.4,
+       "ClCCl 520": 5.1,
+       "ClCCl 600": 2.2
+      },
+      "tasks_ahead": 2
+     }
+    }
+   },
+   "full / correlated-error": {
+    "arms": {
+     "ei": {
+      "mean_hit_scaffolds": 5.766666666666667,
+      "mean_hits": 7.366666666666666
+     },
+     "greedy": {
+      "mean_hit_scaffolds": 4.433333333333334,
+      "mean_hits": 5.933333333333334
+     },
+     "passive": {
+      "mean_hit_scaffolds": 3.066666666666667,
+      "mean_hits": 3.7
+     },
+     "random": {
+      "mean_hit_scaffolds": 2.2,
+      "mean_hits": 2.2333333333333334
+     },
+     "similarity": {
+      "mean_hit_scaffolds": 2.5,
+      "mean_hits": 3.3666666666666667
+     }
+    },
+    "ei_minus": {
+     "greedy": {
+      "ci95": [
+       0.3,
+       2.5
+      ],
+      "mean": 1.4333333333333333,
+      "p_one_sided": 0.009599040095990401,
+      "tasks": {
+       "ClCCl 450": 1.3,
+       "ClCCl 520": 1.8,
+       "ClCCl 600": 1.2
+      },
+      "tasks_ahead": 3
+     },
+     "passive": {
+      "ci95": [
+       2.533333333333333,
+       4.733333333333333
+      ],
+      "mean": 3.6666666666666665,
+      "p_one_sided": 9.999000099990002e-05,
+      "tasks": {
+       "ClCCl 450": 1.6,
+       "ClCCl 520": 7.7,
+       "ClCCl 600": 1.7
+      },
+      "tasks_ahead": 3
+     },
+     "random": {
+      "ci95": [
+       4.266666666666667,
+       5.966666666666667
+      ],
+      "mean": 5.133333333333334,
+      "p_one_sided": 9.999000099990002e-05,
+      "tasks": {
+       "ClCCl 450": 3.5,
+       "ClCCl 520": 9.3,
+       "ClCCl 600": 2.6
+      },
+      "tasks_ahead": 3
+     },
+     "similarity": {
+      "ci95": [
+       2.7666666666666666,
+       5.133333333333334
+      ],
+      "mean": 4.0,
+      "p_one_sided": 9.999000099990002e-05,
+      "tasks": {
+       "ClCCl 450": 2.5,
+       "ClCCl 520": 8.9,
+       "ClCCl 600": 0.6
+      },
+      "tasks_ahead": 3
+     }
+    }
+   },
+   "full / exact": {
+    "arms": {
+     "ei": {
+      "mean_hit_scaffolds": 6.6,
+      "mean_hits": 9.466666666666667
+     },
+     "greedy": {
+      "mean_hit_scaffolds": 5.033333333333333,
+      "mean_hits": 7.133333333333334
+     },
+     "passive": {
+      "mean_hit_scaffolds": 3.3666666666666667,
+      "mean_hits": 4.3
+     },
+     "random": {
+      "mean_hit_scaffolds": 2.2,
+      "mean_hits": 2.2333333333333334
+     },
+     "similarity": {
+      "mean_hit_scaffolds": 3.3333333333333335,
+      "mean_hits": 4.966666666666667
+     }
+    },
+    "ei_minus": {
+     "greedy": {
+      "ci95": [
+       1.0666666666666667,
+       3.6
+      ],
+      "mean": 2.3333333333333335,
+      "p_one_sided": 9.999000099990002e-05,
+      "tasks": {
+       "ClCCl 450": 0.8,
+       "ClCCl 520": 6.6,
+       "ClCCl 600": -0.4
+      },
+      "tasks_ahead": 2
+     },
+     "passive": {
+      "ci95": [
+       3.6,
+       6.733333333333333
+      ],
+      "mean": 5.166666666666667,
+      "p_one_sided": 9.999000099990002e-05,
+      "tasks": {
+       "ClCCl 450": -0.5,
+       "ClCCl 520": 13.1,
+       "ClCCl 600": 2.9
+      },
+      "tasks_ahead": 2
+     },
+     "random": {
+      "ci95": [
+       6.2,
+       8.266666666666667
+      ],
+      "mean": 7.233333333333333,
+      "p_one_sided": 9.999000099990002e-05,
+      "tasks": {
+       "ClCCl 450": 3.1,
+       "ClCCl 520": 14.5,
+       "ClCCl 600": 4.1
+      },
+      "tasks_ahead": 3
+     },
+     "similarity": {
+      "ci95": [
+       3.4,
+       5.566666666666666
+      ],
+      "mean": 4.5,
+      "p_one_sided": 9.999000099990002e-05,
+      "tasks": {
+       "ClCCl 450": 1.4,
+       "ClCCl 520": 12.2,
+       "ClCCl 600": -0.1
+      },
+      "tasks_ahead": 2
+     }
+    }
+   }
+  },
+  "tasks": {
+   "ClCCl dedup 450": {
+    "pool": 930,
+    "pool_hits": 47
+   },
+   "ClCCl dedup 520": {
+    "pool": 930,
+    "pool_hits": 41
+   },
+   "ClCCl dedup 600": {
+    "pool": 930,
+    "pool_hits": 17
+   },
+   "ClCCl full 450": {
+    "pool": 2445,
+    "pool_hits": 115
+   },
+   "ClCCl full 520": {
+    "pool": 2445,
+    "pool_hits": 97
+   },
+   "ClCCl full 600": {
+    "pool": 2445,
+    "pool_hits": 41
+   }
+  }
+ },
+ "note": "Summary only. The per-run file lists picked molecules from the Joung et al. database, which carries no licence, and is not committed."
+}

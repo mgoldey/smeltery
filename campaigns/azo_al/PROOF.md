@@ -105,4 +105,50 @@ finds more hits in 60 evaluations than each of `random`, `similarity` and `passi
 
 ## Results
 
-(Written after the confirm stage ran.)
+Run 2026-12-18; the confirm stage took 168 minutes on 4 cores. Summaries (no structures) are in
+`proof_confirm_summary.json` and `proof_develop_summary.json`; the per-run files name picked molecules from the
+unlicensed database and are not committed.
+
+**Verdict: confirmed.** In the primary setting (*dedup* pool, *correlated-error* oracle, 9 confirm tasks x 20 seeds),
+`ei` finds more hits than all three baselines. Every one-sided p-value is at the bootstrap's floor (< 0.0002), so
+all three Holm comparisons reject at 0.05.
+
+| ei minus | mean hits | 95 % CI | p (one-sided) | tasks where ei is ahead |
+|---|---|---|---|---|
+| `random` | +3.41 | 3.03 to 3.77 | < 0.0002 | 9 of 9 |
+| `similarity` | +2.57 | 2.19 to 2.96 | < 0.0002 | 8 of 9 |
+| `passive` | +1.29 | 0.86 to 1.73 | < 0.0002 | 5 of 9 |
+| `greedy` (not judged) | +0.06 | -0.29 to 0.42 | 0.39 | 3 of 9 |
+
+**Every setting.** Mean hits in 60 evaluations, then mean distinct Murcko scaffolds among them.
+
+| setting | random | similarity | passive | greedy | ei |
+|---|---|---|---|---|---|
+| dedup / correlated-error (primary) | 2.42 / 2.35 | 3.25 / 2.81 | 4.53 / 3.84 | 5.77 / 4.76 | **5.82 / 4.98** |
+| dedup / exact | 2.42 / 2.35 | 3.69 / 3.04 | 5.07 / 4.21 | 6.52 / 5.48 | **7.05 / 5.86** |
+| full / correlated-error | 2.17 / 2.11 | 4.53 / 2.98 | 5.26 / 3.24 | 6.53 / 4.09 | **7.28 / 5.06** |
+| full / exact | 2.17 / 2.11 | 5.28 / 3.29 | 6.16 / 3.75 | 8.72 / 5.56 | **9.74 / 6.38** |
+
+`ei` leads every baseline in every setting, with every 95 % interval above zero. In the primary setting its
+median evaluations to the first hit is 14, against 18.5 to 20 for `random`, `similarity` and `passive`; 3 of its
+180 runs found no hit, against 21, 15 and 7.
+
+**The develop stage agrees.** Dichloromethane, 10 seeds, primary setting: `ei` minus `random` +3.63, `similarity`
++2.67, `passive` +1.37 (p 0.002), `greedy` -0.37. The single smoke seed in which `similarity` matched `ei` was not
+representative.
+
+**What the result does and does not say.**
+- *The feedback loop matters.* `passive` is the same model given one training set and no feedback, and `ei` beats it
+  by 1.3 hits (28 %) on one-per-family pools under correlated error.
+- *The win is not one family found again and again.* On the dedup pool `ei` hits nearly 5 distinct scaffolds, against
+  2.8 for similarity search.
+- *Uncertainty adds little here.* Against `greedy`, the same loop picking by predicted mean alone, `ei` is level in
+  the primary setting (+0.06, p 0.39). Its lead over `greedy` is significant only on the full pool or the exact
+  oracle (+0.5 to +1.0 hits). What this benchmark confirms is the sequential model-guided loop; it does not show that
+  expected improvement beats exploitation once scoring error is correlated.
+- *The lead is at 520 and 600 nm, not 450.* At 450 nm, where hits are most common, `ei` is behind `passive` on all
+  three confirm solvents in the primary setting (-0.4 to -0.7 hits) and within 0.7 of `similarity`. The pooled test
+  was fixed in advance and is the verdict; the per-task pattern is reported because a user aiming at a crowded region
+  of the spectrum should not expect the same gain.
+- The limits stated before the run still hold: a measured library, a modelled error, a near-target objective. The
+  live loop with the real tier (`README.md`) is the separate end-to-end test.
