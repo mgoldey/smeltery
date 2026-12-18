@@ -147,13 +147,16 @@ records). What it is, and is not:
 
 - **No target, no poses.** `--target` is not taken (the manifest records `target: ligand-only`); the tier builds its own
   conformers, as it does outside the loop.
-- **In process, not a campaign job.** The job backend's ceiling, `cancel` and stage store do not apply. Reuse is a
-  per-molecule cache under `<out>/excited-cache`, keyed by the canonical SMILES and the tier's level of theory and
-  settings: the reference is computed once per loop and a restart does not recompute finished molecules.
+- **In process, not a campaign job.** The job backend's ceiling and `cancel` do not apply. Reuse is the stage store
+  (`smeltery.reuse`): `<out>/stages` by default, or the one `--stage-cache DIR` / `SMELTERY_STAGE_CACHE` names. Each
+  molecule is stored under the key `smeltery run` gives it in an `[excited_states]` pipeline (canonical SMILES, the
+  reference, the tier's level of theory and settings, the code identity), so the reference is computed once per loop,
+  a restart does not recompute finished molecules, and a molecule a pipeline run already computed with the same
+  reference and tier is read back. As everywhere, an unverified or dirty ferric build turns reuse off.
 - **Priced from measurement, not prediction.** A TDDFT or BSE cost depends on the molecule, so there is no structural
-  cost model. The screen records each molecule's process CPU time when it computes it (`screen.cpu_s` in the cache).
+  cost model. The screen records each molecule's process CPU time when it computes it (`screen.cpu_s` in the stage store).
   `--budget` prices an iteration as the molecules not yet labelled times a per-molecule price: `--cpu-h-per-molecule`
-  when you state one, otherwise the mean of the CPU time measured so far in this loop (read back from the cache on a
+  when you state one, otherwise the mean of the CPU time measured so far in this loop (read back from the stage store on a
   resume, for this level of theory only). With neither, `--budget` refuses: the first iteration of a fresh loop cannot
   be priced, so state a price (time one molecule first; see the cost table in
   [excited-state-campaign.md](excited-state-campaign.md)). The budget is on the predicted CPU-hours, as for the funnel.

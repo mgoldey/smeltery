@@ -11,14 +11,24 @@ import json
 
 import pytest
 
-from smeltery import al
+from smeltery import al, reuse
 from smeltery.excited import ExcitedStateError, ExcitedStates
 from smeltery.excited_screen import RECORDS_FILE, ExcitedScreen, ExcitedScreenError
+from smeltery.reuse import StageStore
 
 ferric = pytest.importorskip("ferric")
 pytestmark = pytest.mark.skipif(not hasattr(ferric, "run_tddft"), reason="ferric without run_tddft")
 
 LIGANDS = {"reference": "C=O", "c000-0": "CC=O", "c000-1": "C=CC=O"}
+
+
+@pytest.fixture(autouse=True)
+def verified_identity(monkeypatch):
+    """The stage store reuses only a verified, clean ferric build; pin one, so these tests do not depend on how the
+    ferric under test was installed."""
+    ferric_id = {"version": "0.1.0rc15", "commit": None, "dirty": False, "provenance": "VERIFIED (index)"}
+    ident = {"smeltery_source_sha256": "s", "python": "3", "numpy": "2", "ferric": ferric_id}
+    monkeypatch.setattr(reuse, "identity", lambda: ident)
 
 
 def tier() -> ExcitedStates:
@@ -80,18 +90,18 @@ def test_a_batch_where_everything_fails_ends_failed(tmp_path):
 def test_a_molecule_is_computed_once_per_tier_across_iterations_and_processes(tmp_path):
     t1 = tier()
     seen1 = counting(t1)
-    ExcitedScreen(t1, cache_dir=tmp_path / "cache").run(LIGANDS, tmp_path / "a")
+    ExcitedScreen(t1, store=StageStore(tmp_path / "cache")).run(LIGANDS, tmp_path / "a")
     assert sorted(seen1) == sorted(["C=O", "CC=O", "C=CC=O"])
     # same loop, next iteration: the reference is not recomputed (in memory) ...
     t2 = tier()
     seen2 = counting(t2)
-    screen = ExcitedScreen(t2, cache_dir=tmp_path / "cache")
+    screen = ExcitedScreen(t2, store=StageStore(tmp_path / "cache"))
     screen.run({"reference": "C=O", "c001-0": "OC=O", "c001-1": "CCC=O"}, tmp_path / "b")
-    assert sorted(seen2) == sorted(["O=CO", "CCC=O"])  # ... nor across a restart (disk), canonical SMILES
+    assert sorted(seen2) == sorted(["O=CO", "CCC=O"])  # ... nor across a restart (the stage store), canonical SMILES
     # a different level of theory is a different key: nothing is reused
     t3 = ExcitedStates(preset="cis-sto3g", n_roots=2, n_conformers=1, seed=7)
     seen3 = counting(t3)
-    ExcitedScreen(t3, cache_dir=tmp_path / "cache").run({"reference": "C=O", "c002-0": "CC=O"}, tmp_path / "c")
+    ExcitedScreen(t3, store=StageStore(tmp_path / "cache")).run({"reference": "C=O", "c002-0": "CC=O"}, tmp_path / "c")
     assert sorted(seen3) == ["C=O", "CC=O"]
 
 
@@ -143,7 +153,7 @@ def loop(tmp_path, pool, **kw):
         settings=None,
         out_dir=tmp_path / "loop",
         screener=ExcitedScreen(
-            tier(), cache_dir=tmp_path / "loop" / "excited-cache", parent_smiles="C=O", **screener_kw
+            tier(), store=StageStore(tmp_path / "loop" / "stages"), parent_smiles="C=O", **screener_kw
         ),
         **kw,
     )
@@ -196,7 +206,7 @@ def test_a_stated_price_lets_a_budget_run_and_stops_at_it(tmp_path):
 
 
 def test_the_measured_price_is_the_mean_cpu_time_of_what_was_computed(tmp_path):
-    screen = ExcitedScreen(tier(), cache_dir=tmp_path / "c", parent_smiles="C=O")
+    screen = ExcitedScreen(tier(), store=StageStore(tmp_path / "c"), parent_smiles="C=O")
     assert screen.predicted_cpu_h({"a": "C=O", "b": "CC=O"}) is None and "none has been measured" in screen.price_basis
     screen.run({"a": "C=O", "b": "CC=O"}, tmp_path / "i0")
     measured = screen._cpu_s
@@ -209,13 +219,13 @@ def test_the_measured_price_is_the_mean_cpu_time_of_what_was_computed(tmp_path):
         ExcitedScreen(tier(), cpu_h_per_molecule=0)
 
 
-def test_a_resumed_screen_reads_the_price_back_from_the_cache(tmp_path):
-    first = ExcitedScreen(tier(), cache_dir=tmp_path / "c")
+def test_a_resumed_screen_reads_the_price_back_from_the_stage_store(tmp_path):
+    first = ExcitedScreen(tier(), store=StageStore(tmp_path / "c"))
     first.run({"a": "C=O", "b": "CC=O"}, tmp_path / "i0")
-    second = ExcitedScreen(tier(), cache_dir=tmp_path / "c")  # a new process resuming the loop
+    second = ExcitedScreen(tier(), store=StageStore(tmp_path / "c"))  # a new process resuming the loop
     assert second.predicted_cpu_h({"c": "OC=O"}) == pytest.approx(sum(first._cpu_s) / len(first._cpu_s) / 3600.0)
     other = ExcitedScreen(
-        ExcitedStates(preset="cis-sto3g", n_conformers=1, n_roots=4, seed=7), cache_dir=tmp_path / "c"
+        ExcitedStates(preset="cis-sto3g", n_conformers=1, n_roots=4, seed=7), store=StageStore(tmp_path / "c")
     )  # a different level of theory sharing the directory: its labels are not this price
     assert other.predicted_cpu_h({"c": "OC=O"}) is None
 
@@ -253,3 +263,29 @@ def test_the_cli_passes_band_and_f_bright_to_the_tier(tmp_path, monkeypatch):
     argv += ["--geometry-optimization", "pbe-svp", "--n-conformers", "1"]
     assert al.al_main(argv) == 2  # the fake loop stops it
     assert (seen["band"], seen["f_bright"], seen["geometry_optimization"]) == ("first", 0.1, "pbe-svp")
+
+
+def test_a_molecule_smeltery_run_computed_is_read_back_by_the_loop(tmp_path):
+    """The universal key: an [excited_states] run and the AL screen store a molecule under one key, so the loop
+    does not recompute what the pipeline did (same molecule, parent and tier)."""
+    from smeltery import excited_run
+
+    store = StageStore(tmp_path / "store")
+    cfg = {
+        "campaign": "t",
+        "parent": "form",
+        "candidates": {"form": "C=O", "acet": "CC=O"},
+        "excited_states": {"target_nm": 300.0, "preset": "cis-sto3g", "n_roots": 3, "n_conformers": 1, "seed": 7},
+        "cut": {"keep": 1, "floor": 5.0},
+    }
+    plan = excited_run.build(cfg)
+    seen_run = counting(plan.tier)
+    try:
+        excited_run.run(plan, tmp_path / "run", stages=reuse.RunStages(tmp_path / "run", store))
+    except excited_run.StageError:
+        pass  # CIS/STO-3G leaves formaldehyde with no bright band; the molecules are stored before the ranking
+    assert sorted(seen_run) == ["C=O", "CC=O"]
+    t = tier()
+    seen_loop = counting(t)
+    ExcitedScreen(t, store=store, parent_smiles="C=O").run({"reference": "C=O", "c000-0": "CC=O"}, tmp_path / "it")
+    assert seen_loop == []

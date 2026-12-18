@@ -749,6 +749,21 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     )
     exc.add_argument("--f-bright", type=float, default=None, help="oscillator strength a root needs to count as bright")
     exc.add_argument(
+        "--conformer-seed",
+        type=int,
+        default=None,
+        help="the tier's conformer-embedding seed (default the tier's own); the azo calibration and prebuilt use 7",
+    )
+    exc.add_argument(
+        "--stage-cache",
+        dest="stage_cache",
+        type=Path,
+        default=None,
+        help="a stage store (smeltery.reuse) to share with other runs, e.g. the one smeltery run --stage-cache "
+        "wrote: a molecule computed there with the same parent and tier is read back (default OUT/stages; env "
+        "SMELTERY_STAGE_CACHE)",
+    )
+    exc.add_argument(
         "--geometry-optimization",
         choices=("none", "pbe-svp"),
         default=None,
@@ -823,6 +838,7 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
                     ("geometry_optimization", args.geometry_optimization),
                     ("band", args.band),
                     ("f_bright", args.f_bright),
+                    ("seed", args.conformer_seed),
                 )
                 if v is not None
             }
@@ -841,9 +857,13 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
             except ValueError as e:
                 raise AlError(str(e)) from None
             try:
+                from .reuse import StageStore, store_for
+
+                # the loop's own store by default, so it resumes; --stage-cache shares one with other runs
+                store = store_for(args.stage_cache) or StageStore(Path(args.out) / "stages")
                 screener = ExcitedScreen(
                     tier,
-                    cache_dir=Path(args.out) / "excited-cache",
+                    store=store,
                     parent_smiles=args.reference_smiles,
                     cpu_h_per_molecule=args.cpu_h_per_molecule,
                 )

@@ -222,15 +222,34 @@ def _molecule(c: Candidate) -> Measurement:
     return Measurement.from_samples(offsets, "nm")
 
 
+def molecule_upstream(smiles: str, parent_smiles: str | None) -> str:
+    """What one molecule's stored output reads besides the tier settings: the molecule, and the parent its record
+    names. `smeltery run` and the AL screen (`smeltery.excited_screen`) key a molecule alike, so either reuses the
+    other's (`RunStages.measure_item`)."""
+    return sha256_of([_canonical(smiles), None if parent_smiles is None else _canonical(parent_smiles)])
+
+
+def tier_settings(tier: ExcitedStates) -> dict:
+    """The settings part of a molecule's stage key: the level of theory and every setting that moves a label."""
+    return {"method_tier": tier.method_tier(), "settings": tier.settings()}
+
+
+def molecule_output(tier: ExcitedStates, c: Candidate, parent_smiles: str | None) -> dict:
+    """One molecule through the tier, as the stage store keeps it: its per-conformer values (null for NaN), its
+    `smeltery.excited/1` record, and the process CPU seconds it took (what the AL screen prices a molecule at).
+    Raises `ExcitedStateError` / `ExcitedMethodUnavailable` as the tier does."""
+    t0 = time.process_time()
+    tier.run([c], {})
+    per_pose = {q: [_finite(v) for v in c.per_pose[q]] for q in tier.produces()}
+    record = er.from_candidate(c, tier, parent_smiles=parent_smiles)
+    return {"per_pose": per_pose, "record": record, "cpu_s": time.process_time() - t0}
+
+
 def _compute(plan: ExcitedPlan, c: Candidate) -> dict:
-    """One molecule through the tier: its per-conformer values (null for NaN) and its `smeltery.excited/1` record."""
-    tier = plan.tier
     try:
-        tier.run([c], {})
+        return molecule_output(plan.tier, c, plan.parent.smiles)
     except (ExcitedStateError, ExcitedMethodUnavailable) as e:
         raise StageError(f"stage '{SECTION}' failed: {e}", stage=SECTION) from e
-    per_pose = {q: [_finite(v) for v in c.per_pose[q]] for q in tier.produces()}
-    return {"per_pose": per_pose, "record": er.from_candidate(c, tier, parent_smiles=plan.parent.smiles)}
 
 
 def run(
@@ -244,14 +263,14 @@ def run(
     killed worker) resumes from the next. The cut is digested as in the funnel, and `results.reuse` says what was
     reused."""
     tier, target = plan.tier, plan.target_nm
-    settings = {"method_tier": tier.method_tier(), "settings": tier.settings()}
+    settings = tier_settings(tier)
     t0 = time.perf_counter()
     records = []
     for c in plan.candidates:
         if stages is None:
             got = _compute(plan, c)
         else:  # the record names the parent, so the parent is part of what the molecule's output depends on
-            upstream = sha256_of([_canonical(c.smiles), _canonical(plan.parent.smiles)])
+            upstream = molecule_upstream(c.smiles, plan.parent.smiles)
             got = stages.measure_item(SECTION, c.name, upstream, settings, lambda c=c: _compute(plan, c))
         c.per_pose.update({q: [math.nan if v is None else v for v in vs] for q, vs in got["per_pose"].items()})
         records.append({**got["record"], "name": c.name})

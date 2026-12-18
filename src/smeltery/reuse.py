@@ -279,6 +279,14 @@ class StageStore:
             return None
         return Entry(key, str(doc.get("stage")), doc["output"], doc["output_sha256"], dict(doc.get("origin") or {}))
 
+    def entries(self, stage: str):
+        """Every verified entry of `stage`, in key order (a scan of the store: for what a caller reads across entries,
+        such as the CPU time an excited-state screen measured per molecule)."""
+        for p in sorted(self.root.glob("*/*.json")):
+            got = self.get(p.stem)
+            if got is not None and got.stage == stage:
+                yield got
+
     def put(self, key: str, key_doc: dict, stage: str, output: dict, origin: dict) -> bool:
         """Store one completed stage; False when an entry of `key` already exists (the first complete one wins)."""
         if sha(key_doc) != key:
@@ -391,6 +399,10 @@ class RunStages:
         doc = {"stage": stage, "kind": kind, "upstream": upstream, "settings": _plain(settings)}
         doc["identity"] = self.identity
         return sha(doc), doc
+
+    def stage_key(self, stage: str, kind: str, upstream: str, settings) -> str:
+        """The key a stage of this run's identity is stored under (what `measure_item` looks up)."""
+        return self._key(stage, kind, upstream, settings)[0]
 
     def _origin(self) -> dict:
         return {"run_id": self.run_id, "run_dir": None if self.out_dir is None else str(self.out_dir), "at": now()}
