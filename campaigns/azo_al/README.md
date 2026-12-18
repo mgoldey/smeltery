@@ -132,5 +132,5 @@ said before it ran.
 against the lab is 40 nm (mean 50), above the 31 nm floor measured on azo dyes. Two misses dominate: the BODIPY,
 computed 125 nm too blue, which the GP therefore treated as a miss; and a pyridinium phenolate merocyanine, lab
 595 nm, computed 176 nm too blue. Both are classes where TDA-B3LYP with implicit solvent is known to struggle. The
-tier is mostly blue-shifted here, so the loop climbs toward 520 on computed values by finding dyes whose real band
-is redder still (the 556 nm pick in iteration 3).
+errors run both ways (9 of 16 computed too blue, 7 too red), but the four largest blue errors (54 to 176 nm) are on
+the reddest dyes, so a dye the lab puts near or past 520 tends to look like a miss to the loop.
