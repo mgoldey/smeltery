@@ -8,6 +8,10 @@ measurement (structure, docking, poses, pocket, parity, the gates), the measurem
   the gates recorded, the point charges and their provenance), and that digest is the measurement's upstream.
 * The measurement tier (`FieldInteraction`, `FieldDftInteraction`: the SCFs, where the time goes): cached and reused.
   Its output is every candidate's per-pose values it set and its calc log (one line per SCF).
+* A measurement made item by item (`measure_item`: an `[excited_states]` run's molecules, `smeltery.excited_run`):
+  each item cached and reused on its own, stored as soon as it completes, so a run that fails on one item reuses
+  every item before it. An item's upstream is what its output reads besides the settings (a molecule's canonical
+  SMILES and the parent's, which its record names).
 * The cut: recomputed (it is arithmetic on the measurement, cheaper than a lookup), digested for the record.
 * An analysis: cached and reused, unless it builds fields of its own with an external program (`extra_fields`:
   `[charge_sensitivity]` runs pdb2pqr, whose build smeltery cannot verify), which is recomputed every run.
@@ -482,6 +486,38 @@ class RunStages:
         elif cacheable:
             entry.update(cacheable=False, why="the tier's recorded settings changed while it ran")
         self._done(entry)
+
+    # -- a measurement made one item at a time
+
+    def measure_item(self, stage: str, item: str, upstream: str, settings, run) -> dict:
+        """One item of a measurement that is computed item by item (an excited-state run's molecules): the stored
+        output of an identical earlier item, or `run()`'s, stored as soon as it returns. So a run that fails on
+        one item reuses every item finished before it, in this run or any other with the same store. `upstream`
+        is everything the item's output depends on besides `settings` and the code identity (for a molecule, its
+        canonical SMILES and whatever else its record reads); `run()` returns plain JSON."""
+        key, doc = self._key(stage, "measure", upstream, settings)
+        entry = {
+            "stage": stage,
+            "item": item,
+            "kind": "measure",
+            "cacheable": True,
+            "why": None,
+            "digest": key,
+            "upstream": upstream,
+            "reused": False,
+            "reused_from": None,
+        }
+        hit = self._lookup(key)
+        if hit is not None:
+            self._done(self._reused(entry, hit))
+            return json.loads(json.dumps(hit.output, allow_nan=True))
+        if self.lookup_only:
+            raise Miss(stage)
+        output = json.loads(json.dumps(run(), allow_nan=True))
+        entry["output_digest"] = sha(output)
+        self._store(key, doc, stage, output)
+        self._done(entry)
+        return output
 
     # -- the cut
 

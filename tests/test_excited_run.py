@@ -151,34 +151,61 @@ def test_a_run_writes_the_contract_record(tmp_path, monkeypatch):
     assert not run.has_pose_output
 
 
-def test_a_cached_run_resumes_without_recomputing(tmp_path, monkeypatch):
-    from smeltery import excited_record
+FERRIC = {"version": "0.1.0rc15", "commit": None, "dirty": False, "provenance": "VERIFIED (index)"}
+VERIFIED = {"smeltery_source_sha256": "s", "python": "3", "numpy": "2", "ferric": FERRIC}
+
+
+def test_a_failed_run_resumes_from_the_stage_store(tmp_path, monkeypatch):
+    from smeltery import excited_record, reuse
     from smeltery.excited import ExcitedStates
 
     computed: list[str] = []
+    fail = {"on": True}
 
     def counting(self, cands, ctx=None):
         computed.extend(c.name for c in cands)
-        if c_fail and cands[0].name == "acrolein":
+        if fail["on"] and cands[0].name == "acrolein":
             raise excited_run.ExcitedStateError("acrolein pose 0: out of memory")
         fake_run(self, cands, ctx)
 
+    monkeypatch.setattr(reuse, "identity", lambda: VERIFIED)
     monkeypatch.setattr(ExcitedStates, "run", counting)
     monkeypatch.setattr(excited_record, "from_candidate", lambda c, t, **kw: {"schema": "x", "name": c.name})
     monkeypatch.setattr(excited_record, "write_jsonl", lambda p, recs: p.write_text("".join("{}\n" for _ in recs)))
-    cache = tmp_path / "cache"
-    c_fail = True
+    store = reuse.StageStore(tmp_path / "store")
+
+    def go(config, out):
+        return excited_run.run(excited_run.build(config), out, stages=reuse.RunStages(out, store))
+
     with pytest.raises(excited_run.StageError, match="out of memory"):
-        excited_run.run(excited_run.build(cfg()), tmp_path / "a", cache=cache)
+        go(cfg(), tmp_path / "a")
     assert computed == ["butadiene", "hexatriene", "acrolein"]
     computed.clear()
-    c_fail = False
-    _, rec, res = excited_run.run(excited_run.build(cfg()), tmp_path / "b", cache=cache)
-    assert computed == ["acrolein"]  # the two finished molecules were read back
-    assert rec.results["excited_cache"] == {"reused": ["butadiene", "hexatriene"]}
+    fail["on"] = False
+    _, rec, res = go(cfg(), tmp_path / "b")
+    assert computed == ["acrolein"]  # the two finished molecules came from the store
+    reused = rec.results["reuse"]
+    assert [(e.get("item"), e["reused"]) for e in reused["stages"]] == [
+        ("butadiene", True), ("hexatriene", True), ("acrolein", False), (None, False)  # the last is the cut
+    ]  # fmt: skip
+    assert reused["reused"] == 2 and reused["reusable"] == 3
     assert res.survivors == ["hexatriene"]
-    # another tier setting is another key: nothing is reused
-    other = cfg(excited_states={**CFG["excited_states"], "n_roots": 5})
-    computed.clear()
-    excited_run.run(excited_run.build(other), tmp_path / "c", cache=cache)
-    assert computed == ["butadiene", "hexatriene", "acrolein"]
+    # another tier setting, or another parent, is another key: nothing is reused
+    for other in (
+        cfg(excited_states={**CFG["excited_states"], "n_roots": 5}),
+        cfg(parent="hexatriene"),
+    ):
+        computed.clear()
+        go(other, tmp_path / "c")
+        assert computed == ["butadiene", "hexatriene", "acrolein"]
+
+
+def test_without_a_store_the_record_has_no_reuse(tmp_path, monkeypatch):
+    from smeltery import excited_record
+    from smeltery.excited import ExcitedStates
+
+    monkeypatch.setattr(ExcitedStates, "run", fake_run)
+    monkeypatch.setattr(excited_record, "from_candidate", lambda c, t, **kw: {"schema": "x", "name": c.name})
+    monkeypatch.setattr(excited_record, "write_jsonl", lambda p, recs: p.write_text("".join("{}\n" for _ in recs)))
+    _, rec, _ = excited_run.run(excited_run.build(cfg()), tmp_path)
+    assert "reuse" not in rec.results

@@ -62,6 +62,10 @@ from .model import Candidate, Measurement
 from .record import RunRecord, input_digest, write_text_atomic
 
 
+def sha256_of(obj) -> str:
+    return hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()
+
+
 def _canonical(smiles: str) -> str:
     from rdkit import Chem
 
@@ -218,57 +222,39 @@ def _molecule(c: Candidate) -> Measurement:
     return Measurement.from_samples(offsets, "nm")
 
 
-def cache_key(tier: ExcitedStates, smiles: str) -> str:
-    """One molecule at one tier: its canonical SMILES, the level of theory and every setting that moves a label."""
-    blob = json.dumps([_canonical(smiles), tier.method_tier(), tier.settings()], sort_keys=True, default=str)
-    return hashlib.sha256(blob.encode()).hexdigest()
-
-
-def _cached(cache: Path | None, key: str) -> dict | None:
-    if cache is None:
-        return None
+def _compute(plan: ExcitedPlan, c: Candidate) -> dict:
+    """One molecule through the tier: its per-conformer values (null for NaN) and its `smeltery.excited/1` record."""
+    tier = plan.tier
     try:
-        got = json.loads((cache / f"{key[:24]}.json").read_text())
-    except (OSError, ValueError):
-        return None
-    return got if got.get("key") == key else None
-
-
-def _store(cache: Path, key: str, per_pose: dict, record: dict) -> None:
-    cache.mkdir(parents=True, exist_ok=True)
-    tmp = cache / f".{key[:24]}.tmp"
-    tmp.write_text(json.dumps({"key": key, "per_pose": per_pose, "record": record}, sort_keys=True))
-    tmp.replace(cache / f"{key[:24]}.json")
+        tier.run([c], {})
+    except (ExcitedStateError, ExcitedMethodUnavailable) as e:
+        raise StageError(f"stage '{SECTION}' failed: {e}", stage=SECTION) from e
+    per_pose = {q: [_finite(v) for v in c.per_pose[q]] for q in tier.produces()}
+    return {"per_pose": per_pose, "record": er.from_candidate(c, tier, parent_smiles=plan.parent.smiles)}
 
 
 def run(
-    plan: ExcitedPlan, out_dir: Path, config_info: dict | None = None, cache: Path | None = None
+    plan: ExcitedPlan, out_dir: Path, config_info: dict | None = None, stages=None
 ) -> tuple[Path, RunRecord, CutResult]:
     """Compute every candidate, cut, and write `run-<digest12>.json` and `excited.jsonl` into `out_dir`.
 
-    With `cache`, each molecule's per-conformer values and record are kept there as soon as it is computed, keyed
-    by `cache_key`, and read back instead of recomputed: a run that fails on one molecule (memory, a killed worker)
-    resumes from the next. Keep the cache outside `out_dir`, which a failed build may delete. The record lists the
-    molecules read back (`results.excited_cache`)."""
+    `stages` (`smeltery.reuse.RunStages`, as for every `smeltery run`): each molecule is one item of the measurement
+    (`RunStages.measure_item`), stored in the stage store as soon as it is computed and reused by any later run with
+    the same molecule, parent, tier settings and code identity, so a run that fails on one molecule (memory, a
+    killed worker) resumes from the next. The cut is digested as in the funnel, and `results.reuse` says what was
+    reused."""
     tier, target = plan.tier, plan.target_nm
+    settings = {"method_tier": tier.method_tier(), "settings": tier.settings()}
     t0 = time.perf_counter()
-    records, reused = [], []
+    records = []
     for c in plan.candidates:
-        key = cache_key(tier, c.smiles)
-        hit = _cached(cache, key)
-        if hit is not None:
-            c.per_pose.update({q: [math.nan if v is None else v for v in vs] for q, vs in hit["per_pose"].items()})
-            records.append({**hit["record"], "name": c.name})
-            reused.append(c.name)
-            continue
-        try:
-            tier.run([c], {})
-        except (ExcitedStateError, ExcitedMethodUnavailable) as e:
-            raise StageError(f"stage '{SECTION}' failed: {e}", stage=SECTION) from e
-        rec = er.from_candidate(c, tier, parent_smiles=plan.parent.smiles)
-        if cache is not None:
-            _store(cache, key, {q: [_finite(v) for v in c.per_pose[q]] for q in tier.produces()}, rec)
-        records.append(rec)
+        if stages is None:
+            got = _compute(plan, c)
+        else:  # the record names the parent, so the parent is part of what the molecule's output depends on
+            upstream = sha256_of([_canonical(c.smiles), _canonical(plan.parent.smiles)])
+            got = stages.measure_item(SECTION, c.name, upstream, settings, lambda c=c: _compute(plan, c))
+        c.per_pose.update({q: [math.nan if v is None else v for v in vs] for q, vs in got["per_pose"].items()})
+        records.append({**got["record"], "name": c.name})
     for c in plan.candidates:
         c.per_pose[SCORE] = [abs(v - target) for v in c.per_pose[BAND]]
     seconds = time.perf_counter() - t0
@@ -313,8 +299,11 @@ def run(
         "units": units,
         "excited_records": {"file": er_file(), "n": len(records)},
     }
-    if cache is not None:  # only with a cache, so a run without one keeps its record shape
-        results["excited_cache"] = {"reused": reused}
+    if stages is not None:
+        stages.cut(plan, results)
+        summary = stages.summary()
+        if summary is not None:  # only with a stage store, as for every smeltery run
+            results["reuse"] = summary
     if res.notes:
         results["cut"]["notes"] = res.notes
     if config_info is not None:

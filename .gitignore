@@ -26,5 +26,5 @@ src/smeltery/bench/web/
 dist/
 src/smeltery/prebuilt/**/run/temporal/
 
-# per-molecule results of the excited-state prebuilt builds (scripts/build_prebuilt.py)
+# the stage store of the prebuilt builds (scripts/build_prebuilt.py)
 /.cache/

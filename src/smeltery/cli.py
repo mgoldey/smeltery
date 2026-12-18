@@ -477,8 +477,19 @@ def _run_excited(cfg: dict, args, explicit_out: bool, config_info: dict | None) 
     if args.plan:
         print(excited_run.describe(plan))
         return 0
-    cache = None if args.excited_cache is None else Path(args.excited_cache)
-    path, rec, res = excited_run.run(plan, args.out, config_info, cache=cache)
+    stages = None
+    if config_info is not None:  # a run into an explicit OUT logs its stages there, as every smeltery run does
+        from .reuse import RunStages, store_for
+
+        stages = RunStages(args.out, store_for(args.stage_cache))
+        stages.run_id = plan.input_digest[:12]
+        if stages.why_not:
+            print(f"stage reuse off: {stages.why_not}")
+    path, rec, res = excited_run.run(plan, args.out, config_info, stages=stages)
+    if stages is not None:  # the record now lists the stages; the progress log was only for a live run
+        from .reuse import discard_progress
+
+        discard_progress(args.out)
     print(excited_run.format_table(plan, rec, res))
     print(f"\nrun record: {path}\ninput_digest {rec.input_digest}")
     return 4 if args.fail_on_unranked and res.unranked_at_boundary else 0
@@ -538,12 +549,6 @@ def main(argv: list[str] | None = None) -> int:
         help="directory for the run record (default out); when given it also receives config.toml and inputs/",
     )
     run.add_argument("--plan", action="store_true", help="stop before the SCFs: poses, pocket, parity, digest")
-    run.add_argument(
-        "--excited-cache",
-        metavar="DIR",
-        default=None,
-        help="[excited_states] configs: keep each molecule's result in DIR and reuse it, so a failed run resumes",
-    )
     run.add_argument(
         "--only-candidate",
         dest="only_candidate",
@@ -706,8 +711,6 @@ def main(argv: list[str] | None = None) -> int:
                 )
         if "excited_states" in cfg:  # no pocket, poses or field: its own short path (smeltery.excited_run)
             return _run_excited(cfg, args, explicit_out, config_info)
-        if getattr(args, "excited_cache", None) is not None:
-            raise ConfigError("--excited-cache is for [excited_states] configs; this one has none")
         if args.temporal and not args.plan:
             from .temporal_run import run_cli
 
