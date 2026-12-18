@@ -80,3 +80,30 @@ What this does not settle, beyond the limits in the protocol:
 - The first run of seed 0 (`ei`, exact) was seen before the full run, while timing it; nothing in the protocol was
   changed after it. The Tanimoto kernel was rewritten for speed before the full run, giving bit-identical values
   (`tests/test_al_proposers.py`); seed 0 gave the same 19 hits before and after.
+
+## The live loop (written before it ran, 2026-12-17)
+
+The retrospective comparison above swaps the QC screen for a table lookup. The live loop puts the screen back:
+`smeltery al run` proposes from the Joung pool, the calibrated excited-state tier scores each proposal, and the GP
+learns from those computed scores, not from the lab values.
+
+- **Pool:** the 507 Joung dyes measured in dichloromethane with at most 24 heavy atoms, the reference excluded
+  (`data_raw/live_pool.smi`, built from the CSV, not committed). The size cap is memory: a TDA-PCM solve on 28 heavy
+  atoms needs about 8.3 GB, more than this machine has free beside other work. 11 of the 507 have a lab band within
+  10 nm of 520 nm. Most of the pool is not azo, so most proposals are outside the 13 dyes the 31 nm floor was
+  measured on: the floor is a hope there, not a measurement.
+- **Screen:** exactly the azo-dyes prebuilt's tier: TDA-B3LYP/def2-SVP, IEF-PCM dichloromethane, one PBE/def2-SVP
+  geometry, 12 roots, the first root with f >= 0.1, conformer seed 7. The reference is that prebuilt's parent
+  (meo-btz-nme2, lab band 506 nm). Both use one stage store (`.cache/stages`), so a dye either computes is computed
+  once.
+- **Loop:** expected improvement on |lambda_max - 520 nm|, seed 0, 4 iterations of 4. Iteration 0 is the proposer's
+  cold start, a seeded random draw; iterations 1 to 3 are chosen by the GP.
+
+**Expectation, and what would refute it.** The GP's batches (iterations 1 to 3) have a smaller median computed
+|lambda_max - 520| than the cold-start batch. Refuted if they do not. Checked afterwards against the lab: how many of
+the 16 picks have a lab band within 31 nm of 520 (25 of the 507 do, so a random 16 hold 0.8 on average).
+
+**What it can and cannot show.** It shows the loop working end to end on real chemistry: proposals, QC scoring,
+GP updates, attestation records. One run of 16 dyes cannot show that the loop beats random; the retrospective
+comparison is the evidence for that. Picks that the screen scores near 520 but the lab puts far away are the
+screen's error, not the loop's.
