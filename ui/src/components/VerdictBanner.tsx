@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { hasResult } from "../api/client";
 import type { Schemas } from "../api/client";
 import { ddeQuery, runQuery, verdictQuery } from "../api/queries";
+import { deltaLabel } from "./quantity";
 
 type DdeRow = Schemas["DdeTable"]["rows"][number];
 
@@ -79,7 +80,7 @@ export function VerdictBanner({ runId, floorStatement = true }: { runId: string;
       {notBetter ? (
         <p className="verdict-caveat" data-testid="verdict-not-better">
           {notBetter.map((r) => r.candidate).join(notBetter.length === 2 ? " and " : ", ")}{" "}
-          {notBetter.length === 1 ? "does" : "do"} not score better than the parent (ΔΔE{" "}
+          {notBetter.length === 1 ? "does" : "do"} not score better than the parent ({deltaLabel(dde.data?.quantity)}{" "}
           <span className="num">{notBetter.map((r) => signed(r.mean)).join(", ")}</span> {dde.data?.unit ?? unit};
           lower is better and the parent is 0): {notBetter.length === 1 ? "it is" : "they are"} kept for ranking
           best among the analogues.

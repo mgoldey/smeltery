@@ -466,6 +466,23 @@ def _check_partials(plan: Plan, parent: str, recs: dict[Path, dict]) -> None:
         )
 
 
+def _run_excited(cfg: dict, args, explicit_out: bool, config_info: dict | None) -> int:
+    """`smeltery run` on a config with `[excited_states]` (smeltery.excited_run). The pocket funnel's partial,
+    combine and Temporal modes are not offered: each molecule is one independent calculation."""
+    from . import excited_run
+
+    if args.only_candidate is not None or args.combine or args.temporal:
+        raise ConfigError("an [excited_states] pipeline runs whole: no --only-candidate, --combine or --temporal")
+    plan = excited_run.build(cfg)
+    if args.plan:
+        print(excited_run.describe(plan))
+        return 0
+    path, rec, res = excited_run.run(plan, args.out, config_info)
+    print(excited_run.format_table(plan, rec, res))
+    print(f"\nrun record: {path}\ninput_digest {rec.input_digest}")
+    return 4 if args.fail_on_unranked and res.unranked_at_boundary else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] in VIEWERS:  # imported only when asked for: they need no tier, and gui needs the gui extra
@@ -680,6 +697,8 @@ def main(argv: list[str] | None = None) -> int:
                     f"[{again[0].section}] re-measures every pose under other fields, which a partial "
                     "(--only-candidate) run does not do and a combine cannot; run the whole config, or use --temporal"
                 )
+        if "excited_states" in cfg:  # no pocket, poses or field: its own short path (smeltery.excited_run)
+            return _run_excited(cfg, args, explicit_out, config_info)
         if args.temporal and not args.plan:
             from .temporal_run import run_cli
 

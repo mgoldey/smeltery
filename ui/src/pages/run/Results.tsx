@@ -8,6 +8,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { PerPoseTable } from "../../components/PerPoseTable";
 import { PlotlyFigure } from "../../components/PlotlyFigure";
 import { VerdictBanner } from "../../components/VerdictBanner";
+import { deltaLabel } from "../../components/quantity";
 import { useScheme } from "../../styles/scheme";
 import { useRunId } from "./RunLayout";
 import { Attrition } from "../../components/Attrition";
@@ -32,6 +33,7 @@ export function Results() {
   const rows = useQuery({ ...perPoseQuery(runId), enabled: ok });
   const attrition = useQuery({ ...attritionQuery(runId), enabled: ok });
   const sizes = groupSizes(table.data?.rows ?? []);
+  const delta = deltaLabel(table.data?.quantity);
 
   return (
     <div className="body">
@@ -50,20 +52,20 @@ export function Results() {
           <>
             {attrition.isError ? <p className="empty-state">The attrition could not be read: {attrition.error.message}</p> : null}
             <Attrition data={attrition.data} />
-            <h2>Paired ΔΔE against the parent</h2>
+            <h2>{delta} against the parent</h2>
             <p className="lede">
               Mean ± {table.data.z}·SEM per analogue. Candidates the cut could not separate share a band and a label; their
               order inside it means nothing.
             </p>
             {table.data.rows.length === 0 ? (
               <EmptyState action={{ label: "Open the run provenance", to: `/run/${runId}/provenance` }}>
-                No analogue has a paired ΔΔE in this run; the parent alone gives nothing to compare.
+                No analogue has a {delta} in this run; the parent alone gives nothing to compare.
               </EmptyState>
             ) : null}
             {forest.isError ? <p className="empty-state">The forest plot could not be drawn: {forest.error.message}</p> : null}
             {forest.data && table.data.rows.length ? <PlotlyFigure figure={forest.data} name="forest" /> : null}
             {table.data.rows.length ? (
-              <table className="grid" aria-label="Paired ΔΔE">
+              <table className="grid" aria-label={delta}>
                 <thead>
                   <tr>
                     <th>Candidate</th>

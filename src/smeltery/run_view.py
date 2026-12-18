@@ -85,9 +85,15 @@ class Run:
         return bool(self.record["results"]["cut"]["unranked"])
 
     @property
+    def quantity(self) -> str:
+        """The per-pose quantity this run's cut ranks on: `results.quantity` when the record names one (an
+        excited-state run ranks on `target_offset_nm`), else `QUANTITY`, which every pocket-funnel run ranks on."""
+        return (self.record.get("results") or {}).get("quantity") or QUANTITY
+
+    @property
     def unit(self) -> str:
-        """The unit of `QUANTITY` as the record states it (`results.units`); kcal/mol when it states none."""
-        return ((self.record.get("results") or {}).get("units") or {}).get(QUANTITY, "kcal/mol")
+        """The unit of `quantity` as the record states it (`results.units`); kcal/mol when it states none."""
+        return ((self.record.get("results") or {}).get("units") or {}).get(self.quantity, "kcal/mol")
 
     @property
     def has_pose_output(self) -> bool:

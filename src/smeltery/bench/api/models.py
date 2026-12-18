@@ -58,6 +58,7 @@ class RunDetail(BaseModel):
     has_pose_output: bool
     n_poses: dict[str, int]
     unit: str
+    quantity: str = "dE_int"  # what the cut ranks on: dE_int, or another per-pose quantity (target_offset_nm)
     verdict: Verdict
     decisions_in: DecisionsIn | None = Field(
         default=None, description="the decisions this round carried in; None when the config had no [decisions]"
@@ -85,6 +86,7 @@ class DdeTable(BaseModel):
     z: float
     keep: int
     unit: str
+    quantity: str = "dE_int"  # what the cut ranks on: dE_int, or another per-pose quantity (target_offset_nm)
     verdict: Verdict
 
 

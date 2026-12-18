@@ -144,7 +144,7 @@ def validate_config(cfg: dict) -> dict:
     measures = [s for s in by_slot("measure") if s.section in cfg]
     if len(measures) > 1:
         names = " and ".join(f"[{s.section}]" for s in measures)
-        raise ConfigError(f"{names} each choose how dE_int is measured; keep one")
+        raise ConfigError(f"{names} each choose what the cut ranks on; keep one")
     for slot in ("pose_source", "field_source"):
         hooks = active_hooks(slot, cfg)
         if len(hooks) > 1:
@@ -281,6 +281,8 @@ def _validate_cut(cfg: dict) -> None:
 def _validate_pocket(cfg: dict) -> None:
     """[pocket]: a file or point-charge sites, unless the field comes from elsewhere ([structure], or another
     registered field source)."""
+    if "excited_states" in cfg:  # an excited-state pipeline has no field (excited_run.validate refuses [pocket])
+        return
     pocket = cfg.get("pocket", {})
     elsewhere = ["structure"] if "structure" in cfg else []
     elsewhere += [s.section for s in active_hooks("field_source", cfg) if s.key != "pocket" and s.section]

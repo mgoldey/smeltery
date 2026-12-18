@@ -85,16 +85,16 @@ def test_an_unknown_method_lists_the_known_ones():
         ExcitedStates(method="eom-ccsd")
 
 
-@pytest.mark.parametrize("name", ["cis", "rpa", "drpa", "bse-tda", "bse"])
+@pytest.mark.parametrize("name", ["cis", "rpa", "drpa"])
 def test_hf_reference_methods_refuse_a_functional(name):
     with pytest.raises(ValueError, match="no functional"):
         ExcitedStates(method=name, functional="b3lyp")
 
 
 def test_solvent_only_on_linear_response_methods_that_support_it():
-    for name in ("tda", "casida", "cis", "rpa"):
+    for name in ("tda", "casida", "cis", "rpa", "bse-tda", "bse"):
         assert ExcitedStates(method=name, solvent="water").method_tier()["solvent"]["solvent"] == "water"
-    for name in ("drpa", "bse-tda", "bse", "delta-scf"):
+    for name in ("drpa", "delta-scf"):
         with pytest.raises(ValueError, match="no implicit-solvent response"):
             ExcitedStates(method=name, solvent="water")
 
@@ -376,3 +376,94 @@ def test_manifest_carries_the_objective_only_when_it_is_not_the_default():
     assert row["value"] == 600.0 and row["score"] == -600.0
     plain = al._candidate_row(al.ScoredCandidate("C", "a", -1.0, 0.1, 2, 0), al.Objective())
     assert "value" not in plain
+
+
+# ---- ferric 0.1.0rc15's BSE options: a Kohn-Sham start, the Davidson solver, PCM solvent ----------------------
+
+
+class _BseResult:
+    omega = [0.20, 0.25, 0.30]
+    oscillator_strength = [0.1, 0.0, 0.4]
+
+
+class _Rc15Ferric:
+    """Records the keywords each BSE call was given; takes every rc15 keyword."""
+
+    __version__ = "0.1.0rc15"
+    calls: list = []
+
+    class Molecule:
+        @staticmethod
+        def from_xyz_string(xyz, charge=0):
+            return xyz
+
+    @classmethod
+    def run_bse_tda(
+        cls, mol, bs, aux, xc=None, solver=None, n_roots=None, solvent=None, pcm_solvation="nonequilibrium",
+        pcm_eps_optical=None, pcm_state_specific=False, pcm_full_self_energy=False,
+    ):  # fmt: skip
+        cls.calls.append({k: v for k, v in locals().items() if k not in ("cls", "mol", "bs", "aux")})
+        return _BseResult()
+
+    run_bse_full = run_bse_tda
+
+
+class _Rc14Ferric(_Rc15Ferric):
+    __version__ = "0.1.0rc14"
+
+    @classmethod
+    def run_bse_tda(cls, mol, bs, aux):
+        raise AssertionError("must be refused before running")
+
+
+def _bse(ferric, **kw):
+    from smeltery.model import Pose
+
+    t = ExcitedStates(method="bse-tda", basis="sto-3g", n_roots=2, **kw)
+    ferric.calls.clear()
+    pose = Pose(("H", "H"), np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.74]]))
+    return t, t._one(ferric, pose, "bs", "aux", 0, "h2 pose 0")
+
+
+def test_the_default_bse_passes_nothing_new_so_an_rc14_ferric_still_runs_it():
+    _, sp = _bse(_Rc15Ferric)
+    assert _Rc15Ferric.calls == [
+        {"xc": None, "solver": None, "n_roots": None, "solvent": None, "pcm_solvation": "nonequilibrium",
+         "pcm_eps_optical": None, "pcm_state_specific": False, "pcm_full_self_energy": False}
+    ]  # fmt: skip
+    assert len(sp.energies_eV) == 2
+
+
+def test_the_rc15_options_reach_ferric():
+    rc15 = {"functional": "pbe0", "bse_solver": "davidson", "solvent": "water"}
+    t, _ = _bse(_Rc15Ferric, **rc15, bse_solvent_model="state-specific-cohsex")
+    (call,) = _Rc15Ferric.calls
+    assert call["xc"] == "pbe0" and call["solver"] == "davidson" and call["n_roots"] == 2
+    assert call["solvent"] == "water" and call["pcm_state_specific"] and call["pcm_full_self_energy"]
+    assert t.method_tier()["id"] == "bse-tda-g0w0@pbe0/sto-3g+pcm[water,nonequilibrium,state-specific-cohsex]"
+    assert t.settings()["bse_solver"] == "davidson"
+
+
+@pytest.mark.parametrize(
+    ("kw", "keyword"),
+    [({"functional": "pbe0"}, "xc"), ({"bse_solver": "davidson"}, "solver"), ({"solvent": "water"}, "solvent")],
+)
+def test_an_rc14_ferric_is_refused_by_the_feature_it_lacks(kw, keyword):
+    with pytest.raises(ExcitedMethodUnavailable, match=rf"0.1.0rc14's run_bse_tda takes no {keyword}="):
+        _bse(_Rc14Ferric, **kw)
+
+
+def test_the_bse_options_are_refused_where_they_mean_nothing():
+    with pytest.raises(ValueError, match="for methods bse-tda and bse"):
+        ExcitedStates(method="tda", bse_solver="davidson")
+    with pytest.raises(ValueError, match="needs solvent"):
+        ExcitedStates(method="bse", bse_solvent_model="state-specific")
+    with pytest.raises(ValueError, match="bse_solver must be"):
+        ExcitedStates(method="bse", bse_solver="lanczos")
+
+
+def test_the_bse_defaults_leave_earlier_records_unchanged():
+    t = ExcitedStates(method="bse", basis="sto-3g")
+    assert "bse_solver" not in t.settings()
+    assert t.method_tier()["id"] == "bse-g0w0@hf/sto-3g"
+    assert "bse_model" not in ExcitedStates(preset="cis-sto3g", solvent="water").settings()["solvent"]

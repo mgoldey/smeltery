@@ -57,9 +57,10 @@ def test_preset_fills_the_method_tier_and_explicit_fields_override():
     assert t2.basis == "sto-3g"
 
 
-def test_bse_tda_takes_no_functional():
-    with pytest.raises(ValueError, match="RHF reference"):
-        ExcitedStates(method="bse-tda", functional="b3lyp")
+def test_a_bse_functional_is_its_kohn_sham_starting_point():
+    t = ExcitedStates(method="bse-tda", functional="pbe0", basis="sto-3g")
+    assert t.method_tier()["id"] == "bse-tda-g0w0@pbe0/sto-3g"
+    assert ExcitedStates(method="bse-tda", basis="sto-3g").method_tier()["id"] == "bse-tda-g0w0@hf/sto-3g"
 
 
 def test_unknown_preset_and_method_are_refused():
@@ -309,8 +310,8 @@ def test_solvent_misuse_is_refused():
         ExcitedStates(preset="cis-sto3g", solvent_optical_epsilon=1.8)
     with pytest.raises(ValueError, match="solvent_response must be"):
         ExcitedStates(preset="cis-sto3g", solvent="water", solvent_response="bogus")
-    with pytest.raises(ValueError, match="bse-tda has no implicit-solvent"):
-        ExcitedStates(method="bse-tda", solvent="water")
+    with pytest.raises(ValueError, match="drpa has no implicit-solvent"):
+        ExcitedStates(method="drpa", solvent="water")
 
 
 @pytest.mark.skipif(

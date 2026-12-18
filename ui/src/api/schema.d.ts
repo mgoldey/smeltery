@@ -1808,6 +1808,11 @@ export interface components {
             floor_source: string;
             /** Keep */
             keep: number;
+            /**
+             * Quantity
+             * @default dE_int
+             */
+            quantity: string;
             /** Rows */
             rows: components["schemas"]["DdeRow"][];
             /** Unit */
@@ -3045,6 +3050,11 @@ export interface components {
             parent: string;
             /** Path */
             path: string;
+            /**
+             * Quantity
+             * @default dE_int
+             */
+            quantity: string;
             /** Survivors */
             survivors: string[] | null;
             /** Unit */
@@ -6222,7 +6232,7 @@ export interface operations {
     run_per_pose_api_runs__run_id__per_pose_get: {
         parameters: {
             query?: {
-                quantity?: string;
+                quantity?: string | null;
             };
             header?: never;
             path: {

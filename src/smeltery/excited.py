@@ -115,6 +115,11 @@ QUANTITIES: dict[str, str] = {
     "f_S1": "dimensionless",
 }
 
+#: `ExcitedStates.bse_solver`: ferric's dense BSE (every root) or its matrix-free Davidson (the lowest n_roots).
+BSE_SOLVERS = ("dense", "davidson")
+#: `ExcitedStates.bse_solvent_model`: how an IEF-PCM solvent enters a BSE (ferric's run_bse_tda docstring).
+BSE_SOLVENT_MODELS = ("response", "state-specific", "state-specific-cohsex")
+
 #: Methods the tier can run (`excited_methods.METHODS` has every row, with the unimplemented ones and why).
 #: "tda"/"casida"/"cis"/"rpa" go to `ferric.run_tddft` ("cis" and "rpa" are its HF-reference TDA and full response);
 #: "drpa" is `run_tddft(method="casida", kernel="hartree")` (the Coulomb-only response, HF reference);
@@ -309,6 +314,15 @@ class ExcitedStates:
     #: How `lambda_max_nm` is read: "brightest" root (the default, and every earlier record) or "first", the
     #: lowest-energy bright root (`ABSORPTION_MAX_RULES`).
     band: str = "brightest"
+    #: GW-BSE only: "dense" (every root of the dense matrices, the first `n_roots` kept; the default, and every
+    #: earlier record) or "davidson" (matrix-free, only the lowest `n_roots`; ferric >= 0.1.0rc15). The two agree to
+    #: ferric's Davidson tolerance, so the solver is recorded in the settings but is not part of the tier id.
+    bse_solver: str = "dense"
+    #: GW-BSE with a solvent only: how the solvent enters (`BSE_SOLVENT_MODELS`; ferric >= 0.1.0rc15). "response"
+    #: (the default) adds only the PCM response term to the BSE kernel; "state-specific" also shifts each orbital
+    #: by its diagonal polarisation self-energy and screens the electron-hole attraction; "state-specific-cohsex"
+    #: replaces that self-energy by the static COHSEX sum over the window. Different models are different tiers.
+    bse_solvent_model: str = "response"
     #: ΔSCF only: the promotion HOMO-h -> LUMO+p as `(h, p)`; `(0, 0)` is HOMO -> LUMO.
     delta_scf_transition: tuple[int, int] = (0, 0)
     #: ΔSCF only: a mixed state closer than this to the ground state (eV) has collapsed and is refused.
@@ -336,6 +350,14 @@ class ExcitedStates:
             self.auxbasis = None  # an SCF-only method fits no auxiliary basis of its own
         else:
             self.auxbasis = self.auxbasis or base.get("auxbasis") or "def2-universal-jkfit"
+        if spec.family != "gw-bse" and (self.bse_solver != "dense" or self.bse_solvent_model != "response"):
+            raise ValueError("bse_solver / bse_solvent_model are for methods bse-tda and bse")
+        if self.bse_solver not in BSE_SOLVERS:
+            raise ValueError(f"bse_solver must be one of {BSE_SOLVERS}, got {self.bse_solver!r}")
+        if self.bse_solvent_model not in BSE_SOLVENT_MODELS:
+            raise ValueError(f"bse_solvent_model must be one of {BSE_SOLVENT_MODELS}, got {self.bse_solvent_model!r}")
+        if self.bse_solvent_model != "response" and self.solvent is None:
+            raise ValueError("bse_solvent_model needs solvent=")
         if spec.functional == "forbidden" and self.functional is not None:
             raise ValueError(f"{self.method} runs on an RHF reference; it takes no functional")
         if spec.functional == "required" and self.functional is None:
@@ -386,7 +408,9 @@ class ExcitedStates:
         spec = self.spec
         # a non-default kernel is a different calculation from the method it is solved with: drpa is not casida
         calc = self.method if spec.ferric_kernel else (spec.ferric_method or self.method)
-        fn = self.functional.lower() if self.functional else ("g0w0@hf" if spec.family == "gw-bse" else "hf")
+        fn = self.functional.lower() if self.functional else "hf"
+        if spec.family == "gw-bse":  # the quasiparticles' starting point: G0W0@HF, or G0W0@KS with a functional
+            fn = f"g0w0@{fn}"
         if spec.name == "delta-scf" and self.delta_scf_transition != (0, 0):
             calc = "delta-scf[h-{}->l+{}]".format(*self.delta_scf_transition)
         solv = "" if self.solvent is None else f"+{self._solvent_tag()}"
@@ -419,7 +443,8 @@ class ExcitedStates:
         return f"{GEOMETRY}; {GEOMETRY_OPTIMIZATION_STEP}"
 
     def _solvent_tag(self) -> str:
-        return f"pcm[{str(self.solvent).lower()},{self.solvent_response}]"
+        model = "" if self.bse_solvent_model == "response" else f",{self.bse_solvent_model}"
+        return f"pcm[{str(self.solvent).lower()},{self.solvent_response}{model}]"
 
     def _solvent_record(self) -> dict | None:
         if self.solvent is None:
@@ -429,6 +454,8 @@ class ExcitedStates:
             "solvent": self.solvent,
             "response": self.solvent_response,
             "optical_epsilon": self.solvent_optical_epsilon,
+            # only for a GW-BSE tier, so every TDDFT record is unchanged
+            **({"bse_model": self.bse_solvent_model} if self.spec.family == "gw-bse" else {}),
         }
 
     def settings(self) -> dict:
@@ -458,6 +485,8 @@ class ExcitedStates:
             out["geometry_optimization"] = self.geometry_optimization
         if self.band != "brightest":
             out["band"] = self.band
+        if self.bse_solver != "dense":
+            out["bse_solver"] = self.bse_solver
         return out
 
     def produces(self) -> dict[str, str]:
@@ -582,12 +611,9 @@ class ExcitedStates:
         mol = ferric.Molecule.from_xyz_string(pose.to_xyz(label), charge=charge)
         try:
             if self.method in ("bse-tda", "bse"):
-                run = (
-                    ferric.run_bse_tda
-                    if self.method == "bse-tda"
-                    else excited_methods.ferric_feature(ferric, "run_bse_full")
-                )
-                res = run(mol, bs, aux)
+                name = "run_bse_tda" if self.method == "bse-tda" else "run_bse_full"
+                run = excited_methods.ferric_feature(ferric, name)
+                res = run(mol, bs, aux, **self._bse_kwargs(ferric, name))
                 e = np.asarray(res.omega, dtype=float)[: self.n_roots]
                 f = np.asarray(res.oscillator_strength, dtype=float)[: self.n_roots]
             else:
@@ -604,9 +630,37 @@ class ExcitedStates:
                 )
                 e = np.asarray(res.excitation_energies, dtype=float)
                 f = np.asarray(res.oscillator_strengths, dtype=float)
+        except excited_methods.ExcitedMethodUnavailable:
+            raise  # this ferric lacks a feature: say which, not that the calculation failed
         except Exception as exc:  # noqa: BLE001 - ferric raises a generic error; name the conformer it failed on
             raise ExcitedStateError(f"{label}: {self.method} failed: {exc}") from exc
         return Spectrum(tuple(float(x) * HARTREE_TO_EV for x in e), tuple(float(x) for x in f))
+
+    def _bse_kwargs(self, ferric, name: str) -> dict:
+        """`run_bse_tda` / `run_bse_full` keywords beyond the defaults, each checked against this ferric first, so
+        an older build is refused by name (`ExcitedMethodUnavailable`) instead of computing the G0W0@HF vacuum case
+        it can do. Nothing is passed for the defaults, so an rc14 ferric still runs every earlier BSE tier."""
+        kw: dict = {}
+
+        def need(keyword: str, value) -> None:
+            excited_methods.ferric_feature(ferric, name, keyword)
+            kw[keyword] = value
+
+        if self.functional is not None:
+            need("xc", self.functional)
+        if self.bse_solver == "davidson":
+            need("solver", "davidson")
+            kw["n_roots"] = self.n_roots
+        if self.solvent is not None:
+            need("solvent", self.solvent)
+            kw["pcm_solvation"] = self.solvent_response
+            if self.solvent_optical_epsilon is not None:
+                kw["pcm_eps_optical"] = self.solvent_optical_epsilon
+            if self.bse_solvent_model != "response":
+                need("pcm_state_specific", True)
+            if self.bse_solvent_model == "state-specific-cohsex":
+                need("pcm_full_self_energy", True)
+        return kw
 
     def _delta_scf(self, ferric, pose: Pose, bs, charge: int, label: str, cand_name: str | None) -> Spectrum:
         """One conformer's ΔSCF S1 as a one-root spectrum with no oscillator strength (NaN)."""

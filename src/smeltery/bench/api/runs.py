@@ -107,6 +107,7 @@ def run_detail(request: Request, run_id: str) -> M.RunDetail:
         has_pose_output=r.has_pose_output,
         n_poses={k: int(v["n_poses"]) for k, v in poses.items()},
         unit=r.unit,
+        quantity=r.quantity,
         verdict=_verdict(raw),
         decisions_in=_decisions_in(raw),
     )
@@ -146,6 +147,7 @@ def run_dde(request: Request, run_id: str) -> M.DdeTable:
         z=r.z,
         keep=r.keep,
         unit=r.unit,
+        quantity=r.quantity,
         verdict=_verdict(raw),
     )
 
@@ -157,9 +159,10 @@ def run_resolved(request: Request, run_id: str) -> M.Resolved:
 
 
 @router.get("/runs/{run_id}/per_pose", response_model=list[M.PerPoseRow])
-def run_per_pose(request: Request, run_id: str, quantity: str = QUANTITY) -> list[M.PerPoseRow]:
+def run_per_pose(request: Request, run_id: str, quantity: str | None = None) -> list[M.PerPoseRow]:
     try:
-        return [M.PerPoseRow(**x) for x in R.per_pose_table(run(request, run_id), quantity)]
+        r = run(request, run_id)
+        return [M.PerPoseRow(**x) for x in R.per_pose_table(r, quantity or r.quantity)]
     except (KeyError, ValueError) as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
 
@@ -187,12 +190,12 @@ def _figure(request: Request, run_id: str, name: str) -> dict[str, Any]:
         names, matrix = R.resolved_matrix(r)
         return _plain(matrix_figure(names, matrix, table))
     try:
-        pp = R.per_pose_table(r, QUANTITY)
+        pp = R.per_pose_table(r, r.quantity)
     except (KeyError, ValueError) as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     if name == "per_pose_values":
-        return _plain(per_pose_values_figure(pp, r, QUANTITY))
-    return _plain(per_pose_figure(pp, r, quantity=QUANTITY, unit=r.unit, rows=table))
+        return _plain(per_pose_values_figure(pp, r, r.quantity))
+    return _plain(per_pose_figure(pp, r, quantity=r.quantity, unit=r.unit, rows=table))
 
 
 @router.get("/runs/{run_id}/scene")

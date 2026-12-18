@@ -90,6 +90,7 @@ ARTEFACTS = {
     "parent_poses": "the parent's poses, searched rather than built",
     "poses": "a paired pose ensemble for every candidate",
     "dE_int": "per-pose field interaction energy, kcal/mol",
+    "target_offset_nm": "per-conformer distance of the absorption band from the target, nm",
     "survivors": "the analogues the cut keeps, or UNRANKED",
 }
 
