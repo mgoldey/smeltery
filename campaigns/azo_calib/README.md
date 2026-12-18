@@ -106,8 +106,16 @@ Averaged over solvents, one point per dye:
 So with a PBE-optimized geometry and the first bright root, the tier is roughly
 unbiased with about 30 nm mean error, and ranks these dyes better than chance.
 On the MMFF conformer it is not usable (about 100 nm too blue, no ranking).
-The earlier interim cap-24 numbers (pbe-opt MAE 40, rho +0.31 on 6 dyes) were
-from the hardest part of the set.
+The earlier interim cap-24 numbers (pbe-opt MAE 40, rho +0.31 over 10 pairs)
+looked worse for two reasons, not because the small dyes are harder: averaged per
+dye those 6 dyes have MAE 25.6 nm. One poorly predicted dye, the acetyl
+anilino-azobenzene (+56 to +77 nm), filled 5 of the 10 pairs, and 6 dyes are too
+few to rank (per-dye rho +0.26).
+
+On a per-dye basis the optimized geometry is closer than MMFF for 9 of the 13
+dyes. MMFF puts the benzothiazolyl and quinolone dyes 100-225 nm too blue; for the
+two hydroxy-azo dyes, the acetyl anilino-azobenzene and nitro-phthalazinedione A
+the MMFF number is the closer one.
 
 The two sulfonated quinolone azo dyes, flagged below as possible tautomer cases,
 came out at +7 nm and -38 nm (solvent-averaged), so they are not outliers here.
