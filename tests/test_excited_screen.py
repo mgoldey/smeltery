@@ -235,3 +235,21 @@ def test_the_cli_refuses_the_combinations_that_make_no_sense(tmp_path, capsys):
     assert "prices the excited-state screen" in capsys.readouterr().err
     assert al.al_main([*base, *out, "--excited", "nope", "--quantity", "S1_eV"]) == 2
     assert "unknown preset" in capsys.readouterr().err
+
+
+def test_the_cli_passes_band_and_f_bright_to_the_tier(tmp_path, monkeypatch):
+    seen: dict = {}
+
+    def fake_run_loop(**kw):
+        seen.update(kw["screener"].tier.settings())
+        raise al.AlError("stop here")
+
+    monkeypatch.setattr(al, "run_loop", fake_run_loop)
+    pool = tmp_path / "pool.smi"
+    pool.write_text("\n".join(POOL))
+    argv = ["run", "--loop", "t", "--reference-smiles", "C=O", "--pool", str(pool), "--out", str(tmp_path / "o")]
+    argv += ["--iterations", "1", "--batch", "2", "--excited", "tda-b3lyp-svp", "--quantity", "lambda_max_nm"]
+    argv += ["--solvent", "ethanol", "--n-roots", "12", "--band", "first", "--f-bright", "0.1"]
+    argv += ["--geometry-optimization", "pbe-svp", "--n-conformers", "1"]
+    assert al.al_main(argv) == 2  # the fake loop stops it
+    assert (seen["band"], seen["f_bright"], seen["geometry_optimization"]) == ("first", 0.1, "pbe-svp")

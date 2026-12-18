@@ -742,6 +742,13 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     )
     exc.add_argument("--temperature-K", type=float, default=None, help="for --conformer-weighting mmff-boltzmann")
     exc.add_argument(
+        "--band",
+        choices=("brightest", "first"),
+        default=None,
+        help="how lambda_max_nm is read: the brightest root (default) or the first, lowest-energy bright root",
+    )
+    exc.add_argument("--f-bright", type=float, default=None, help="oscillator strength a root needs to count as bright")
+    exc.add_argument(
         "--geometry-optimization",
         choices=("none", "pbe-svp"),
         default=None,
@@ -814,6 +821,8 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
                     ("conformer_weighting", args.conformer_weighting),
                     ("temperature_K", args.temperature_K),
                     ("geometry_optimization", args.geometry_optimization),
+                    ("band", args.band),
+                    ("f_bright", args.f_bright),
                 )
                 if v is not None
             }

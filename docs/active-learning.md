@@ -132,7 +132,16 @@ smeltery al run --loop bhq --excited tda-b3lyp-svp --solvent water \
 
 `--solvent` (a name or a dielectric constant; a number also needs `--solvent-optical-epsilon`) and
 `--solvent-response nonequilibrium|equilibrium` turn on the implicit-solvent response; `--n-conformers` and `--n-roots`
-override the tier, and `--conformer-weighting mmff-boltzmann` (with `--temperature-K`) weights each molecule's conformers by their MMFF94 energies instead of equally ([tiers/excited_states.md](tiers/excited_states.md) says what that is and is not). `--geometry-optimization pbe-svp` relaxes each conformer at PBE/def2-SVP in vacuum before its spectrum: minutes per molecule instead of seconds, and on the first twelve azo (dye, solvent) pairs of the calibration it cut the first bright root's mean absolute error from 86 nm (MMFF94 geometries) to 38 nm. That is interim and small, not a validated floor; the optimization is part of the tier identity and the cache key. It writes, per iteration, `run-<digest>.json` (`results` for `lambda_max_nm`, `E_max_eV`, `f_max`,
+override the tier, and `--conformer-weighting mmff-boltzmann` (with `--temperature-K`) weights each molecule's conformers by their MMFF94 energies instead of equally ([tiers/excited_states.md](tiers/excited_states.md) says what that is and is not). `--geometry-optimization pbe-svp` relaxes each conformer at PBE/def2-SVP in vacuum before its spectrum: minutes per molecule instead of seconds, and on the full azo calibration (13 dyes, 29 dye-solvent pairs) it cut the first bright root's per-dye mean absolute error from 111 nm (MMFF94 geometries) to 31 nm. The optimization is part of the tier identity and the cache key. `--band first --f-bright 0.1` reads `lambda_max_nm` as the lowest-energy root with f >= 0.1 instead of the brightest one, which was the better reading of the measured azo band. With all of these and 12 roots the tier carries a measured floor, the only excited-state configuration that does:
+
+```sh
+smeltery al run --loop azo --excited tda-b3lyp-svp --solvent ethanol --n-roots 12 --n-conformers 1 \
+  --geometry-optimization pbe-svp --band first --f-bright 0.1 \
+  --reference-smiles "CCN(CC)c1ccc(/N=N/c2ccc([N+](=O)[O-])cc2)cc1" --pool dyes.smi --acquisition ei \
+  --quantity lambda_max_nm --direction max --iterations 4 --batch 4 --out runs/azo
+```
+
+([tiers/excited_states.md](tiers/excited_states.md), Systematic floor; `examples/azo_dye_demo.py` replays the calibration.) It writes, per iteration, `run-<digest>.json` (`results` for `lambda_max_nm`, `E_max_eV`, `f_max`,
 `S1_eV`, `f_S1`, the shape `--quantity` reads) and `excited.jsonl` (the full per-molecule `smeltery.excited/1`
 records). What it is, and is not:
 

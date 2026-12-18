@@ -380,3 +380,71 @@ def test_an_unconverged_optimization_is_refused_not_used(monkeypatch):
     with pytest.raises(ex.ExcitedStateError, match="did not converge|optimization failed"):
         t.run([Candidate(name="x", smiles="CC(=O)N")], {})
     assert "x" not in t.spectra
+
+
+# ---- band rule and the calibrated floor -------------------------------------------------------------------------
+
+CALIBRATED = dict(
+    preset="tda-b3lyp-svp", n_roots=12, band="first", f_bright=0.1, geometry_optimization="pbe-svp", solvent="ethanol"
+)
+
+
+def test_first_band_takes_the_lowest_energy_bright_root_not_the_brightest():
+    # a dark root (2.2 eV), the visible pi->pi* (2.6 eV, f 0.4) and a brighter UV band (4.2 eV, f 0.9)
+    spec = Spectrum(energies_eV=(2.2, 2.6, 4.2), oscillator_strengths=(0.001, 0.4, 0.9))
+    assert absorption_max(spec, f_bright=0.1, rule="brightest")[1] == pytest.approx(4.2)
+    assert absorption_max(spec, f_bright=0.1, rule="first")[1] == pytest.approx(2.6)
+    # f_bright decides what counts as bright: at 0.5 the first bright root is the UV one
+    assert absorption_max(spec, f_bright=0.5, rule="first")[1] == pytest.approx(4.2)
+    with pytest.raises(ValueError, match="rule must be"):
+        absorption_max(spec, rule="reddest")
+
+
+def test_band_is_opt_in_and_part_of_the_identity():
+    base = ExcitedStates(preset="tda-b3lyp-svp")
+    assert "band" not in base.settings() and "+band" not in base.method_tier()["id"]  # earlier records unchanged
+    first = ExcitedStates(preset="tda-b3lyp-svp", band="first")
+    assert first.settings()["band"] == "first" and first.method_tier()["id"].endswith("+band[first]")
+    with pytest.raises(ValueError, match="band must be"):
+        ExcitedStates(preset="tda-b3lyp-svp", band="reddest")
+
+
+def test_the_calibrated_calculation_has_a_measured_floor_and_every_variant_does_not():
+    t = ExcitedStates(**CALIBRATED)
+    assert t.systematic_floor("lambda_max_nm") == pytest.approx(31.0)
+    assert t.systematic_floor("S1_eV") is None  # only the band was compared against experiment
+    variants = [
+        {"geometry_optimization": "none"},
+        {"band": "brightest"},
+        {"f_bright": 0.01},
+        {"solvent": None},
+        {"n_roots": 6},
+        {"preset": "tda-camb3lyp-svp"},
+        {"solvent_response": "equilibrium"},
+        {"conformer_weighting": "mmff-boltzmann"},
+    ]
+    for change in variants:
+        assert ExcitedStates(**{**CALIBRATED, **change}).systematic_floor("lambda_max_nm") is None, change
+
+
+def test_a_cut_on_the_calibrated_tier_uses_its_floor():
+    from smeltery.funnel import UnmeasuredFloorError, cut
+    from smeltery.model import Measurement
+
+    m = {k: Measurement(v, 0.0, 1, (v,), "nm") for k, v in {"a": 450.0, "b": 470.0, "c": 520.0}.items()}
+    res = cut(m, keep=1, tier=ExcitedStates(**CALIBRATED), quantity="lambda_max_nm")
+    assert res.floor == pytest.approx(31.0)
+    assert res.groups == [["a", "b"], ["c"]]  # 20 nm apart is inside the floor; 50 nm is not
+    with pytest.raises(UnmeasuredFloorError):
+        cut(m, keep=1, tier=ExcitedStates(preset="tda-b3lyp-svp"), quantity="lambda_max_nm")
+
+
+def test_record_reports_the_band_rule_it_used():
+    from smeltery.excited import ABSORPTION_MAX_RULES
+
+    t = ExcitedStates(**CALIBRATED)
+    cand = Candidate(name="x", smiles="C=O")
+    spec = Spectrum((2.6, 4.2), (0.4, 0.9))
+    cand.per_pose["lambda_max_nm"] = [absorption_max(spec, t.window_nm, t.f_bright, t.band)[0]]
+    rec = er.from_candidate(cand, t, [spec])
+    assert rec["provenance"]["absorption_max_rule"] == ABSORPTION_MAX_RULES["first"]

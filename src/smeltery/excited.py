@@ -10,18 +10,20 @@ collaborator's measured absorption maxima. The tier computes, per candidate and 
 `n_roots` singlet excitations and their length-gauge oscillator strengths, and reduces each conformer's spectrum to
 a few scalars the rest of smeltery (and a model) can use:
 
-* `lambda_max_nm` -- the absorption maximum, read as the BRIGHTEST root whose wavelength lies in `window_nm`
-  (`absorption_max`); NaN when no root in the window has `f >= f_bright`. This is a stick-spectrum reading, not a
-  broadened band maximum: the rule is recorded with the value (`ABSORPTION_MAX_RULE`).
+* `lambda_max_nm` -- the absorption maximum, read by default as the BRIGHTEST root whose wavelength lies in
+  `window_nm` (`absorption_max`), or with `band="first"` as the lowest-energy root there with `f >= f_bright`; NaN
+  when no root in the window is bright enough. This is a stick-spectrum reading, not a broadened band maximum: the
+  rule is recorded with the value (`ABSORPTION_MAX_RULES`).
 * `E_max_eV`, `f_max` -- that root's energy and oscillator strength.
 * `S1_eV`, `f_S1` -- the lowest root, bright or not (a dark S1 below a bright S2 is common in azo dyes).
 
 Every conformer is one `per_pose` sample, so a candidate's value is a conformer MEAN with its SEM -- the per-point
 noise the proposer's Gaussian process reads. That SEM is conformer spread only: it says nothing about the method's
-systematic error, which is why `systematic_floor` is None (unmeasured) until the tier is compared against measured
-spectra. Conformers are ETKDG + MMFF in vacuum, unweighted: no Boltzmann weighting, no geometry
-optimisation at the excited-state method's own level. Each of those moves an azo dye's band by tens of nm; they are
-the known limits of this tier, not hidden ones.
+systematic error. `systematic_floor` is None (unmeasured) except for a calculation compared against measured spectra
+with exactly its settings (`CALIBRATED_FLOORS`: TDA-B3LYP/def2-SVP in IEF-PCM, 12+ roots, `geometry_optimization=
+"pbe-svp"`, `band="first"`, `f_bright=0.1`; 31 nm on 13 azo dyes). By default conformers are ETKDG + MMFF in
+vacuum, unweighted, with no optimisation at the excited-state method's own level. Each of those moves an azo dye's
+band by tens of nm; they are the known limits of this tier, not hidden ones.
 
 Solvent is opt-in: `solvent=` (a ferric solvent name or a dielectric constant) solvates the reference and adds the
 IEF-PCM linear response of the solvent to the excitation (`solvent_response="nonequilibrium"`, the default, at the
@@ -52,7 +54,12 @@ from .model import Candidate, Pose
 #: eV * nm for a photon (hc), so lambda[nm] = HC_EV_NM / E[eV].
 HC_EV_NM = 1239.841984
 HARTREE_TO_EV = 27.211386245988
-ABSORPTION_MAX_RULE = "brightest root with wavelength in window_nm and f >= f_bright (stick spectrum, no broadening)"
+#: How `lambda_max_nm` is read off a conformer's roots, by `band` (`absorption_max(rule=)`); recorded with every value.
+ABSORPTION_MAX_RULES: dict[str, str] = {
+    "brightest": "brightest root with wavelength in window_nm and f >= f_bright (stick spectrum, no broadening)",
+    "first": "lowest-energy root with wavelength in window_nm and f >= f_bright (stick spectrum, no broadening)",
+}
+ABSORPTION_MAX_RULE = ABSORPTION_MAX_RULES["brightest"]
 #: How the conformers a spectrum is averaged over are made; recorded with every result.
 GEOMETRY = (
     "ETKDGv3 + MMFF94 in vacuum, heavy-atom RMS prune 0.5 A, unweighted conformer mean; "
@@ -69,6 +76,34 @@ GEOMETRY_OPTIMIZATION_STEP = (
     "at most 150 steps); a conformer that does not converge is refused"
 )
 OPTIMIZATION_MAX_STEPS = 150
+
+#: Systematic floors measured against experiment, as `(settings that must match, {quantity: floor})`. A tier whose
+#: settings differ in any listed key has no measured floor (`systematic_floor` is None): the number belongs to the
+#: calculation that was compared, not to the preset name.
+#:
+#: Measured 2026-12-16 on 13 azo dyes (22-28 heavy atoms) in 7 solvents, 29 dye-solvent pairs, against the azo
+#: subset of the Joung et al. chromophore database (figshare 10.6084/m9.figshare.12045567.v3); ferric 0.1.0rc14.
+#: Per dye (solvent-averaged): MAE 31.0 nm, mean signed error +6.7 nm, Spearman +0.60 (permutation p 0.017). The
+#: floor is that MAE. It is in-sample (the same 13 dyes) and one chromophore family; see
+#: docs/tiers/excited_states.md and campaigns/azo_calib/README.md. The same calculation on MMFF94 geometries gave
+#: MAE 111 nm and no rank signal, and the brightest-root rule was worse than `first` (examples/azo_dye_demo.py).
+CALIBRATED_FLOORS: tuple[tuple[dict, dict[str, float]], ...] = (
+    (
+        {
+            "method": "tda",
+            "functional": "b3lyp",
+            "basis": "def2-svp",
+            "band": "first",
+            "f_bright": 0.1,
+            "geometry_optimization": "pbe-svp",
+            "conformer_weighting": "uniform",
+            "solvent_response": "nonequilibrium",
+            "solvated": True,
+            "min_n_roots": 12,
+        },
+        {"lambda_max_nm": 31.0},
+    ),
+)
 OPTIMIZATION_E_CONV = 1e-5
 
 #: Per-pose quantities the tier writes, and their units.
@@ -130,17 +165,29 @@ class Spectrum:
 
 
 def absorption_max(
-    spec: Spectrum, window_nm: tuple[float, float] = (250.0, 1000.0), f_bright: float = 0.01
+    spec: Spectrum,
+    window_nm: tuple[float, float] = (250.0, 1000.0),
+    f_bright: float = 0.01,
+    rule: str = "brightest",
 ) -> tuple[float, float, float]:
-    """`(lambda_nm, E_eV, f)` of the brightest root inside `window_nm` with `f >= f_bright`; NaNs when there is none."""
+    """`(lambda_nm, E_eV, f)` of one root inside `window_nm` with `f >= f_bright`; NaNs when there is none.
+
+    `rule="brightest"` takes the root with the largest `f`; `rule="first"` takes the lowest-energy one (the reddest
+    bright band). On azo dyes `first` with `f_bright=0.1` was the closer reading of the measured band: a bright
+    UV root can outshine the visible pi->pi* one (`CALIBRATED_FLOORS`)."""
+    if rule not in ABSORPTION_MAX_RULES:
+        raise ValueError(f"rule must be one of {sorted(ABSORPTION_MAX_RULES)}, got {rule!r}")
     lo, hi = window_nm
     best = None
-    for e, f in zip(spec.energies_eV, spec.oscillator_strengths, strict=True):
+    for e, f in sorted(zip(spec.energies_eV, spec.oscillator_strengths, strict=True)):
         if e <= 0 or not math.isfinite(e):
             continue
         lam = HC_EV_NM / e
-        if lo <= lam <= hi and f >= f_bright and (best is None or f > best[2]):
-            best = (lam, e, f)
+        if lo <= lam <= hi and f >= f_bright:
+            if rule == "first":
+                return (lam, e, f)
+            if best is None or f > best[2]:
+                best = (lam, e, f)
     return best if best is not None else (math.nan, math.nan, math.nan)
 
 
@@ -259,6 +306,9 @@ class ExcitedStates:
     #: optimized at PBE/def2-SVP in vacuum first; see `GEOMETRY_OPTIMIZATIONS`). The optimized geometries are kept in
     #: `optimized_poses`; a pose handed in by an upstream tier is optimized too, and left unchanged in `cand.poses`.
     geometry_optimization: str = "none"
+    #: How `lambda_max_nm` is read: "brightest" root (the default, and every earlier record) or "first", the
+    #: lowest-energy bright root (`ABSORPTION_MAX_RULES`).
+    band: str = "brightest"
     #: ΔSCF only: the promotion HOMO-h -> LUMO+p as `(h, p)`; `(0, 0)` is HOMO -> LUMO.
     delta_scf_transition: tuple[int, int] = (0, 0)
     #: ΔSCF only: a mixed state closer than this to the ground state (eV) has collapsed and is refused.
@@ -296,6 +346,8 @@ class ExcitedStates:
             raise ValueError(
                 f"conformer_weighting must be one of {CONFORMER_WEIGHTINGS}, got {self.conformer_weighting!r}"
             )
+        if self.band not in ABSORPTION_MAX_RULES:
+            raise ValueError(f"band must be one of {sorted(ABSORPTION_MAX_RULES)}, got {self.band!r}")
         if self.geometry_optimization not in GEOMETRY_OPTIMIZATIONS:
             raise ValueError(
                 f"geometry_optimization must be one of {GEOMETRY_OPTIMIZATIONS}, got {self.geometry_optimization!r}"
@@ -340,8 +392,9 @@ class ExcitedStates:
         solv = "" if self.solvent is None else f"+{self._solvent_tag()}"
         boltz = "" if self.conformer_weighting == "uniform" else f"+boltz[{self.temperature_K:g}K]"
         opt = "" if self.geometry_optimization == "none" else f"+opt[{self.geometry_optimization}]"
+        band = "" if self.band == "brightest" else f"+band[{self.band}]"
         out = {
-            "id": f"{calc}-{fn}/{self.basis.lower()}{solv}{boltz}{opt}",
+            "id": f"{calc}-{fn}/{self.basis.lower()}{solv}{boltz}{opt}{band}",
             "preset": self.preset,
             "method": self.method,
             "family": spec.family,
@@ -403,6 +456,8 @@ class ExcitedStates:
             out["temperature_K"] = self.temperature_K
         if self.geometry_optimization != "none":
             out["geometry_optimization"] = self.geometry_optimization
+        if self.band != "brightest":
+            out["band"] = self.band
         return out
 
     def produces(self) -> dict[str, str]:
@@ -414,7 +469,29 @@ class ExcitedStates:
         produced = self.produces()
         if quantity not in produced:
             raise KeyError(f"tier {self.name!r} does not produce {quantity!r}; produces {sorted(produced)}")
-        return None  # not yet compared against measured spectra: unmeasured, never guessed
+        calibrated = self.calibration()
+        if calibrated is None:
+            return None  # this calculation has not been compared against measured spectra: unmeasured, never guessed
+        return calibrated.get(quantity)
+
+    def calibration(self) -> dict[str, float] | None:
+        """The measured floors (`{quantity: floor}`) that apply to exactly this calculation, or None
+        (`CALIBRATED_FLOORS`)."""
+        have = {
+            "method": self.method,
+            "functional": (self.functional or "").lower() or None,
+            "basis": self.basis.lower(),
+            "band": self.band,
+            "f_bright": self.f_bright,
+            "geometry_optimization": self.geometry_optimization,
+            "conformer_weighting": self.conformer_weighting,
+            "solvent_response": self.solvent_response,
+            "solvated": self.solvent is not None,
+        }
+        for cond, floors in CALIBRATED_FLOORS:
+            if self.n_roots >= cond["min_n_roots"] and all(have[k] == v for k, v in cond.items() if k != "min_n_roots"):
+                return dict(floors)
+        return None
 
     def estimate_cost(self, candidates: list[Candidate]) -> dict:
         work = (
@@ -455,7 +532,7 @@ class ExcitedStates:
                 self.conformer_energies[cand.name] = list(energies or [])
             if ctx is not None:
                 ctx.setdefault("excited_states", {})[cand.name] = spectra
-            rows = [absorption_max(s, self.window_nm, self.f_bright) for s in spectra]
+            rows = [absorption_max(s, self.window_nm, self.f_bright, self.band) for s in spectra]
             cand.per_pose["lambda_max_nm"] = [r[0] for r in rows]
             cand.per_pose["E_max_eV"] = [r[1] for r in rows]
             cand.per_pose["f_max"] = [r[2] for r in rows]

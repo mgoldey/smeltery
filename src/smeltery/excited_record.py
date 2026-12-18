@@ -38,7 +38,7 @@ import math
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from .excited import ABSORPTION_MAX_RULE, QUANTITIES, ExcitedStates, Spectrum, ferric_version
+from .excited import ABSORPTION_MAX_RULES, QUANTITIES, ExcitedStates, Spectrum, ferric_version
 from .model import Candidate
 
 SCHEMA = "smeltery.excited/1"
@@ -180,7 +180,7 @@ def from_candidate(
         "provenance": {
             "ferric_version": ferric_version(),
             "smeltery_version": _smeltery_version(),
-            "absorption_max_rule": ABSORPTION_MAX_RULE,
+            "absorption_max_rule": ABSORPTION_MAX_RULES[tier.band],
             "window_nm": list(tier.window_nm),
             "f_bright": tier.f_bright,
         },
