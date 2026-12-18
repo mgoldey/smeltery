@@ -653,17 +653,17 @@ wheels = [
 
 [[package]]
 name = "ferric"
-version = "0.1.0rc14"
+version = "0.1.0rc15"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/03/e7/8c6f2a27f625426160f9dede448a82b1e311c12dbd533d5527407184b424/ferric-0.1.0rc14.tar.gz", hash = "sha256:13c69e171a6f8d22c52d6dd24901c8cc9d4eed611cd68172c2eaff21eab96fd0", size = 18256430, upload-time = "2026-12-10T22:25:46.841Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/90/46/b484f45b47f42dbf7eaa88989a63f3805ee22366f05548b749e89153e8ba/ferric-0.1.0rc15.tar.gz", hash = "sha256:94c396d241d9be22e324a28c55c715f9ffe4d852a53a97fed1eeb4788557963a", size = 18416790, upload-time = "2026-12-18T01:21:55.149Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/36/42/20e847e19475150770f397bb674cd83ca170c7f6da2ec48dea4db73bacac/ferric-0.1.0rc14-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:1acae3c038524500de19fce800bf7c887ddf931cdd054d7d0a3f655fb4c34e6e", size = 78370142, upload-time = "2026-12-10T22:25:27.787Z" },
-    { url = "https://files.pythonhosted.org/packages/f1/f6/e68a4ddcfdb30f63590af87354a26a47ef81aa9a9846a677dad54f57dc25/ferric-0.1.0rc14-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:1b6225c8c65360fe42b5ccc4f93e6af951beb3429f71c67e07a67efc7aed158a", size = 83966019, upload-time = "2026-12-10T22:25:34.778Z" },
-    { url = "https://files.pythonhosted.org/packages/09/bc/c07fe945fe59637a4d9a7d56eadfa3a15287f97f65d33a298272b266f0fb/ferric-0.1.0rc14-cp310-abi3-win_amd64.whl", hash = "sha256:d6aa6a62886788c6cff21c3ffbcf1ad03f6a4d7359c18ea3576fe0dd1427b149", size = 79564294, upload-time = "2026-12-10T22:25:42.416Z" },
+    { url = "https://files.pythonhosted.org/packages/61/d2/df0120c7acdb4edbffd6901e8adfa0cf72fc37f3441c18bfd4d331e22c5f/ferric-0.1.0rc15-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:13c344bb529fbc151a978a715d62885524844f5108cdbafcd9e270d5ed5f491b", size = 78838618, upload-time = "2026-12-18T01:21:43.756Z" },
+    { url = "https://files.pythonhosted.org/packages/60/7d/9e5e6f39cfa2b6699b0e3c32a447b2e05a550ccb37f7803dc34723dd202d/ferric-0.1.0rc15-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:56f4a0c1c1ccc67d43cbe73b2de2e7436195837eb9809941fd31198b9db5ef85", size = 84525131, upload-time = "2026-12-18T01:21:47.889Z" },
+    { url = "https://files.pythonhosted.org/packages/16/44/09c1c7b59fc0984e7c31512c4b2cd7e39b25e0c1d3ec60836af29466802f/ferric-0.1.0rc15-cp310-abi3-win_amd64.whl", hash = "sha256:4772b99c4e52dc9fd5b02466482f55855e9320a2e147c37e44838aa3bed03ff8", size = 80199388, upload-time = "2026-12-18T01:21:52.095Z" },
 ]
 
 [[package]]
