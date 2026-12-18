@@ -129,12 +129,13 @@ class ExcitedScreen:
     def _key(self, smiles: str) -> str:
         """The molecule's stage key: the same one `smeltery run` gives it (`excited_run.molecule_upstream`)."""
         upstream = excited_run.molecule_upstream(smiles, self.parent_smiles)
-        return self._stages.stage_key(excited_run.SECTION, "measure", upstream, excited_run.tier_settings(self.tier))
+        return self._stages.item_key(excited_run.SECTION, upstream, excited_run.tier_settings(self.tier))
 
     def _labelled(self, smiles: str) -> bool:
-        key = self._key(_canonical(smiles))
-        return key in self._memory or (
-            self._stages.enabled and self.store is not None and self.store.get(key) is not None
+        canon = _canonical(smiles)
+        upstream = excited_run.molecule_upstream(canon, self.parent_smiles)
+        return self._key(canon) in self._memory or self._stages.has_item(
+            excited_run.SECTION, upstream, excited_run.tier_settings(self.tier)
         )
 
     # ---- one molecule ------------------------------------------------------------------------------------------
@@ -165,7 +166,7 @@ class ExcitedScreen:
                     name,
                     excited_run.molecule_upstream(canon, self.parent_smiles),
                     excited_run.tier_settings(self.tier),
-                    lambda: excited_run.molecule_output(self.tier, cand, self.parent_smiles),
+                    lambda: excited_run.molecule_output(self.tier, cand, self.parent_smiles, self._stages),
                 )
             except (ExcitedStateError, ValueError, RuntimeError) as e:
                 return self._failed_record(name, canon, f"{type(e).__name__}: {e}")

@@ -336,6 +336,11 @@ class ExcitedStates:
     weights: dict[str, list[float]] = field(default_factory=dict)
     #: `{candidate name: [optimized Pose per pose]}` when `geometry_optimization` is on; by `run`.
     optimized_poses: dict[str, list[Pose]] = field(default_factory=dict)
+    #: Where optimized geometries are reused from: None (optimize every pose), or a callable
+    #: `(pose, charge, recipe, optimize) -> Pose` that returns a stored optimization of the same input pose or calls
+    #: `optimize()` (`excited_run.geometry_reuse`). The geometry does not depend on the excited-state method, so every
+    #: method of one molecule shares it. Not a setting: it changes where a geometry comes from, never what it is.
+    geometry_reuse: object = field(default=None, compare=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.preset is not None and self.preset not in PRESETS:
@@ -547,7 +552,7 @@ class ExcitedStates:
             poses = list(cand.poses)
             self.optimized_poses.pop(cand.name, None)
             if self.geometry_optimization != "none":
-                poses = [self._optimize(ferric, p, charge, f"{cand.name} pose {i}") for i, p in enumerate(poses)]
+                poses = [self._optimized(ferric, p, charge, f"{cand.name} pose {i}") for i, p in enumerate(poses)]
                 self.optimized_poses[cand.name] = poses
             spectra = [
                 self._one(ferric, pose, bs, aux, charge, f"{cand.name} pose {i}", cand.name)
@@ -580,6 +585,13 @@ class ExcitedStates:
                 "conformers this tier embeds and only for a molecule MMFF has parameters for"
             )
         return boltzmann_weights(energies, self.temperature_K)
+
+    def _optimized(self, ferric, pose: Pose, charge: int, label: str) -> Pose:
+        if self.geometry_reuse is None:
+            return self._optimize(ferric, pose, charge, label)
+        return self.geometry_reuse(
+            pose, charge, self.geometry_optimization, lambda: self._optimize(ferric, pose, charge, label)
+        )
 
     def _optimize(self, ferric, pose: Pose, charge: int, label: str) -> Pose:
         """`pose` relaxed at PBE/def2-SVP in vacuum. Refused, never returned half-relaxed, when it does not converge."""

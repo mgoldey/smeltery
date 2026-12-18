@@ -53,12 +53,14 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
+
 from . import excited_record as er
 from .config import ConfigError, StageError
 from .excited import QUANTITIES, ExcitedStateError, ExcitedStates
 from .excited_methods import ExcitedMethodUnavailable
 from .funnel import CutResult, cut
-from .model import Candidate, Measurement
+from .model import Candidate, Measurement, Pose
 from .record import RunRecord, input_digest, write_text_atomic
 
 
@@ -234,20 +236,106 @@ def tier_settings(tier: ExcitedStates) -> dict:
     return {"method_tier": tier.method_tier(), "settings": tier.settings()}
 
 
-def molecule_output(tier: ExcitedStates, c: Candidate, parent_smiles: str | None) -> dict:
+GEOMETRY_STAGE = "excited_geometry"
+
+
+def geometry_reuse(stages):
+    """`ExcitedStates.geometry_reuse` backed by the stage store: one optimized geometry per input pose, charge and
+    optimization recipe (`RunStages.measure_item`), whatever excited-state method then runs on it. The input pose is
+    the conformer RDKit embedded (its exact coordinates), so two tiers with one conformer seed share geometries."""
+
+    def reuse(pose: Pose, charge: int, recipe: str, optimize) -> Pose:
+        upstream = sha256_of({"symbols": list(pose.symbols), "coords": np.asarray(pose.coords_ang).tolist()})
+        settings = {"geometry_optimization": recipe, "charge": int(charge)}
+
+        def run() -> dict:
+            t0 = time.process_time()
+            p = optimize()
+            return {
+                "symbols": list(p.symbols),
+                "coords": np.asarray(p.coords_ang).tolist(),
+                "cpu_s": time.process_time() - t0,
+            }
+
+        got = stages.measure_item(GEOMETRY_STAGE, f"{recipe} geometry", upstream, settings, run)
+        return Pose(tuple(got["symbols"]), np.asarray(got["coords"], dtype=float))
+
+    return reuse
+
+
+def molecule_output(tier: ExcitedStates, c: Candidate, parent_smiles: str | None, stages=None) -> dict:
     """One molecule through the tier, as the stage store keeps it: its per-conformer values (null for NaN), its
     `smeltery.excited/1` record, and the process CPU seconds it took (what the AL screen prices a molecule at).
+    With `stages`, an optimized geometry is reused from the store, or stored once made (`geometry_reuse`).
     Raises `ExcitedStateError` / `ExcitedMethodUnavailable` as the tier does."""
     t0 = time.process_time()
-    tier.run([c], {})
+    if stages is not None and stages.enabled:
+        tier.geometry_reuse = geometry_reuse(stages)
+    try:
+        tier.run([c], {})
+    finally:
+        tier.geometry_reuse = None
     per_pose = {q: [_finite(v) for v in c.per_pose[q]] for q in tier.produces()}
     record = er.from_candidate(c, tier, parent_smiles=parent_smiles)
     return {"per_pose": per_pose, "record": record, "cpu_s": time.process_time() - t0}
 
 
-def _compute(plan: ExcitedPlan, c: Candidate) -> dict:
+#: How close a recomputed molecule must come to its stored output for `adopt_molecules` to trust the rest: the band
+#: and the roots, to well below anything a label or a cut reads.
+ADOPT_NM = 0.05
+ADOPT_EV = 1e-4
+
+
+def _outputs_agree(old: dict, new: dict) -> bool:
+    """Two stored molecule outputs say the same thing: every per-pose value within `ADOPT_NM` (nm) or `ADOPT_EV`
+    (eV and oscillator strengths), and the same roots within `ADOPT_EV`. CPU time is not compared."""
+
+    def close(a, b, tol) -> bool:
+        if a is None or b is None:
+            return a is None and b is None
+        return abs(float(a) - float(b)) <= tol
+
+    po, pn = old.get("per_pose") or {}, new.get("per_pose") or {}
+    if set(po) != set(pn):
+        return False
+    for q, vs in po.items():
+        tol = ADOPT_NM if q.endswith("_nm") else ADOPT_EV
+        if len(vs) != len(pn[q]) or not all(close(a, b, tol) for a, b in zip(vs, pn[q], strict=True)):
+            return False
+    xo = (old.get("record") or {}).get("excitations") or {}
+    xn = (new.get("record") or {}).get("excitations") or {}
+    for k in ("energies_eV", "oscillator_strengths"):
+        a, b = np.ravel(xo.get(k) or []), np.ravel(xn.get(k) or [])
+        if a.shape != b.shape or (a.size and float(np.max(np.abs(a - b))) > ADOPT_EV):
+            return False
+    return True
+
+
+def adopt_molecules(store, tier: ExcitedStates, parent_smiles: str | None) -> dict:
+    """Carry this tier's molecules stored under the old whole-package code identity over to traced keys
+    (`reuse.adopt_items`): the cheapest is recomputed with the code on disk now, and the rest are adopted only if it
+    comes out the same (`_outputs_agree`). The recomputation also stores its optimized geometry."""
+    from .reuse import RunStages, adopt_items
+
+    settings = tier_settings(tier)
+
+    def recompute(entry) -> dict:
+        rec = entry.output.get("record") or {}
+        if rec.get("parent_smiles") != parent_smiles:
+            raise ValueError(f"stored molecule {rec.get('name')} names parent {rec.get('parent_smiles')!r}")
+        stages = RunStages(None, store)
+        c = Candidate(name=str(rec.get("name") or "probe"), smiles=_canonical(rec["smiles"]))
+        upstream = molecule_upstream(c.smiles, parent_smiles)
+        return stages.measure_item(
+            SECTION, c.name, upstream, settings, lambda: molecule_output(tier, c, parent_smiles, stages)
+        )
+
+    return adopt_items(store, SECTION, settings, recompute, _outputs_agree)
+
+
+def _compute(plan: ExcitedPlan, c: Candidate, stages=None) -> dict:
     try:
-        return molecule_output(plan.tier, c, plan.parent.smiles)
+        return molecule_output(plan.tier, c, plan.parent.smiles, stages)
     except (ExcitedStateError, ExcitedMethodUnavailable) as e:
         raise StageError(f"stage '{SECTION}' failed: {e}", stage=SECTION) from e
 
@@ -271,7 +359,7 @@ def run(
             got = _compute(plan, c)
         else:  # the record names the parent, so the parent is part of what the molecule's output depends on
             upstream = molecule_upstream(c.smiles, plan.parent.smiles)
-            got = stages.measure_item(SECTION, c.name, upstream, settings, lambda c=c: _compute(plan, c))
+            got = stages.measure_item(SECTION, c.name, upstream, settings, lambda c=c: _compute(plan, c, stages))
         c.per_pose.update({q: [math.nan if v is None else v for v in vs] for q, vs in got["per_pose"].items()})
         records.append({**got["record"], "name": c.name})
     for c in plan.candidates:

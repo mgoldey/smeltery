@@ -152,7 +152,11 @@ records). What it is, and is not:
   molecule is stored under the key `smeltery run` gives it in an `[excited_states]` pipeline (canonical SMILES, the
   reference, the tier's level of theory and settings, the code identity), so the reference is computed once per loop,
   a restart does not recompute finished molecules, and a molecule a pipeline run already computed with the same
-  reference and tier is read back. As everywhere, an unverified or dirty ferric build turns reuse off.
+  reference and tier is read back. The code identity is the smeltery source files the molecule's computation ran
+  (traced), not the whole package, so editing unrelated code keeps stored molecules. A molecule's optimized geometry
+  is stored on its own and shared by every excited-state method run on it (a calibration across methods, or a
+  rescore of the loop's best at a better level, optimizes each geometry once). As everywhere, an unverified or dirty
+  ferric build turns reuse off.
 - **Priced from measurement, not prediction.** A TDDFT or BSE cost depends on the molecule, so there is no structural
   cost model. The screen records each molecule's process CPU time when it computes it (`screen.cpu_s` in the stage store).
   `--budget` prices an iteration as the molecules not yet labelled times a per-molecule price: `--cpu-h-per-molecule`
