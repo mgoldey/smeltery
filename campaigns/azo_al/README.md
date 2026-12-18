@@ -46,4 +46,37 @@ not beat random with a noisier computed oracle.
 
 ## Results
 
-(Filled in after the run; the protocol above is not edited after it.)
+Run 2026-12-17, `results.json` (every run, per seed and arm). Pool 2445 molecules, 97 hits; random selection
+expects 2.4 hits in 60 evaluations. Means over 30 seeds:
+
+| oracle | arm | hits | best measured offset (nm) | median evaluations to first hit | seeds with no hit |
+|---|---|---|---|---|---|
+| exact | random | 2.70 | 3.2 | 15 | 1 |
+| exact | ei | 17.10 | 0.03 | 8 | 0 |
+| exact | lcb | 16.57 | 0.17 | 8.5 | 0 |
+| calibrated-error | random | 2.70 | 3.2 | 15 | 1 |
+| calibrated-error | ei | 12.27 | 0.07 | 10 | 0 |
+| calibrated-error | lcb | 12.63 | 0.13 | 12 | 0 |
+
+Paired by seed, hits minus random's (95 % bootstrap interval):
+
+| oracle | ei - random | lcb - random |
+|---|---|---|
+| exact | +14.4 (13.3 to 15.4) | +13.9 (12.4 to 15.3) |
+| calibrated-error | +9.6 (8.5 to 10.6) | +9.9 (8.7 to 11.2) |
+
+**By the pre-registered condition, `ei` beats `random` on both oracles** (each interval lies above 0), and so does
+`lcb`. With the measured values as the oracle the proposer finds about six times the hits random selection does; with
+an error the size of the tier's floor added, about four and a half times.
+
+What this does not settle, beyond the limits in the protocol:
+
+- Why it wins was not examined. A likely part is that the pool holds families of close analogues (a hit's neighbours
+  in fingerprint space are often hits too), which is what a Tanimoto GP exploits; a pool of more diverse molecules,
+  or of new designs, would give less to exploit. Hits were not broken down by scaffold.
+- The *calibrated-error* oracle's error is independent between molecules. The tier's error is correlated within a
+  chemical family, which can mislead a fingerprint model in a way independent noise cannot; this result does not
+  bound that.
+- The first run of seed 0 (`ei`, exact) was seen before the full run, while timing it; nothing in the protocol was
+  changed after it. The Tanimoto kernel was rewritten for speed before the full run, giving bit-identical values
+  (`tests/test_al_proposers.py`); seed 0 gave the same 19 hits before and after.
