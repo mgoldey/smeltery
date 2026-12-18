@@ -107,3 +107,30 @@ the 16 picks have a lab band within 31 nm of 520 (25 of the 507 do, so a random 
 GP updates, attestation records. One run of 16 dyes cannot show that the loop beats random; the retrospective
 comparison is the evidence for that. Picks that the screen scores near 520 but the lab puts far away are the
 screen's error, not the loop's.
+
+### Result (2026-12-18)
+
+The loop ran its 4 iterations (16 dyes plus the reference) without a failed molecule. It was paused once in
+iteration 2 and resumed from the stage store; only the one dye in flight was recomputed.
+
+| iteration | chosen by | median computed \|lambda - 520\| (nm) | best computed (nm) | lab bands of the 4 picks (nm) |
+|---|---|---|---|---|
+| 0 | cold start (random) | 141 | 439 | 385, **515**, 472, 348 |
+| 1 | GP | 120 | 453 | 383, 396, 373, 428 |
+| 2 | GP | 113 | 435 | 337, 595, 395, 332 |
+| 3 | GP | 68 | 500 | **513**, 415, 556, 389 |
+
+**Expectation: held.** Each GP batch has a smaller median computed offset than the cold start, and the offset falls
+every iteration (141, 120, 113, 68 nm). The GP's 12 picks together have a median of 104 nm.
+
+**Against the lab:** 2 of the 16 picks have a lab band within 31 nm of 520, against 0.8 for a random 16. One came
+from the random cold start (a BODIPY, 515 nm); the other is a GP pick in iteration 3 (a dimethylamino-styryl
+pyridinium, 513 nm, which is also within 10 nm). Two picks are too few to call this better than random; that was
+said before it ran.
+
+**The screen's error, not the loop's, is the limit.** On these 16 mostly non-azo dyes the tier's median error
+against the lab is 40 nm (mean 50), above the 31 nm floor measured on azo dyes. Two misses dominate: the BODIPY,
+computed 125 nm too blue, which the GP therefore treated as a miss; and a pyridinium phenolate merocyanine, lab
+595 nm, computed 176 nm too blue. Both are classes where TDA-B3LYP with implicit solvent is known to struggle. The
+tier is mostly blue-shifted here, so the loop climbs toward 520 on computed values by finding dyes whose real band
+is redder still (the 556 nm pick in iteration 3).
