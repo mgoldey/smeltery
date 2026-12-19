@@ -76,6 +76,7 @@ _GIVES: dict[str, list[dict]] = {
 #: cut steps say what flows through them instead of a field interaction energy.
 _EXCITED_UNUSED = ("active_site", "poses", "checks")
 _EXCITED_LABEL = {"measure": "Absorption band"}
+_EXCITED_MEASURE = ("excited_states", "calibration")
 _EXCITED_INPUTS: dict[str, list[dict]] = {
     "measure": [{"from": "ligands", "text": "the parent and its analogues (and any reference dyes it calibrates on)"}],
     "cut": [{"from": "measure", "text": "each analogue's distance from the target band, against the parent's"}],
@@ -172,6 +173,8 @@ def steps(p: Pipeline, baseline: Pipeline | None = None, defaults: dict | None =
             continue
         if excited:
             label = _EXCITED_LABEL.get(key, label)
+            if key == "measure":  # the field-interaction tiers and charge models measure poses: not offered here
+                methods = tuple(m for m in methods if m in _EXCITED_MEASURE)
         placed = [m for m in methods if m in p.keys()]
         chosen = placed[0] if placed else None
         here = [x for x, h in zip(issues, home) if h == i]

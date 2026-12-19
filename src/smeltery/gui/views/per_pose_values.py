@@ -50,11 +50,19 @@ def per_pose_values_figure(table: list[dict], run, quantity: str = QUANTITY):
             name=name if name != run.parent else f"{name} (parent)",
             marker={"size": 10, "color": colour, "symbol": SYMBOLS[k % len(SYMBOLS)]},
             customdata=[[name, i, v, p, at] for at, (i, v, p) in enumerate(zip(poses, values, paired, strict=True))],
-            hovertemplate=f"{name} pose %{{x}}<br>{quantity} %{{y:.3f}}<extra></extra>",
+            hovertemplate=f"{name} {'conformer' if 'excited_records' in results else 'pose'} %{{x}}<br>"
+            f"{quantity} %{{y:.3f}}<extra></extra>",
         )
     label = f"{quantity} ({unit})" if unit else quantity
-    layout(fig, title=f"Per pose: {label} of every ligand", height=420)
-    fig.update_xaxes(title_text="pose", dtick=1)
+    # an absorption run (smeltery.excited_run) has conformers of a molecule computed on its own, not poses in a site
+    unit_name = "conformer" if "excited_records" in results else "pose"
+    title = (
+        f"Per conformer: {label} of every molecule"
+        if unit_name == "conformer"
+        else f"Per pose: {label} of every ligand"
+    )
+    layout(fig, title=title, height=420)
+    fig.update_xaxes(title_text=unit_name, dtick=1)
     fig.update_yaxes(title_text=label)
     fig.update_layout(clickmode="event", legend={"orientation": "v", "y": 1, "x": 1.02})
     return fig

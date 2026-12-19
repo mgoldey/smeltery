@@ -139,5 +139,6 @@ def test_an_absorption_pipeline_has_no_pocket_or_pose_steps():
     views = _by_key(steps(p))
     assert {k for k, v in views.items() if v.state == "unused"} == {"active_site", "poses", "checks"}
     assert views["measure"].label == "Absorption band" and views["measure"].chosen == "excited_states"
+    assert views["measure"].methods == ["excited_states", "calibration"]  # no field interaction to switch to
     assert views["measure"].inputs[0]["from"] == "ligands" and views["ligands"].gives[0]["to"] == "measure"
     assert not pipeline_issues(p, list(views.values()))
