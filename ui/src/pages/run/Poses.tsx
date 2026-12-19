@@ -15,12 +15,14 @@ export function Poses() {
             {detail.error.message}
           </div>
         ) : null}
+        {detail.data?.makes_poses === false ? null : (
         <p>
           <a href={`/api/runs/${runId}/pymol.zip`} download>
             Download PyMOL session
           </a>{" "}
           (receptor, every candidate's poses and a session.pml; unzip, then open session.pml in a fresh PyMOL: <code>pymol session.pml</code>; it replaces any open session)
         </p>
+        )}
         {/* The whole run directory, which is the unit of sharing. It was `smeltery golden bundle` in a shell
             until now -- no use to someone reading a Bench they did not start. */}
         <p>

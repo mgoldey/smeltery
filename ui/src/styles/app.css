@@ -50,6 +50,9 @@ table.grid tr[data-differs] td { background: var(--changed); }
 table.grid th.num, table.grid td.num { text-align: right; }
 table.grid tbody tr:hover { background: var(--sunken); }
 table.grid tr.selected { background: var(--sunken); }
+/* The candidate cell carries the evidence, the tie and what was recorded: the inputs beside it must not squeeze it
+   into a one-word column. */
+table.grid td.decision-candidate { min-width: 20rem; }
 /* Pose checks: the strain number never wraps or is pushed off the edge; long check names wrap instead. */
 [data-view="checks"] td.strain { white-space: nowrap; }
 [data-view="checks"] td.failed-checks { overflow-wrap: anywhere; }

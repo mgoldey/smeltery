@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tomllib
 from pathlib import Path
@@ -173,9 +174,19 @@ class LaunchRun:
         )
 
     def _command(self, out_dir: Path) -> list[str]:
-        """`smeltery run OUT/config.toml --out OUT`, plus the queue's flags when the run is a durable workflow."""
+        """`smeltery run OUT/config.toml --out OUT --stage-cache STORE`, plus the queue's flags when the run is a
+        durable workflow.
+
+        STORE is $SMELTERY_STAGE_CACHE when set, else the workspace's own store (`ROOT/.smeltery/stages`,
+        smeltery.reuse). A Bench run therefore reuses every stage and molecule an earlier run in the workspace
+        computed under the same code and inputs, and records what it reused: re-running a copied example with only
+        its cut changed takes seconds, not the hours its measurements took."""
         flags = list(self.task_queue.run_flags()) if uses_temporal(self.task_queue) else []
-        return [*smeltery_command(), "run", str(out_dir / "config.toml"), "--out", str(out_dir), *flags]
+        from smeltery.reuse import ENV, STORE_DIR
+
+        store = os.environ.get(ENV) or str(self.root / STORE_DIR)
+        cmd = [*smeltery_command(), "run", str(out_dir / "config.toml"), "--out", str(out_dir)]
+        return [*cmd, "--stage-cache", store, *flags]
 
     def _limits(self, per_calculation_gb: float | None, timeout_s: float | None) -> dict:
         """What a launched run is submitted with: the memory ceiling (`default_memory_limit_gb`) and the wall-clock

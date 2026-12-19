@@ -30,7 +30,8 @@ def test_record_decision_stamps_the_user_from_identity(run_dir):
     assert d.user == "alice"
 
 
-def test_launch_run_submits_argv_and_executes_nothing(tmp_path, pipeline):
+def test_launch_run_submits_argv_and_executes_nothing(tmp_path, pipeline, monkeypatch):
+    monkeypatch.delenv("SMELTERY_STAGE_CACHE", raising=False)
     q = FakeTaskQueue()
     LaunchRun(
         q, FakeRunStore(tmp_path), FakeArtifactStore(tmp_path / ".art"), FakeIdentity("mg"), FixedClock()
@@ -38,7 +39,20 @@ def test_launch_run_submits_argv_and_executes_nothing(tmp_path, pipeline):
     from smeltery.bench.use_cases.launch_run import smeltery_command
 
     expected = [*smeltery_command(), "run", str(tmp_path / "out" / "config.toml"), "--out", str(tmp_path / "out")]
+    # ...with the workspace's stage store, so a re-run reuses what an earlier run in it computed (smeltery.reuse)
+    expected += ["--stage-cache", str(pathlib.Path.cwd() / ".smeltery" / "stages")]
     assert q.submitted[0][1] == expected
+    assert q.executed == []
+
+
+def test_a_launch_uses_the_stage_cache_the_environment_names(tmp_path, pipeline, monkeypatch):
+    monkeypatch.setenv("SMELTERY_STAGE_CACHE", str(tmp_path / "shared"))
+    q = FakeTaskQueue()
+    LaunchRun(
+        q, FakeRunStore(tmp_path), FakeArtifactStore(tmp_path / ".art"), FakeIdentity("mg"), FixedClock(), root=tmp_path
+    ).execute(pipeline, out=tmp_path / "out")
+    command = q.submitted[0][1]
+    assert command[command.index("--stage-cache") + 1] == str(tmp_path / "shared")
     assert q.executed == []
 
 

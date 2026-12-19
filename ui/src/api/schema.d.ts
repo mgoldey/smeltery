@@ -3040,6 +3040,11 @@ export interface components {
             id: string;
             /** Keep */
             keep: number;
+            /**
+             * Makes Poses
+             * @default true
+             */
+            makes_poses: boolean;
             /** N Poses */
             n_poses: {
                 [key: string]: number;

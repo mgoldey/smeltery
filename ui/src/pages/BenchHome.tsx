@@ -216,9 +216,13 @@ export function BenchHome() {
                                 <span className="prebuilt-also">{VARIANT_LABEL[v.name] ?? "also"}</span>{" "}
                                 <strong className="mono">{v.name}</strong>
                               </div>
+                              {/* A variant can be a different campaign, not a tweak of its card (azo-dyes under
+                                  danuglipron-halogen), so it says what it is as the card does, not only its name. */}
+                              <div className="prebuilt-about">{v.about}</div>
                               <details className="prebuilt-more">
-                                <summary>What this one shows</summary>
+                                <summary>What this one shows, and what it needs</summary>
                                 <div className="prebuilt-teaches">{v.teaches}</div>
+                                <div className="lede prebuilt-needs">{v.needs}</div>
                               </details>
                               <div className="prebuilt-go">
                                 <label htmlFor={`prebuilt-name-${v.name}`}>Name of your copy</label>{" "}

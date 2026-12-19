@@ -82,14 +82,16 @@ function Row({
       <td>
         <Structure2D smiles={smiles} />
       </td>
-      <td>
+      <td className="decision-candidate">
         <div>{name}</div>
         {/* The number the decision is about. Without it the user reads a verdict on Results, comes here, and is
             asked to judge a bare name -- so they tab back and forth, or decide on the name alone. */}
         {evidence ? (
           <div className="lede" data-testid={`evidence-${name}`}>
             {evidence.mean >= 0 ? "+" : ""}
-            {evidence.mean.toFixed(2)} ± {evidence.sem.toFixed(2)} {unit} ·{" "}
+            {evidence.mean.toFixed(2)}
+            {/* one measurement has no spread: "± 0.00" would read as certainty (see Results) */}
+            {evidence.n !== undefined && evidence.n <= 1 ? "" : ` ± ${evidence.sem.toFixed(2)}`} {unit} ·{" "}
             {/* The cut's three states (see cutOutcome), with "kept" spelled out here: on this page it must not be
                 mistaken for the user's own keep. */}
             {evidence.survivor === true ? "kept by the cut" : cutOutcome(evidence.survivor)}

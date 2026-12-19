@@ -33,6 +33,7 @@ Each setting takes the first of: the command-line flag, the environment variable
 | Host | `--host` | `SMELTERY_BENCH_HOST` | `127.0.0.1` |
 | Port | `--port` | `SMELTERY_BENCH_PORT` | `8765` |
 | Token | `--token` | `SMELTERY_BENCH_TOKEN` | none (required off loopback) |
+| Stage store | — | `SMELTERY_STAGE_CACHE` | `ROOT/.smeltery/stages` |
 
 ROOT is created on first use; with no ROOT Bench never searches the current directory (which would
 walk `.venv` and `node_modules`). A port that is already taken prints `port N on HOST is not
@@ -43,6 +44,17 @@ not a number exits 2.
 run, then opens on a finished run (`benzoic-rhf`, RESOLVED). It runs no SCF, and it is idempotent:
 a pipeline already in ROOT is left as it is, so a second `--demo` adds nothing and never
 overwrites your edits.
+
+Every run Bench launches passes `--stage-cache` (`smeltery.reuse`): the store `SMELTERY_STAGE_CACHE` names, else the
+workspace's own. A run reuses each stage and molecule an earlier run computed under the same code and inputs, and its
+record says which. So a copied example re-run with only its cut or target changed takes seconds, once its
+measurements are in the store. A fresh `--demo` workspace starts with an empty store, so the first re-run of an
+expensive example (azo-dyes: hours) still computes it. To demo from a checkout that built the prebuilts, point Bench
+at their store, which `scripts/build_prebuilt.py` writes:
+
+```
+SMELTERY_STAGE_CACHE=$PWD/.cache/stages smeltery bench --demo --open
+```
 
 From a source checkout the UI must be built first; without it `smeltery bench` exits 2 and says so:
 

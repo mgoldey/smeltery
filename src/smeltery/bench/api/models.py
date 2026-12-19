@@ -56,6 +56,9 @@ class RunDetail(BaseModel):
     keep: int
     unranked: bool
     has_pose_output: bool
+    # False for a run whose method has no poses at all (an [excited_states] screen ranks molecules by their absorption
+    # band: no pocket, poses or receptor), so an empty pose view is what the run is, not an old record to re-run.
+    makes_poses: bool = True
     n_poses: dict[str, int]
     unit: str
     quantity: str = "dE_int"  # what the cut ranks on: dE_int, or another per-pose quantity (target_offset_nm)

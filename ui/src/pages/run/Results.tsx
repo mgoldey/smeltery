@@ -53,10 +53,20 @@ export function Results() {
             {attrition.isError ? <p className="empty-state">The attrition could not be read: {attrition.error.message}</p> : null}
             <Attrition data={attrition.data} />
             <h2>{delta} against the parent</h2>
-            <p className="lede">
-              Mean ± {table.data.z}·SEM per analogue. Candidates the cut could not separate share a band and a label; their
-              order inside it means nothing.
-            </p>
+            {/* One measurement per candidate (an excited-state screen: one optimised geometry each) has no spread, so a
+                "SEM 0.00" would read as perfect certainty. The floor is the uncertainty there, and the page says so. */}
+            {table.data.rows.length && table.data.rows.every((r) => r.n <= 1) ? (
+              <p className="lede" data-testid="single-measurement">
+                One measurement per candidate, so there is no SEM: the uncertainty is the cut&apos;s floor (above), the
+                error this method was measured to make. Candidates within the floor of each other share a group; their
+                order inside it means nothing.
+              </p>
+            ) : (
+              <p className="lede">
+                Mean ± {table.data.z}·SEM per analogue. Candidates the cut could not separate share a band and a label;
+                their order inside it means nothing.
+              </p>
+            )}
             {table.data.rows.length === 0 ? (
               <EmptyState action={{ label: "Open the run provenance", to: `/run/${runId}/provenance` }}>
                 No analogue has a {delta} in this run; the parent alone gives nothing to compare.
@@ -92,9 +102,9 @@ export function Results() {
                         </button>
                       </td>
                       <td className="num">{r.mean.toFixed(2)}</td>
-                      <td className="num">{r.sem.toFixed(2)}</td>
+                      <td className="num">{r.n <= 1 ? "—" : r.sem.toFixed(2)}</td>
                       <td className="num">
-                        {r.lo.toFixed(2)} to {r.hi.toFixed(2)}
+                        {r.n <= 1 ? "—" : `${r.lo.toFixed(2)} to ${r.hi.toFixed(2)}`}
                       </td>
                       <td className="num">{r.n}</td>
                       <td>{groupLabel(r.group, sizes.get(r.group) ?? 1)}</td>

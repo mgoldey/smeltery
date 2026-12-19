@@ -105,6 +105,7 @@ def run_detail(request: Request, run_id: str) -> M.RunDetail:
         keep=r.keep,
         unranked=r.unranked,
         has_pose_output=r.has_pose_output,
+        makes_poses="excited_states" not in r.record.get("inputs", {}),
         n_poses={k: int(v["n_poses"]) for k, v in poses.items()},
         unit=r.unit,
         quantity=r.quantity,

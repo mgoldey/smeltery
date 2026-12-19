@@ -19,8 +19,17 @@ export function useScene(runId: string, candidate: string, pose: number, { core 
   });
 }
 
-/** What a pose view says for a run whose record has no pose output to draw. */
-export function NoPoseOutput() {
+/** What a pose view says for a run whose record has no pose output to draw: either its method makes none (an
+ * excited-state screen), or the record predates pose output. Only the second is fixed by re-running it. */
+export function NoPoseOutput({ makesPoses = true }: { makesPoses?: boolean }) {
+  if (!makesPoses)
+    return (
+      <p className="lede" data-testid="no-poses-by-design">
+        This run has no poses: it ranks whole molecules by a computed property (here, how far each one&apos;s absorption
+        band lies from the target), on one optimised geometry per molecule, with no pocket or receptor. Its ranking is on
+        the Results tab.
+      </p>
+    );
   return (
     <div className="banner" role="alert">
       This run record predates pose output, so it has no poses to show. Re-run it with this version of smeltery to see

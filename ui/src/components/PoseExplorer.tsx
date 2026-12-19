@@ -22,7 +22,7 @@ export function PoseExplorer({
   const chosen = candidate ?? detail.analogues[0] ?? null;
   const nPoses = chosen ? (detail.n_poses[chosen] ?? 0) : 0;
   const scene = useScene(runId, chosen ?? "", pose, { enabled: Boolean(detail.has_pose_output && chosen) });
-  if (!detail.has_pose_output) return <NoPoseOutput />;
+  if (!detail.has_pose_output) return <NoPoseOutput makesPoses={detail.makes_poses} />;
   if (!chosen) return null;
   return (
     <>
