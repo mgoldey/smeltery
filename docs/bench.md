@@ -205,6 +205,8 @@ A pipeline starts in one of three ways. Names are lower case letters, digits, `-
   workspace as your own pipeline, with the input files its config reads and a finished example run,
   so the result, the views and the provenance can be read before anything is changed. The packaged
   original is never written to, and the config is copied exactly (workspace defaults are not applied).
+  `smeltery new NAME --from PREBUILT` makes the same copy from the command line, without the example run
+  ([pipelines.md](pipelines.md)).
 
   They are not peers, and the page does not list them as six alphabetical rows. `GET /api/prebuilt`
   returns a curated order with a `tier` per entry — each example declares its own `rank`, `tier` and

@@ -134,7 +134,9 @@ config error: candidate '...': unparseable SMILES '...'
 The config is strict: an unknown key is an error, not ignored, so a typo cannot silently change a
 run. The message lists the keys that are allowed. The parent must be one of the `[candidates]`,
 and every SMILES must parse. Check the shipped examples under `examples/`, or let
-`smeltery golden init` write a valid starting file ([golden-path.md](golden-path.md#1-scaffold)).
+`smeltery golden init` write a valid starting file ([golden-path.md](golden-path.md#1-scaffold)), or copy a
+working pipeline with `smeltery new NAME --from PREBUILT`, which refuses to write one that would not run
+([pipelines.md](pipelines.md)).
 `smeltery run myrun.toml --plan` finds these in seconds, before any SCF.
 
 ### Two sections that cannot be combined
