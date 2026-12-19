@@ -1,0 +1,34 @@
+# Lab absorption maxima for the [calibration] step: dyes that are NOT candidates, each computed with the pipeline's
+# own [excited_states] method. Source: the Joung et al. chromophore database (figshare
+# 10.6084/m9.figshare.12045567.v3); `source` is each value's original paper, `measured_in` its solvent. The pipeline
+# computes every dye in its own solvent (dichloromethane), so the eight aminoazobenzenes measured in ethyl acetate
+# carry that solvent difference (a few nm for push-pull azo dyes) into the shift.
+# Edit this file to recalibrate: add a row, delete one, or swap the whole set.
+name,smiles,lambda_max_nm,class,measured_in,source
+jul-azo-nitro,O=[N+]([O-])c1ccc(N=Nc2cc3c4c(c2)CCCN4CCC3)cc1,513,aminoazobenzene,ethyl acetate,10.1016/j.dyepig.2017.11.002
+jul-azo-cyano,N#Cc1ccc(N=Nc2cc3c4c(c2)CCCN4CCC3)cc1,487,aminoazobenzene,ethyl acetate,10.1016/j.dyepig.2017.11.002
+jul-azo-cf3,FC(F)(F)c1ccc(N=Nc2cc3c4c(c2)CCCN4CCC3)cc1,466,aminoazobenzene,ethyl acetate,10.1016/j.dyepig.2017.11.002
+jul-azo-ester,COC(=O)c1ccc(N=Nc2cc3c4c(c2)CCCN4CCC3)cc1,474,aminoazobenzene,ethyl acetate,10.1016/j.dyepig.2017.11.002
+pip-azo-nitro,CCN1CCN(c2ccc(N=Nc3ccc([N+](=O)[O-])cc3)cc2)CC1,448,aminoazobenzene,ethyl acetate,10.1016/j.dyepig.2017.11.002
+pip-azo-cyano,CCN1CCN(c2ccc(N=Nc3ccc(C#N)cc3)cc2)CC1,428,aminoazobenzene,ethyl acetate,10.1016/j.dyepig.2017.11.002
+pip-azo-cf3,CCN1CCN(c2ccc(N=Nc3ccc(C(F)(F)F)cc3)cc2)CC1,414,aminoazobenzene,ethyl acetate,10.1016/j.dyepig.2017.11.002
+pip-azo-ester,CCN1CCN(c2ccc(N=Nc3ccc(C(=O)OC)cc3)cc2)CC1,419,aminoazobenzene,ethyl acetate,10.1016/j.dyepig.2017.11.002
+azoq-disulfo,Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2S(=O)(=O)O)c(O)c2ccccc21,415,azo-quinolone,dichloromethane,10.1016/j.dyepig.2019.04.028
+azoq-acetamido,CC(=O)Nc1ccc(S(=O)(=O)O)c(N=Nc2c(O)c3ccccc3n(C)c2=O)c1,435,azo-quinolone,dichloromethane,10.1016/j.dyepig.2019.04.028
+azoq-naphthyl,Cn1c(=O)c(N=Nc2ccc(S(=O)(=O)O)c3ccccc23)c(O)c2ccccc21,467,azo-quinolone,dichloromethane,10.1016/j.dyepig.2019.04.028
+styryl-pyridinium,CCC[n+]1ccc(C=Cc2ccc(N(C)C)cc2)cc1,513,charged-styryl,dichloromethane,10.1016/j.dyepig.2004.02.011
+styryl-quinolinium,CN(C)c1ccc(C=Cc2ccc3ccccc3[n+]2C)cc1,556,charged-styryl,dichloromethane,10.1016/j.dyepig.2014.07.016
+pyridinium-phenolate,C[n+]1ccc(C=Cc2ccc([O-])cc2)cc1,595,charged-styryl,dichloromethane,10.1016/j.molstruc.2005.06.010
+oxazolone-styryl,CN(C)c1ccc(C=C2N=C(c3ccccc3)OC2=O)cc1,472,neutral-styryl,dichloromethane,10.1016/j.saa.2012.04.077
+imidazolone-styryl,CC1=NC(=Cc2ccc(N(C)C)cc2)C(=O)N1C,428,neutral-styryl,dichloromethane,10.1021/jo302050y
+cyclopentanone-styryl,CN(C)c1ccc(/C=C2\CCCC2=O)cc1,383,neutral-styryl,dichloromethane,10.1016/j.molstruc.2016.02.009
+oxazole-styryl,CN(C)c1ccc(C=Cc2cnc(-c3ccncc3)o2)cc1,396,neutral-styryl,dichloromethane,10.1016/j.tetlet.2013.04.037
+quinazoline-styryl,CN(C)c1ccc(C=Cc2ncc3ccccc3n2)cc1,395,neutral-styryl,dichloromethane,10.1021/jo501305h
+benzoxazole-dienyl,CN(C)c1ccc(C=CC=Cc2nc3ccccc3o2)cc1,415,neutral-styryl,dichloromethane,10.1016/j.jphotochem.2005.05.029
+pyrazine-styryl,CN(C)c1ccc(C=Cc2cnccn2)cc1,389,neutral-styryl,dichloromethane,10.1021/jo3004919
+pyrimidine-styryl,C(=Cc1ccncn1)c1ccc(-c2ccco2)cc1,337,neutral-styryl,dichloromethane,10.1021/jo3004919
+bodipy,COC1=[N+]2C(=C(c3ccccc3)c3ccc(OC)n3[B-]2(F)F)C=C1,515,bodipy,dichloromethane,10.1016/j.dyepig.2018.01.043
+imidazopyridine,c1ccc(-c2nc(-c3ccccc3)n3ccccc23)cc1,385,other,dichloromethane,10.1016/j.dyepig.2016.09.056
+purine-nitrile,CN(C)c1nc(N(C)C)c2nc(C#N)n(Cc3ccccc3)c2n1,348,other,dichloromethane,10.1021/ja806348z
+aminoflavonol,CN(C)c1ccc(-c2ccc3c(=O)c(O)coc3c2)cc1,373,other,dichloromethane,10.1021/jz3002019
+oxazole-trimethoxy,COc1cc(-c2cnc(-c3ccncc3)o2)cc(OC)c1OC,332,other,dichloromethane,10.1016/j.tetlet.2013.04.037

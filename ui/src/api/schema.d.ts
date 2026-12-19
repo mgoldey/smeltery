@@ -1607,6 +1607,60 @@ export interface components {
             /** Pose */
             pose: number;
         };
+        /**
+         * Calibration
+         * @description A `[calibration]` step's result (smeltery.excited_calibration): the shift every band was moved by, the floor it
+         *     measured, and the methodology checks.
+         */
+        Calibration: {
+            /** Checks */
+            checks: components["schemas"]["CalibrationCheck"][];
+            /** Classes */
+            classes: components["schemas"]["CalibrationClass"][];
+            /** Loo Mae Nm */
+            loo_mae_nm: number;
+            /** Mae After Nm */
+            mae_after_nm: number;
+            /** Mae Before Nm */
+            mae_before_nm: number;
+            /** N */
+            n: number;
+            /**
+             * Outside
+             * @description candidates whose nearest reference dye is under 0.3 Tanimoto: unrepresented
+             */
+            outside?: string[];
+            /** Passed */
+            passed: boolean;
+            /** Shift Nm */
+            shift_nm: number;
+        };
+        /** CalibrationCheck */
+        CalibrationCheck: {
+            /** Limit */
+            limit: number | null;
+            /** Name */
+            name: string;
+            /** Passed */
+            passed: boolean;
+            /** Says */
+            says: string;
+            /** Value */
+            value: number | null;
+        };
+        /** CalibrationClass */
+        CalibrationClass: {
+            /** Checked */
+            checked: boolean;
+            /** Flagged */
+            flagged: boolean;
+            /** Mean Residual Nm */
+            mean_residual_nm: number;
+            /** N */
+            n: number;
+            /** Name */
+            name: string;
+        };
         /** CampaignIn */
         CampaignIn: {
             /**
@@ -3013,6 +3067,7 @@ export interface components {
         RunDetail: {
             /** Analogues */
             analogues: string[];
+            calibration?: components["schemas"]["Calibration"] | null;
             /** Campaign */
             campaign: string;
             /** Candidates */

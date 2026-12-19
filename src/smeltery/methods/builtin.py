@@ -56,6 +56,13 @@ def _excited_check(cfg: dict) -> None:
     validate(cfg)
 
 
+def _calibration_check(cfg: dict) -> None:
+    from smeltery.config import ConfigError
+
+    if "calibration" in cfg and "excited_states" not in cfg:
+        raise ConfigError("[calibration] corrects an absorption band: it needs [excited_states]")
+
+
 def _config_check(name: str) -> Callable[[dict], None]:
     """A config validator from `smeltery.config`, looked up by name when called, so a patched one is the one run."""
 
@@ -504,6 +511,35 @@ def builtin_specs() -> list[MethodSpec]:
                 "pipeline it replaces the pocket: candidates are ranked by |lambda_max - target_nm| "
                 "(smeltery.excited_run), which needs a measured floor (docs/tiers/excited_states.md) or an "
                 "explicit [cut] floor."
+            ),
+        ),
+        MethodSpec(
+            "calibration",
+            "Calibration against lab bands (delta shift)",
+            "decision",
+            "measure",
+            section="calibration",
+            step="measure",
+            order=96,
+            file_knobs=("reference",),
+            needs=("target_offset_nm",),
+            validate=_calibration_check,
+            params=(
+                Param(
+                    "reference",
+                    "path",
+                    required=True,
+                    help="CSV of lab bands: name,smiles,lambda_max_nm[,class][,source]; dyes that are not candidates",
+                ),
+                Param("max_loo_spread_nm", "float", 5.0, help="how far leaving one dye out may move the shift"),
+                Param("min_references", "int", 5, help="fewer reference dyes than this fails the coverage check"),
+            ),
+            summary=(
+                "Computes reference dyes with the excited-state method, adds the mean lab-minus-computed shift to "
+                "every band, and replaces the floor by the leave-one-out error. Records four pass/fail checks "
+                "(constant shift, leave-one-out stability, per-class residuals, coverage); a class the shift does "
+                "not fit adds its residual to the uncertainty of the candidates nearest it "
+                "(smeltery.excited_calibration)."
             ),
         ),
         MethodSpec(

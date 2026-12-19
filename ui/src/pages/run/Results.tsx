@@ -12,7 +12,8 @@ import { deltaLabel } from "../../components/quantity";
 import { useScheme } from "../../styles/scheme";
 import { useRunId } from "./RunLayout";
 import { Attrition } from "../../components/Attrition";
-import { attritionQuery, ddeQuery, figureQuery, perPoseQuery, verdictQuery } from "../../api/queries";
+import { CalibrationPanel } from "../../components/CalibrationPanel";
+import { attritionQuery, ddeQuery, figureQuery, perPoseQuery, runQuery, verdictQuery } from "../../api/queries";
 
 function useFigure(runId: string, name: "forest" | "matrix" | "per_pose" | "per_pose_values", enabled: boolean) {
   const theme = useScheme();
@@ -32,6 +33,7 @@ export function Results() {
   const perPoseValues = useFigure(runId, "per_pose_values", ok && !pairs);
   const rows = useQuery({ ...perPoseQuery(runId), enabled: ok });
   const attrition = useQuery({ ...attritionQuery(runId), enabled: ok });
+  const detail = useQuery({ ...runQuery(runId), enabled: ok });
   const sizes = groupSizes(table.data?.rows ?? []);
   const delta = deltaLabel(table.data?.quantity);
 
@@ -52,6 +54,7 @@ export function Results() {
           <>
             {attrition.isError ? <p className="empty-state">The attrition could not be read: {attrition.error.message}</p> : null}
             <Attrition data={attrition.data} />
+            <CalibrationPanel data={detail.data?.calibration} />
             <h2>{delta} against the parent</h2>
             {/* One measurement per candidate (an excited-state screen: one optimised geometry each) has no spread, so a
                 "SEM 0.00" would read as perfect certainty. The floor is the uncertainty there, and the page says so. */}

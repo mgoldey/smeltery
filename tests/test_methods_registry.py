@@ -384,7 +384,8 @@ ONLY_CANDIDATE = {"src/smeltery/prebuilt/danuglipron-halogen/pipeline.toml": "bn
 # `[excited_states]` configs postdate 7389aba and plan on their own path (smeltery.excited_run: no pocket, poses or
 # conformer), so their digest is pinned here as its committed run records it, and checked exactly.
 EXCITED_DIGESTS = {
-    "src/smeltery/prebuilt/azo-dyes/pipeline.toml": "2a5bc3b150780e1df70774b2faa4942f2aab3af357f6bf240cc9e84761e5b72c",
+    # the plan's digest, with [calibration]: its record's digest also covers the floor the calibration measures
+    "src/smeltery/prebuilt/azo-dyes/pipeline.toml": "119789d8a99ce553a2a06f7d8e2314f08aee2e0c8c7c1c518d0d287eed7789e6",
 }
 
 

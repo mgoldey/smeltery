@@ -81,6 +81,26 @@ def list_runs(request: Request) -> list[M.RunSummary]:
     return out
 
 
+#: A candidate whose nearest reference dye is less similar than this is said to lie outside the calibration.
+OUTSIDE_TANIMOTO = 0.3
+
+
+def _calibration(cal: dict[str, Any] | None) -> M.Calibration | None:
+    if not cal:
+        return None
+    return M.Calibration(
+        **{k: cal[k] for k in ("shift_nm", "n", "mae_before_nm", "mae_after_nm", "loo_mae_nm", "passed")},
+        checks=[M.CalibrationCheck(**c) for c in cal["checks"]],
+        classes=[
+            M.CalibrationClass(
+                name=k, flagged=k in cal.get("flagged", {}), **{x: v[x] for x in ("n", "mean_residual_nm", "checked")}
+            )
+            for k, v in cal["classes"].items()
+        ],
+        outside=sorted(n for n, d in cal.get("nearest", {}).items() if d["similarity"] < OUTSIDE_TANIMOTO),
+    )
+
+
 @router.get("/runs/{run_id}", response_model=M.RunDetail)
 def run_detail(request: Request, run_id: str) -> M.RunDetail:
     raw = record(request, run_id)
@@ -106,6 +126,7 @@ def run_detail(request: Request, run_id: str) -> M.RunDetail:
         unranked=r.unranked,
         has_pose_output=r.has_pose_output,
         makes_poses="excited_states" not in r.record.get("inputs", {}),
+        calibration=_calibration(r.record["results"].get("calibration")),
         n_poses={k: int(v["n_poses"]) for k, v in poses.items()},
         unit=r.unit,
         quantity=r.quantity,

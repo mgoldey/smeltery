@@ -80,7 +80,7 @@ SECTION = "excited_states"
 SCORE = "target_offset_nm"
 BAND = "lambda_max_nm"
 #: Top-level keys an excited-state config may hold (`_dir` is added by `load_config`).
-ALLOWED = {"campaign", "parent", "candidates", "cut", "run", SECTION, "_dir"}
+ALLOWED = {"campaign", "parent", "candidates", "cut", "run", SECTION, "calibration", "_dir"}
 #: `[excited_states]` keys that are not `ExcitedStates` fields.
 OWN_KEYS = {"target_nm"}
 #: `ExcitedStates` fields a config may set: exactly the knobs the pipeline editor offers (methods.builtin, a test
@@ -139,6 +139,11 @@ def validate(cfg: dict) -> None:
         raise ConfigError(f"[{SECTION}] {e}") from None
     if BAND not in tier.produces():
         raise ConfigError(f"[{SECTION}] method {tier.method!r} gives no absorption band ({BAND}); it cannot rank")
+    if "calibration" in cfg:
+        from . import excited_calibration
+
+        excited_calibration.check(cfg)  # the calibration measures its own floor
+        return
     if tier.systematic_floor(BAND) is None and "floor" not in cfg.get("cut", {}):
         raise ConfigError(
             f"refusing to cut on {BAND!r}: {tier.method_tier()['id']} has no measured systematic floor "
@@ -155,6 +160,8 @@ class ExcitedPlan:
     floor_source: str
     target_nm: float
     candidates: list[Candidate] = field(default_factory=list)
+    #: `[calibration]` reference dyes (`excited_calibration`), or None. With them the floor is measured by the run.
+    references: list | None = None
 
     @property
     def parent(self) -> Candidate:
@@ -168,6 +175,25 @@ class ExcitedPlan:
             "cut": {"keep": self.cfg["cut"]["keep"], "z": self.cfg["cut"].get("z", 2.0)},
             "floor": {"value": self.floor, "source": self.floor_source},
             SECTION: {"target_nm": self.target_nm, "quantity": SCORE, "band": BAND},
+            **({} if self.references is None else {"calibration": self.calibration_inputs}),
+        }
+
+    @property
+    def calibration_inputs(self) -> dict:
+        from . import excited_calibration as ec
+
+        return {
+            **ec.settings(self.cfg),
+            "reference": [
+                {
+                    "name": r.name,
+                    "smiles": r.smiles,
+                    "lambda_max_nm": r.lambda_max_nm,
+                    "class": r.cls,
+                    "measured_in": r.measured_in,
+                }
+                for r in self.references
+            ],
         }
 
     @property
@@ -183,12 +209,22 @@ def build(cfg: dict) -> ExcitedPlan:
     validate(cfg)
     tier = tier_of(cfg)
     measured = tier.systematic_floor(BAND)
-    if measured is not None:
+    references = None
+    if "calibration" in cfg:
+        from . import excited_calibration
+
+        references = excited_calibration.load(cfg)
+        floor, source = math.nan, CALIBRATED_FLOOR
+    elif measured is not None:
         floor, source = measured, f"tier {tier.name} systematic_floor ({tier.method_tier()['id']})"
     else:
         floor, source = float(cfg["cut"]["floor"]), "config [cut] floor (explicit; the tier's own is unmeasured)"
     cands = [Candidate(n, s) for n, s in cfg["candidates"].items()]
-    return ExcitedPlan(cfg, tier, float(floor), source, float(cfg[SECTION]["target_nm"]), cands)
+    return ExcitedPlan(cfg, tier, float(floor), source, float(cfg[SECTION]["target_nm"]), cands, references)
+
+
+#: The floor's source when `[calibration]` measures it; its value is known only after the reference dyes are computed.
+CALIBRATED_FLOOR = "calibration: leave-one-out mean absolute error of the shifted bands of the reference dyes"
 
 
 def describe(plan: ExcitedPlan) -> str:
@@ -197,21 +233,32 @@ def describe(plan: ExcitedPlan) -> str:
         f"campaign {plan.cfg['campaign']}: {len(plan.candidates)} candidates, parent {plan.cfg['parent']}",
         f"excited states: {t.method_tier()['id']}, {t.n_roots} roots, {t.n_conformers} conformer(s) each",
         f"objective: |{BAND} - {plan.target_nm:g} nm|, lower is better",
-        f"floor {plan.floor:g} nm ({plan.floor_source})",
+        (
+            f"floor {plan.floor:g} nm ({plan.floor_source})"
+            if plan.references is None
+            else f"calibration: {len(plan.references)} reference dyes; shift and floor are measured by the run"
+        ),
         f"cut: keep {plan.cfg['cut']['keep']}, z {plan.cfg['cut'].get('z', 2.0)}",
-        f"cost: {t.estimate_cost(plan.candidates)['basis']}",
+        f"cost: {t.estimate_cost(plan.candidates + _reference_candidates(plan))['basis']}",
         "plan OK (no SCF run)",
         f"input_digest {plan.input_digest}",
     ]
+    if plan.references:
+        lines.append("(that digest is the plan's: the record's also covers the floor the calibration measures)")
     return "\n".join(lines)
+
+
+def _reference_candidates(plan: ExcitedPlan) -> list[Candidate]:
+    return [Candidate(f"ref:{r.name}", r.smiles) for r in plan.references or []]
 
 
 def _finite(x) -> float | None:
     return float(x) if x is not None and math.isfinite(float(x)) else None
 
 
-def _molecule(c: Candidate) -> Measurement:
-    """The candidate's `target_offset_nm` over its conformers. One conformer: sem 0 (module docstring)."""
+def _molecule(c: Candidate, extra_sem: float = 0.0) -> Measurement:
+    """The candidate's `target_offset_nm` over its conformers. One conformer: sem 0 (module docstring). `extra_sem`
+    (a calibration class the shift does not fit) is added in quadrature."""
     offsets = c.per_pose[SCORE]
     if not offsets or not all(math.isfinite(v) for v in offsets):
         raise StageError(
@@ -220,8 +267,9 @@ def _molecule(c: Candidate) -> Measurement:
             stage=SECTION,
         )
     if len(offsets) == 1:
-        return Measurement(offsets[0], 0.0, 1, tuple(offsets), "nm")
-    return Measurement.from_samples(offsets, "nm")
+        return Measurement(offsets[0], float(extra_sem), 1, tuple(offsets), "nm")
+    m = Measurement.from_samples(offsets, "nm")
+    return Measurement(m.mean, math.hypot(m.sem, extra_sem), m.n, m.per_pose, "nm") if extra_sem else m
 
 
 def molecule_upstream(smiles: str, parent_smiles: str | None) -> str:
@@ -354,18 +402,29 @@ def run(
     settings = tier_settings(tier)
     t0 = time.perf_counter()
     records = []
-    for c in plan.candidates:
+
+    def measure(c: Candidate) -> dict:
         if stages is None:
-            got = _compute(plan, c)
-        else:  # the record names the parent, so the parent is part of what the molecule's output depends on
-            upstream = molecule_upstream(c.smiles, plan.parent.smiles)
-            got = stages.measure_item(SECTION, c.name, upstream, settings, lambda c=c: _compute(plan, c, stages))
+            return _compute(plan, c)
+        # the record names the parent, so the parent is part of what the molecule's output depends on
+        upstream = molecule_upstream(c.smiles, plan.parent.smiles)
+        return stages.measure_item(SECTION, c.name, upstream, settings, lambda c=c: _compute(plan, c, stages))
+
+    for c in plan.candidates:
+        got = measure(c)
         c.per_pose.update({q: [math.nan if v is None else v for v in vs] for q, vs in got["per_pose"].items()})
         records.append({**got["record"], "name": c.name})
+    cal, extra, shift = None, {}, 0.0
+    if plan.references is not None:
+        cal, extra = _calibrate(plan, measure)
+        shift = cal["shift_nm"]
+        plan.floor = cal["loo_mae_nm"]
     for c in plan.candidates:
-        c.per_pose[SCORE] = [abs(v - target) for v in c.per_pose[BAND]]
+        if shift:
+            c.per_pose[CALIBRATED] = [v + shift for v in c.per_pose[BAND]]
+        c.per_pose[SCORE] = [abs(v + shift - target) for v in c.per_pose[BAND]]
     seconds = time.perf_counter() - t0
-    per_mol = {c.name: _molecule(c) for c in plan.candidates}
+    per_mol = {c.name: _molecule(c, extra.get(c.name, 0.0)) for c in plan.candidates}
     p = per_mol[plan.parent.name]
     analogues = [c.name for c in plan.candidates if c.name != plan.parent.name]
     deltas = {}
@@ -375,7 +434,7 @@ def run(
         deltas[name] = Measurement(a.mean - p.mean, sem, min(a.n, p.n), (a.mean - p.mean,), "nm")
     z = float(plan.cfg["cut"].get("z", 2.0))
     res = cut(deltas, keep=int(plan.cfg["cut"]["keep"]), z=z, floor=plan.floor)
-    units = {**QUANTITIES, SCORE: "nm"}
+    units = {**QUANTITIES, SCORE: "nm", **({CALIBRATED: "nm"} if cal is not None else {})}
     results = {
         "quantity": SCORE,
         "candidate_order": [c.name for c in plan.candidates],
@@ -401,11 +460,16 @@ def run(
             },
         ],
         "per_pose": {
-            c.name: {q: [_finite(v) for v in c.per_pose[q]] for q in (*tier.produces(), SCORE)} for c in plan.candidates
+            c.name: {
+                q: [_finite(v) for v in c.per_pose[q]] for q in (*tier.produces(), SCORE, CALIBRATED) if q in c.per_pose
+            }
+            for c in plan.candidates
         },
         "units": units,
         "excited_records": {"file": er_file(), "n": len(records)},
     }
+    if cal is not None:
+        results["calibration"] = cal
     if stages is not None:
         stages.cut(plan, results)
         summary = stages.summary()
@@ -423,6 +487,35 @@ def run(
     return path, rec, res
 
 
+#: The shifted band, per conformer, when the pipeline is calibrated: `lambda_max_nm` + the calibration's shift.
+CALIBRATED = "lambda_calibrated_nm"
+
+
+def _calibrate(plan: ExcitedPlan, measure) -> tuple[dict, dict[str, float]]:
+    """Compute the reference dyes (through the stage store, like candidates), fit the shift and run the checks
+    (`excited_calibration.fit`). Returns the record's `calibration` block and, per candidate, the extra uncertainty
+    of a flagged class it is nearest to."""
+    from . import excited_calibration as ec
+
+    computed = {}
+    for r, c in zip(plan.references, _reference_candidates(plan), strict=True):
+        got = measure(c)
+        bands = [v for v in got["per_pose"][BAND] if v is not None]
+        if not bands:
+            raise StageError(
+                f"stage 'calibration' failed: reference dye {r.name} has no band in the window", stage=SECTION
+            )
+        computed[r.name] = float(np.mean(bands))
+    cal = ec.fit(plan.references, computed, ec.settings(plan.cfg))
+    nearest, extra = {}, {}
+    for c in plan.candidates:
+        ref, sim = ec.nearest(c.smiles, plan.references)
+        nearest[c.name] = {"reference": ref.name, "class": ref.cls, "similarity": sim}
+        if ref.cls in cal.flagged:
+            extra[c.name] = cal.flagged[ref.cls]
+    return {**cal.to_dict(), "nearest": nearest, "extra_sem_nm": extra, "floor_nm": cal.loo_mae_nm}, extra
+
+
 def er_file() -> str:
     return "excited.jsonl"
 
@@ -431,7 +524,7 @@ def format_table(plan: ExcitedPlan, rec: RunRecord, res: CutResult) -> str:
     r = rec.results
     lines = [f"{'candidate':24s} {BAND:>14s} {SCORE:>17s}  vs parent"]
     for name in r["candidate_order"]:
-        band = [v for v in r["per_pose"][name][BAND] if v is not None]
+        band = [v for v in r["per_pose"][name].get(CALIBRATED, r["per_pose"][name][BAND]) if v is not None]
         off = [v for v in r["per_pose"][name][SCORE] if v is not None]
         mean = sum(band) / len(band) if band else float("nan")
         omean = sum(off) / len(off) if off else float("nan")
@@ -445,4 +538,8 @@ def format_table(plan: ExcitedPlan, rec: RunRecord, res: CutResult) -> str:
     )
     lines.append(f"\ncut (target {plan.target_nm:g} nm, floor {plan.floor:g} nm, z={res.z:g}): {verdict}")
     lines.append(f"groups: {res.groups}")
+    if "calibration" in r:
+        from .excited_calibration import describe as describe_calibration
+
+        lines.append(describe_calibration(r["calibration"]))
     return "\n".join(lines)

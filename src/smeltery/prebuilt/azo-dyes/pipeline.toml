@@ -45,3 +45,12 @@ f_bright = 0.1
 [cut]
 keep = 5
 z = 2.0
+
+# Calibrate the screen against the lab before ranking: reference.csv holds measured bands for 27 dyes that are not
+# candidates. They are computed with the [excited_states] method above, the mean lab-minus-computed difference is
+# added to every band, and the floor becomes the leave-one-out error of that shifted band. Change the method and the
+# calibration follows it; edit reference.csv to calibrate on other dyes.
+[calibration]
+reference = "reference.csv"
+max_loo_spread_nm = 5.0
+min_references = 5

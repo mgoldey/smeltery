@@ -660,6 +660,57 @@ def _bool(text: str) -> bool:
     raise argparse.ArgumentTypeError(f"expected true or false, got {text!r}")
 
 
+def _config_plan(args):
+    """Fill the excited-state loop's arguments from a pipeline config (`--config`); return its `ExcitedPlan`."""
+    from .config import load_config
+    from .excited_run import BAND, build
+
+    cfg = load_config(Path(args.config))
+    if "excited_states" not in cfg:
+        raise AlError(f"--config {args.config}: an active-learning loop takes an excited-state pipeline")
+    clash = [
+        f
+        for f, v in (
+            ("--excited", args.excited),
+            ("--reference-smiles", args.reference_smiles),
+            ("--target-value", args.target_value),
+        )
+        if v is not None
+    ]
+    if clash:
+        raise AlError(f"--config sets the method, the reference and the target; drop {', '.join(clash)}")
+    plan = build(cfg)
+    args.excited = plan.tier.method_tier()["id"]
+    args.reference_name = cfg["parent"]
+    args.reference_smiles = cfg["candidates"][cfg["parent"]]
+    args.quantity = BAND
+    args.target_value = plan.target_nm
+    return plan
+
+
+def _calibrate_target(plan, screener, out_dir: Path) -> float:
+    """Label the pipeline's reference dyes with the loop's own screen (stage store first), fit the calibration
+    (`excited_calibration.fit`) and write it to OUT/calibration.json. The loop then approaches target - shift on the
+    computed band, which is |band + shift - target| on the calibrated one."""
+    from . import excited_calibration as ec
+
+    computed = {}
+    for r in plan.references:
+        rec = screener._label(f"ref:{r.name}", r.smiles)
+        mean = ((rec.get("labels") or {}).get("lambda_max_nm") or {}).get("mean")
+        if mean is None:
+            raise AlError(f"calibration: reference dye {r.name} has no band ({rec.get('error', 'out of window')})")
+        computed[r.name] = float(mean)
+    cal = ec.fit(plan.references, computed, ec.settings(plan.cfg)).to_dict()
+    target = plan.target_nm - cal["shift_nm"]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    doc = {"target_nm": plan.target_nm, "computed_target_nm": target, **cal}
+    (out_dir / "calibration.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+    print(ec.describe(cal))
+    print(f"the loop approaches {target:.1f} nm computed = {plan.target_nm:g} nm calibrated")
+    return target
+
+
 def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) -> int:
     """`smeltery al run ...`: drive the active-learning loop. 0 ran, 2 a bad argument or a refusal."""
     from .settings import SettingsError, resolve
@@ -673,8 +724,13 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
         default=None,
         help="a .pdb/.pqr pocket or a .toml target definition (required unless --excited, which takes no target)",
     )
+    run.add_argument("--reference-smiles", default=None, help="the reference molecule every analogue is scored against")
     run.add_argument(
-        "--reference-smiles", required=True, help="the reference molecule every analogue is scored against"
+        "--config",
+        default=None,
+        help="an excited-state pipeline (pipeline.toml, e.g. from `smeltery new`): its [excited_states] method and "
+        "target_nm, its parent as the reference, and its [calibration] (the shift moves the target, the reference "
+        "dyes leave the pool). Replaces --excited, --reference-*, --quantity, --target-value and the tier flags",
     )
     run.add_argument("--reference-name", default="reference")
     run.add_argument("--proposer", default=None, help="module:object of a Proposer (propose(history, n) -> [SMILES])")
@@ -780,6 +836,18 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     run.add_argument("--confirm", action="store_true", help="submit even over a configured SMELTERY_MAX_* ceiling")
     args = ap.parse_args(argv)
     env = os.environ if env is None else env
+    plan = None
+    if args.config is not None:
+        from .config import ConfigError
+
+        try:
+            plan = _config_plan(args)
+        except (AlError, ConfigError) as e:
+            print(f"smeltery al: {e}", file=sys.stderr)
+            return 2
+    if args.reference_smiles is None:
+        print("smeltery al: --reference-smiles is required (or --config PIPELINE)", file=sys.stderr)
+        return 2
 
     if args.excited is None and args.target is None:
         print("smeltery al: --target is required (or --excited PRESET for the excited-state screen)", file=sys.stderr)
@@ -813,7 +881,9 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
                     seed=args.seed,
                     acquisition=args.acquisition,
                     kappa=args.kappa,
-                    exclude=[args.reference_smiles],
+                    exclude=[args.reference_smiles, *(r.smiles for r in (plan.references or []))]
+                    if plan
+                    else [args.reference_smiles],
                 )
                 proposer_ref = "smeltery.al_proposers:UncertaintyProposer"
             else:
@@ -853,7 +923,7 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
                     solvent_optical_epsilon=args.solvent_optical_epsilon,
                 )
             try:
-                tier = ExcitedStates(preset=args.excited, **tier_kw)
+                tier = plan.tier if plan is not None else ExcitedStates(preset=args.excited, **tier_kw)
             except ValueError as e:
                 raise AlError(str(e)) from None
             try:
@@ -869,6 +939,8 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
                 )
             except ValueError as e:
                 raise AlError(str(e)) from None
+            if plan is not None and plan.references:
+                args.target_value = _calibrate_target(plan, screener, Path(args.out))
         manifest = run_loop(
             loop=args.loop,
             target=args.target,
