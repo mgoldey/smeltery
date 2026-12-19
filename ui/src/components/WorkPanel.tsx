@@ -352,7 +352,7 @@ export function TaskInspector({
               ? ` No output for ${fmt(Math.round(task.heartbeat_age_s ?? 0))}. ${STALLED_HELP}`
               : ""}
             {task.returncode !== null && task.returncode !== undefined
-              ? ` with exit code ${task.returncode}`
+              ? ` Exited with code ${task.returncode}.`
               : ""}
           </p>
           {LIVE.has(task.status) && canWrite ? (

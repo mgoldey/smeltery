@@ -509,8 +509,8 @@ def builtin_specs() -> list[MethodSpec]:
                 "Singlet excitation energies, oscillator strengths and an absorption maximum per conformer, via "
                 "ferric run_tddft (TDDFT, RPA/TDHF, CIS) / run_bse_tda (G0W0-BSE), or S1 alone by ΔSCF. In a "
                 "pipeline it replaces the pocket: candidates are ranked by |lambda_max - target_nm| "
-                "(smeltery.excited_run), which needs a measured floor (docs/tiers/excited_states.md) or an "
-                "explicit [cut] floor."
+                "(smeltery.excited_run), which needs a floor: the tier's measured one (docs/tiers/excited_states.md), "
+                "one a [calibration] step measures against lab bands, or an explicit [cut] floor."
             ),
         ),
         MethodSpec(

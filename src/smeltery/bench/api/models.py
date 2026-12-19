@@ -66,6 +66,9 @@ class Calibration(BaseModel):
     passed: bool
     checks: list[CalibrationCheck]
     classes: list[CalibrationClass]
+    skipped: dict[str, str] = Field(
+        default_factory=dict, description="reference dyes left out of the fit, and why (no band in the window)"
+    )
     outside: list[str] = Field(
         default_factory=list, description="candidates whose nearest reference dye is under 0.3 Tanimoto: unrepresented"
     )

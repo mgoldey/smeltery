@@ -79,7 +79,7 @@ class Impact(BaseModel):
     memory: ImpactMemory
     changes: list[str]
     new_digest: bool
-    poses_from: Literal["computed", "source run", "none"]
+    poses_from: Literal["computed", "source run", "none", "molecules"]
     issues: list[M.Issue]
     preview_task: str | None
 
@@ -117,7 +117,7 @@ class StepOut(BaseModel):
     key: str
     label: str
     summary: str
-    state: Literal["ready", "needs_input", "off", "changed", "stale"]
+    state: Literal["ready", "needs_input", "off", "changed", "stale", "unused"]
     inputs: list[StepLink]
     gives: list[StepLink]
     methods: list[str]

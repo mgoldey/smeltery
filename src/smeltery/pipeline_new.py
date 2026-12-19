@@ -53,8 +53,13 @@ def _source(src: str) -> tuple[str, dict[str, bytes]]:
         folder, text = p.parent, p.read_text(encoding="utf-8")
     elif p.is_dir() and (p / "pipeline.toml").is_file():
         folder, text = p, (p / "pipeline.toml").read_text(encoding="utf-8")
-    elif p.is_dir() and (p / "config.toml").is_file():  # a run folder: the config it ran
-        folder, text = p / "inputs", (p / "config.toml").read_text(encoding="utf-8")
+    elif p.is_dir() and (p / "config.toml").is_file() and any(p.glob("run-*.json")):
+        # a run folder: the config it ran, which names its inputs as staged under inputs/
+        text = (p / "config.toml").read_text(encoding="utf-8")
+        files = {f.relative_to(p).as_posix(): f.read_bytes() for f in sorted((p / "inputs").rglob("*")) if f.is_file()}
+        return text, files
+    elif p.is_dir() and (p / "config.toml").is_file():  # a Bench workspace pipeline (ROOT/pipelines/NAME)
+        folder, text = p, (p / "config.toml").read_text(encoding="utf-8")
     else:
         from .bench.adapters import prebuilt_source
 
@@ -73,7 +78,7 @@ def _source(src: str) -> tuple[str, dict[str, bytes]]:
             if (
                 f.is_file()
                 and rel.parts[0] not in NOT_INPUTS
-                and f.name != "pipeline.toml"
+                and f.name not in ("pipeline.toml", "config.toml")
                 and not f.name.startswith("run-")
             ):
                 files[rel.as_posix()] = f.read_bytes()
@@ -117,8 +122,10 @@ def make(
     top: int | None = None,
     add: list[str] = (),
     drop: list[str] = (),
+    filename: str = "pipeline.toml",
 ) -> tuple[Path, list[str]]:
-    """Write the new pipeline folder; return its pipeline.toml and what was changed, one line each."""
+    """Write the new pipeline folder; return its config file (`filename`: Bench workspaces keep `config.toml`) and
+    what was changed, one line each."""
     if out.exists() and any(out.iterdir()):
         raise NewRefused(f"{out} exists and is not empty; pick a new folder")
     text, files = _source(src)
@@ -171,7 +178,7 @@ def make(
     for rel, data in files.items():
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
         (out / rel).write_bytes(data)
-    path = out / "pipeline.toml"
+    path = out / filename
     path.write_text(text, encoding="utf-8")
     try:
         cfg = load_config(path)
@@ -202,7 +209,18 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="smeltery new", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("out", nargs="?", help="the new pipeline folder (must not exist, or be empty)")
+    ap.add_argument(
+        "out", nargs="?", help="the new pipeline folder (must not exist, or be empty); with --bench, its name"
+    )
+    ap.add_argument(
+        "--bench",
+        metavar="ROOT",
+        nargs="?",
+        const="",
+        default=None,
+        help="put it in a Bench workspace as pipeline OUT (ROOT, default $SMELTERY_BENCH_ROOT or Bench's own), where "
+        "Bench lists, edits and runs it",
+    )
     ap.add_argument("--from", dest="src", help="a prebuilt name, a pipeline folder or a .toml")
     ap.add_argument("--set", dest="sets", action="append", default=[], metavar="KEY=VALUE")
     ap.add_argument("--candidates-from", help="a run folder or record, or an `smeltery al run` loop folder")
@@ -216,14 +234,31 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not a.out or not a.src:
         ap.error("give the new folder and --from (or --list)")
+    out, filename = Path(a.out), "pipeline.toml"
+    if a.bench is not None:
+        import re
+
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", a.out):
+            ap.error("a Bench pipeline name is lower case letters, digits, - and _")
+        root = Path(a.bench) if a.bench else _bench_root()
+        out, filename = root / "pipelines" / a.out, "config.toml"
     try:
-        path, did = make(Path(a.out), a.src, a.sets, a.candidates_from, a.top, a.add, a.drop)
+        path, did = make(out, a.src, a.sets, a.candidates_from, a.top, a.add, a.drop, filename=filename)
     except NewRefused as e:
         print(f"smeltery new: {e}", file=sys.stderr)
         return 2
     print(f"wrote {path}")
     for d in did:
         print(f"  {d}")
+    if a.bench is not None:
+        print(f"\nin Bench: open the workspace ({out.parent.parent}) and pick pipeline {a.out}, or run it here:")
     print(f"\nrun it:   smeltery run {path} --out {path.parent / 'run'}")
     print(f"or edit:  {path}   (smeltery run {path} --plan checks it without computing)")
     return 0
+
+
+def _bench_root() -> Path:
+    """Where `smeltery bench` with no ROOT serves from."""
+    from .bench.adapters.workspace_root import default_root
+
+    return Path(default_root())

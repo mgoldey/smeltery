@@ -176,8 +176,9 @@ export function LigandsView({ pipeline, toml: live, onToml }: LigandsViewProps) 
   return (
     <div data-view="ligands">
       <p className="lede">
-        Checked with RDKit only: no docking and no SCF has run. The highlighted atoms are the core each analogue shares with the parent,
-        the part whose coordinates are copied exactly.
+        {/^\[excited_states\]/m.test(live)
+          ? "Checked with RDKit only: nothing has been computed. Each molecule is computed on its own and compared with the parent by its absorption band; the highlighted atoms are what it shares with the parent."
+          : "Checked with RDKit only: no docking and no SCF has run. The highlighted atoms are the core each analogue shares with the parent, the part whose coordinates are copied exactly."}
         {canEdit ? "" : " Editing is unavailable here: the workspace has not given this view a way to change the text."}
       </p>
       {error ? (

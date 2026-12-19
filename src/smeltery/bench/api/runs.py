@@ -97,6 +97,7 @@ def _calibration(cal: dict[str, Any] | None) -> M.Calibration | None:
             )
             for k, v in cal["classes"].items()
         ],
+        skipped=dict(cal.get("skipped") or {}),
         outside=sorted(n for n, d in cal.get("nearest", {}).items() if d["similarity"] < OUTSIDE_TANIMOTO),
     )
 

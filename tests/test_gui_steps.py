@@ -124,3 +124,20 @@ def test_candidate_and_parent_problems_land_on_the_ligands_step():
         v = _by_key(steps(p))["ligands"]
         assert v.state == "needs_input"
         assert [x for x in p.check() if x.level == "error"][0] in v.issues
+
+
+def test_an_absorption_pipeline_has_no_pocket_or_pose_steps():
+    p = Pipeline.from_config(
+        {
+            "campaign": "c",
+            "parent": "parent",
+            "candidates": {"parent": "C=CC=C", "a": "C=CC=CC=C"},
+            "excited_states": {"target_nm": 300, "preset": "cis-sto3g"},
+            "cut": {"keep": 1, "floor": 10.0},
+        }
+    )
+    views = _by_key(steps(p))
+    assert {k for k, v in views.items() if v.state == "unused"} == {"active_site", "poses", "checks"}
+    assert views["measure"].label == "Absorption band" and views["measure"].chosen == "excited_states"
+    assert views["measure"].inputs[0]["from"] == "ligands" and views["ligands"].gives[0]["to"] == "measure"
+    assert not pipeline_issues(p, list(views.values()))

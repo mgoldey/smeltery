@@ -8,6 +8,7 @@ const STATE_TEXT: Record<Step["state"], string> = {
   off: "off · add",
   changed: "changed",
   stale: "result will change",
+  unused: "not used",
 };
 
 /** What a step's state says on the drawing; a step that needs input says what. */

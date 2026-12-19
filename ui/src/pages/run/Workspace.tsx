@@ -170,7 +170,9 @@ export function Workspace() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["impact", name] }),
   });
 
-  const steps = view?.steps ?? [];
+  // A step this kind of pipeline has no use for (an absorption pipeline has no pocket and no poses) is not drawn at all:
+  // offering "add" on it would invite an edit the config validator refuses.
+  const steps = (view?.steps ?? []).filter((s) => s.state !== "unused");
   const firstNeeding = steps.find((s) => s.state === "needs_input")?.key;
   const selected = search.get("step") ?? firstNeeding ?? steps[0]?.key ?? "";
   const index = steps.findIndex((s) => s.key === selected);

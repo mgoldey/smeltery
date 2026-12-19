@@ -1,3 +1,4 @@
+import { CalibrationPanel } from "../../CalibrationPanel";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api, unwrap } from "../../../api/client";
@@ -149,7 +150,9 @@ function useClicks(host: React.RefObject<HTMLDivElement | null>, onPick: (p: Pic
 }
 
 /** Step 5: what the SCFs measured, a point per ligand and pose. Click one to see that pose and every ligand's value there. */
-export function MeasureView({ sourceRun }: StepViewProps) {
+export function MeasureView({ sourceRun, step }: StepViewProps) {
+  // an absorption pipeline (smeltery.excited_run): one value per molecule, no poses to pick, maybe a calibration
+  const excited = step.chosen === "excited_states";
   const runId = sourceRun ?? "";
   const theme = useScheme();
   const host = useRef<HTMLDivElement>(null);
@@ -168,13 +171,26 @@ export function MeasureView({ sourceRun }: StepViewProps) {
     setPicked(p);
     setShowLog(false);
   });
-  if (sourceRun === null) return <NotRun step="measure" shows="the interaction energy of every ligand at every pose, and the SCF behind each point" />;
+  if (sourceRun === null)
+    return excited ? (
+      <NotRun step="absorption band" shows="every molecule's distance from the target band and, when it calibrates, the shift and its checks" />
+    ) : (
+      <NotRun step="measure" shows="the interaction energy of every ligand at every pose, and the SCF behind each point" />
+    );
   const err = figure.error ?? rows.error ?? detail.error ?? sensitivity.error;
   if (err) return <div className="banner" role="alert">{err.message}</div>;
   const unit = detail.data?.unit ?? "";
   const parent = detail.data?.parent;
   const atPose = picked ? (rows.data ?? []).filter((r) => r.pose === picked.pose) : [];
   const parentValue = atPose[0]?.parent_value;
+  if (excited)
+    return (
+      <div data-view="measure">
+        <p className="lede">Each marker is one molecule&apos;s distance from the target band; there are no poses to open.</p>
+        {figure.data ? <PlotlyFigure figure={figure.data} name="per_pose_values" /> : <p className="lede">Loading the measurements.</p>}
+        <CalibrationPanel data={detail.data?.calibration} />
+      </div>
+    );
   return (
     <div data-view="measure">
       <p className="lede">Each marker is one pose of one ligand. Click a marker to see that pose and every ligand's value at it.</p>

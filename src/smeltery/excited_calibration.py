@@ -317,6 +317,8 @@ def describe(cal: dict) -> str:
     for c in cal["checks"]:
         v = "" if c["value"] is None else f" {c['value']:.2f}"
         lines.append(f"  {'PASS' if c['passed'] else 'FAIL'} {c['name']}:{v} ({c['says']})")
+    for name, why in (cal.get("skipped") or {}).items():
+        lines.append(f"  left out {name}: {why}")
     for cls, d in cal["classes"].items():
         mark = "  flagged: added to the uncertainty of its nearest candidates" if cls in cal["flagged"] else ""
         lines.append(f"    class {cls:16s} n={d['n']:2d} mean residual {d['mean_residual_nm']:+7.1f} nm{mark}")

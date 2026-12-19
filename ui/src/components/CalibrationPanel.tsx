@@ -82,6 +82,11 @@ export function CalibrationPanel({ data }: { data: CalibrationData | null | unde
           </table>
         </details>
       ) : null}
+      {Object.keys(data.skipped ?? {}).length ? (
+        <p className="lede" data-testid="calibration-skipped">
+          Left out of the fit: {Object.entries(data.skipped ?? {}).map(([n, why]) => `${n} (${why})`).join("; ")}.
+        </p>
+      ) : null}
       {outside.length ? (
         <p className="lede" data-testid="calibration-outside">
           No reference dye resembles {outside.join(", ")} (Tanimoto under 0.3): the shift is applied to them, but

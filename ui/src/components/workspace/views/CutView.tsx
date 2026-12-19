@@ -14,7 +14,7 @@ function useCutFigure(runId: string, name: "forest" | "matrix", enabled: boolean
 export function CutView({ sourceRun }: StepViewProps) {
   const forest = useCutFigure(sourceRun ?? "", "forest", sourceRun !== null);
   const matrix = useCutFigure(sourceRun ?? "", "matrix", sourceRun !== null);
-  if (sourceRun === null) return <NotRun step="cut" shows="the paired ΔΔE of each analogue against the parent and which pairs the cut could tell apart" />;
+  if (sourceRun === null) return <NotRun step="cut" shows="each analogue's difference from the parent and which pairs the cut could tell apart" />;
   const err = forest.error ?? matrix.error;
   if (err) return <div className="banner" role="alert">{err.message}</div>;
   return (

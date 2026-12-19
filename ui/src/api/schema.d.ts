@@ -1634,6 +1634,13 @@ export interface components {
             passed: boolean;
             /** Shift Nm */
             shift_nm: number;
+            /**
+             * Skipped
+             * @description reference dyes left out of the fit, and why (no band in the window)
+             */
+            skipped?: {
+                [key: string]: string;
+            };
         };
         /** CalibrationCheck */
         CalibrationCheck: {
@@ -2111,7 +2118,7 @@ export interface components {
              * Poses From
              * @enum {string}
              */
-            poses_from: "computed" | "source run" | "none";
+            poses_from: "computed" | "source run" | "none" | "molecules";
             /** Preview Task */
             preview_task: string | null;
             seconds: components["schemas"]["ImpactSeconds"];
@@ -3255,7 +3262,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "ready" | "needs_input" | "off" | "changed" | "stale";
+            state: "ready" | "needs_input" | "off" | "changed" | "stale" | "unused";
             /** Summary */
             summary: string;
         };

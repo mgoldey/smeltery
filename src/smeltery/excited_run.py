@@ -497,23 +497,30 @@ def _calibrate(plan: ExcitedPlan, measure) -> tuple[dict, dict[str, float]]:
     of a flagged class it is nearest to."""
     from . import excited_calibration as ec
 
-    computed = {}
+    computed, skipped = {}, {}
     for r, c in zip(plan.references, _reference_candidates(plan), strict=True):
         got = measure(c)
         bands = [v for v in got["per_pose"][BAND] if v is not None]
-        if not bands:
-            raise StageError(
-                f"stage 'calibration' failed: reference dye {r.name} has no band in the window", stage=SECTION
-            )
-        computed[r.name] = float(np.mean(bands))
-    cal = ec.fit(plan.references, computed, ec.settings(plan.cfg))
+        if bands:
+            computed[r.name] = float(np.mean(bands))
+        else:  # a property of the dye under this method, not a failure: it is left out and the record says so
+            skipped[r.name] = "no bright band in the absorption window"
+    used = [r for r in plan.references if r.name in computed]
+    if len(used) < 2:
+        raise StageError(
+            f"stage 'calibration' failed: {len(used)} of {len(plan.references)} reference dyes have a band in the "
+            f"window under {plan.tier.method_tier()['id']}; a shift needs at least 2",
+            stage=SECTION,
+        )
+    cal = ec.fit(used, computed, ec.settings(plan.cfg))
     nearest, extra = {}, {}
     for c in plan.candidates:
-        ref, sim = ec.nearest(c.smiles, plan.references)
+        ref, sim = ec.nearest(c.smiles, used)
         nearest[c.name] = {"reference": ref.name, "class": ref.cls, "similarity": sim}
         if ref.cls in cal.flagged:
             extra[c.name] = cal.flagged[ref.cls]
-    return {**cal.to_dict(), "nearest": nearest, "extra_sem_nm": extra, "floor_nm": cal.loo_mae_nm}, extra
+    block = {**cal.to_dict(), "nearest": nearest, "extra_sem_nm": extra, "floor_nm": cal.loo_mae_nm}
+    return {**block, "skipped": skipped}, extra
 
 
 def er_file() -> str:

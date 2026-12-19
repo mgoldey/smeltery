@@ -182,6 +182,15 @@ def test_a_calibrated_run_shifts_the_bands_and_measures_its_floor(folder, fake_t
     assert "calibration: shift +10.0 nm" in excited_run.format_table(plan, rec, res)
 
 
+def test_a_reference_dye_with_no_band_is_left_out_and_said_to_be(folder, fake_tier, tmp_path, monkeypatch):
+    monkeypatch.setitem(COMPUTED, "C=CC=CC", float("nan"))  # r1: no bright root in the window
+    plan = excited_run.build(load_config(folder / "pipeline.toml"))
+    _, rec, res = excited_run.run(plan, tmp_path / "out")
+    cal = rec.results["calibration"]
+    assert cal["n"] == 5 and set(cal["skipped"]) == {"r1"}
+    assert "left out r1" in excited_run.format_table(plan, rec, res)
+
+
 def test_a_flagged_class_widens_its_candidates_uncertainty(folder, fake_tier, tmp_path, monkeypatch):
     monkeypatch.setitem(COMPUTED, "C=CC(C)=O", 160.0)  # the enones now sit 50 nm blue, the rest about 10
     monkeypatch.setitem(COMPUTED, "CC=CC(C)=O", 166.0)
@@ -264,6 +273,43 @@ def test_new_from_a_prebuilt_by_name(tmp_path):
     path, _ = make(tmp_path / "azo", "azo-dyes", sets=["excited_states.target_nm=600"])
     assert (tmp_path / "azo" / "reference.csv").is_file() and not (tmp_path / "azo" / "run").exists()
     assert load_config(path)["excited_states"]["target_nm"] == 600
+
+
+def test_new_puts_a_pipeline_in_a_bench_workspace_and_copies_it_back_out(folder, tmp_path, capsys):
+    from smeltery.pipeline_new import main, make
+
+    root = tmp_path / "ws"
+    assert main(["mine", "--bench", str(root), "--from", str(folder), "--set", "excited_states.target_nm=300"]) == 0
+    there = root / "pipelines" / "mine"
+    assert sorted(f.name for f in there.iterdir()) == ["config.toml", "reference.csv"]
+    assert "in Bench" in capsys.readouterr().out
+    path, _ = make(tmp_path / "back", str(there))  # a workspace pipeline is a source too, its config not an input
+    assert sorted(f.name for f in path.parent.iterdir()) == ["pipeline.toml", "reference.csv"]
+    assert load_config(path)["excited_states"]["target_nm"] == 300
+
+
+def test_new_refuses_a_bench_name_bench_would_not_list(folder, tmp_path):
+    from smeltery.pipeline_new import main
+
+    with pytest.raises(SystemExit):
+        main(["Not A Name", "--bench", str(tmp_path), "--from", str(folder)])
+
+
+def test_new_continues_from_a_run_folder_with_its_staged_inputs(folder, fake_tier, tmp_path):
+    from smeltery import run_inputs
+    from smeltery.pipeline_new import make
+
+    out = tmp_path / "run"
+    out.mkdir()
+    text, _ = run_inputs.stage_inputs((folder / "pipeline.toml").read_text(), folder, out)
+    (out / "config.toml").write_text(text)  # what `smeltery run` writes: the config naming inputs/<sha>/reference.csv
+    plan = excited_run.build(load_config(out / "config.toml"))
+    excited_run.run(plan, out)
+    path, _ = make(tmp_path / "next", str(out), sets=["excited_states.target_nm=310"])
+    cfg = load_config(path)
+    assert cfg["calibration"]["reference"].startswith("inputs/")
+    assert (path.parent / cfg["calibration"]["reference"]).read_text() == REFERENCE
+    assert excited_run.build(cfg).references
 
 
 # ------------------------------------------------------------------------------------------- smeltery al --config

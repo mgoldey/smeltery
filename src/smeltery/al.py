@@ -694,14 +694,20 @@ def _calibrate_target(plan, screener, out_dir: Path) -> float:
     computed band, which is |band + shift - target| on the calibrated one."""
     from . import excited_calibration as ec
 
-    computed = {}
+    computed, skipped = {}, {}
     for r in plan.references:
         rec = screener._label(f"ref:{r.name}", r.smiles)
+        if rec.get("error"):  # the tier failed on it (memory, a killed worker): a calibration missing a dye is wrong
+            raise AlError(f"calibration: reference dye {r.name} could not be computed: {rec['error']}")
         mean = ((rec.get("labels") or {}).get("lambda_max_nm") or {}).get("mean")
         if mean is None:
-            raise AlError(f"calibration: reference dye {r.name} has no band ({rec.get('error', 'out of window')})")
-        computed[r.name] = float(mean)
-    cal = ec.fit(plan.references, computed, ec.settings(plan.cfg)).to_dict()
+            skipped[r.name] = "no bright band in the absorption window"
+        else:
+            computed[r.name] = float(mean)
+    used = [r for r in plan.references if r.name in computed]
+    if len(used) < 2:
+        raise AlError(f"calibration: only {len(used)} reference dyes have a band; a shift needs at least 2")
+    cal = {**ec.fit(used, computed, ec.settings(plan.cfg)).to_dict(), "skipped": skipped}
     target = plan.target_nm - cal["shift_nm"]
     out_dir.mkdir(parents=True, exist_ok=True)
     doc = {"target_nm": plan.target_nm, "computed_target_nm": target, **cal}
