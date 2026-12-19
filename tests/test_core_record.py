@@ -375,7 +375,9 @@ def test_every_prebuilt_run_converts_and_reads_back_canonically(tmp_path, name):
     # the manifest binds every file the run left, the legacy record and the step files included
     manifest = json.loads((run_dir / "attestation" / "digests.json").read_bytes())
     assert manifest == build_manifest(run_dir)
-    assert legacy_path.name in manifest["files"] and "poses/" in "".join(manifest["files"])
+    assert legacy_path.name in manifest["files"]
+    if "excited_states" not in legacy["inputs"]:  # an excited-state run has no poses (smeltery.excited_run)
+        assert "poses/" in "".join(manifest["files"])
     roles = {d.name: d.role for d in rec.data}
     assert roles[legacy_path.name] == "output" and roles["attestation/digests.json"] == "manifest"
     steps = sorted(p.name for p in (run_dir / "steps").iterdir())

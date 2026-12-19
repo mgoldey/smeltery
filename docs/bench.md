@@ -189,21 +189,21 @@ and the runs under ROOT, then the work panel (running and finished tasks, their 
 last the campaign notebooks and configured studies.
 A pipeline starts in one of three ways. Names are lower case letters, digits, `-` and `_`.
 
-- **Examples you can copy.** Five pipelines ship with smeltery. Each is copied into the
+- **Examples you can copy.** Six pipelines ship with smeltery. Each is copied into the
   workspace as your own pipeline, with the input files its config reads and a finished example run,
   so the result, the views and the provenance can be read before anything is changed. The packaged
   original is never written to, and the config is copied exactly (workspace defaults are not applied).
 
-  They are not peers, and the page does not list them as five alphabetical rows. `GET /api/prebuilt`
+  They are not peers, and the page does not list them as six alphabetical rows. `GET /api/prebuilt`
   returns a curated order with a `tier` per entry — each example declares its own `rank`, `tier` and
   optional `variant_of` in its folder's `gallery.toml`, not in a list in library code, which would
   have to name every campaign it ships (`tests/test_migration_rules.py`). The page renders one card
   per tier with the variants folded under the example they vary: **Start with this one**
   (`benzoic-rhf`, with `benzoic-pbe` under it), **What an inconclusive
   result looks like** (`docking`, with `structure` under it), and **Real campaigns**
-  (`danuglipron-halogen`, a read-only reference). An example that does not resolve is shipped as a
+  (`danuglipron-halogen`, a read-only reference, with `azo-dyes` under it). An example that does not resolve is shipped as a
   lesson, not hidden: each `about.md` has a third line (`teaches`) stating what its committed run
-  came out as, which is what the card shows. A sixth prebuilt has to ship a `gallery.toml` of its own
+  came out as, which is what the card shows. A seventh prebuilt has to ship a `gallery.toml` of its own
   or the route refuses to list any of them; two examples claiming one `rank` are refused too. The
   file describes the shipped example, so starting a pipeline from one does not copy it.
   - `benzoic-rhf`: benzoic acid and two para analogues (4-F, 4-Cl) in a clamp of two +1 charges,
@@ -212,6 +212,16 @@ A pipeline starts in one of three ways. Names are lower case letters, digits, `-
   - `docking`: ethanol docked with Vina into a committed pentapeptide pocket; propanol and butanol
     paired to its poses, gated by PoseBusters and MMFF strain, then ranked by RHF. Re-running needs
     the `docking` and `posebusters` extras and `pdb2pqr30` on PATH.
+  - `azo-dyes`: eight azo dyes ranked by how close their absorption band lies to 520 nm, through the
+    calibrated excited-state tier (TDA-B3LYP/def2-SVP in IEF-PCM dichloromethane on a PBE/def2-SVP
+    geometry, first bright root) and its measured 31 nm floor. It has no pocket, poses or field
+    (`smeltery.excited_run`), so its run shows the ranking and no 3-D views, and its table is the
+    difference in `target_offset_nm` from the parent rather than a paired ΔΔE. Its hypothesis, stated
+    in `pipeline.toml` before the run: at a 31 nm floor the screen rejects the dyes whose band is far
+    from 520 nm (the two sulfonated quinolones) and keeps the rest as one unordered group; the lab maxima
+    agree on the two it rejects and show one kept dye 88 nm off, the miss the floor allows. The dyes are
+    in the calibration set, so it checks reproducibility, not out-of-sample accuracy. Re-running needs
+    only the base install and takes hours (eight geometry optimisations).
   - `danuglipron-halogen`: the danuglipron halogen campaign as a pipeline: 12 F/Cl/CH3 analogues of
     danuglipron at four aromatic sites, paired to poses from a bound conformer (`[bound_pose]`, the
     cryo-EM conformer plus seeded jitters) in the 7LCJ pocket, ranked by field-interaction RHF/STO-3G,

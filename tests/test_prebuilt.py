@@ -15,7 +15,7 @@ from smeltery.bench.verdict import verdict_of
 from smeltery.pocket import pdb2pqr_version
 
 PREBUILT = Path(__file__).resolve().parent.parent / "src" / "smeltery" / "prebuilt"
-NAMES = ["benzoic-rhf", "benzoic-pbe", "docking", "structure", "danuglipron-halogen"]
+NAMES = ["benzoic-rhf", "benzoic-pbe", "docking", "structure", "danuglipron-halogen", "azo-dyes"]
 
 
 #: Folders whose full plan embeds every analogue (a 74-atom parent: minutes of MCS), so the config test plans
@@ -41,10 +41,14 @@ def _plan_inputs(folder: Path) -> dict:
     Plans the whole config, as `_plan_digest(folder)` beside it does, so the two describe the same plan."""
     import tempfile
 
+    from smeltery import excited_run
     from smeltery.cli import build_plan, load_config
 
+    cfg = load_config(folder / "pipeline.toml")
+    if excited_run.is_excited(cfg):  # no pocket, poses or field: `smeltery run` plans it on its own short path
+        return excited_run.build(cfg).inputs
     with tempfile.TemporaryDirectory() as tmp:
-        return build_plan(load_config(folder / "pipeline.toml"), out_dir=Path(tmp)).inputs
+        return build_plan(cfg, out_dir=Path(tmp)).inputs
 
 
 def _needs(text: str) -> str | None:

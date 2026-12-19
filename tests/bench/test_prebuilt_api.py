@@ -11,7 +11,7 @@ from smeltery.bench.adapters.prebuilt_source import NOT_INPUTS
 from smeltery.bench.adapters.run_store import FilesystemRunStore
 from smeltery.bench.app import Settings, create_app
 
-NAMES = ["benzoic-pbe", "benzoic-rhf", "danuglipron-halogen", "docking", "structure"]
+NAMES = ["azo-dyes", "benzoic-pbe", "benzoic-rhf", "danuglipron-halogen", "docking", "structure"]
 PREBUILT = Path(__file__).resolve().parents[2] / "src" / "smeltery" / "prebuilt"
 
 
@@ -45,6 +45,7 @@ def test_the_route_lists_every_prebuilt_with_their_three_lines_and_the_example_v
         three = (PREBUILT / n / "about.md").read_text().strip().splitlines()
         assert [by[n]["about"], by[n]["needs"], by[n]["teaches"]] == three
     assert {n: by[n]["verdict"]["state"] for n in NAMES} == {
+        "azo-dyes": "RESOLVED",  # keep=5 is the one group the 31 nm floor leaves
         "benzoic-pbe": "RESOLVED",
         "benzoic-rhf": "RESOLVED",
         "danuglipron-halogen": "UNRANKED",  # the record: keep=3 falls inside an unresolved group
@@ -94,7 +95,7 @@ def test_each_tier_has_one_card_and_each_variant_names_its_parent(client_for):
     assert [p["name"] for p in cards] == ["benzoic-rhf", "docking", "danuglipron-halogen"]
     assert [p["tier"] for p in cards] == ["start_here", "teaches_unranked", "real_campaign"]
     variants = {n: p["variant_of"] for n, p in got.items() if p["tier"] == "variant"}
-    assert variants == {"benzoic-pbe": "benzoic-rhf", "structure": "docking"}
+    assert variants == {"benzoic-pbe": "benzoic-rhf", "structure": "docking", "azo-dyes": "danuglipron-halogen"}
     assert all(p["variant_of"] is None for p in cards)
     assert set(variants.values()) <= set(got)  # a variant never points at a prebuilt that is not shipped
 

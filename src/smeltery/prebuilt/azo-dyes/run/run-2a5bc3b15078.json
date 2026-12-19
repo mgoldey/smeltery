@@ -1,0 +1,618 @@
+{
+  "campaign": "azo-dyes",
+  "ferric": {
+    "commit": "4df075fe9c7e2bd4784c7833f5bb3be7a5aa53de",
+    "dirty": false,
+    "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+    "source": "ferric.__build__",
+    "version": "0.1.0rc14"
+  },
+  "host": {
+    "node": "blacktea",
+    "python": "3.12.12"
+  },
+  "input_digest": "2a5bc3b150780e1df70774b2faa4942f2aab3af357f6bf240cc9e84761e5b72c",
+  "inputs": {
+    "candidates": {
+      "acetyl-anilino": "CC(=O)c1ccc(N=Nc2ccc(Nc3ccccc3)cc2)cc1",
+      "br-btz": "CCN(CC)c1ccc(N=Nc2nc3ccc(Br)cc3s2)cc1",
+      "ester-btz": "CCOC(=O)c1ccc2nc(N=Nc3ccc(N(CC)CC)cc3)sc2c1",
+      "meo-btz-net2": "CCN(CC)c1ccc(N=Nc2nc3ccc(OC)cc3s2)cc1",
+      "meo-btz-nme2": "COc1ccc2nc(N=Nc3ccc(N(C)C)cc3)sc2c1",
+      "no2-btz": "CCN(CC)c1ccc(N=Nc2nc3ccc([N+](=O)[O-])cc3s2)cc1",
+      "sulfo-quin-cooh": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2C(=O)O)c(O)c2ccccc21",
+      "sulfo-quin-meo": "COc1ccc(N=Nc2c(O)c3ccccc3n(C)c2=O)c(S(=O)(=O)O)c1"
+    },
+    "cut": {
+      "keep": 5,
+      "z": 2.0
+    },
+    "excited_states": {
+      "band": "lambda_max_nm",
+      "quantity": "target_offset_nm",
+      "target_nm": 520.0
+    },
+    "floor": {
+      "source": "tier excited_states systematic_floor (tda-b3lyp/def2-svp+pcm[dichloromethane,nonequilibrium]+opt[pbe-svp]+band[first])",
+      "value": 31.0
+    },
+    "parent": "meo-btz-nme2"
+  },
+  "record_sha256": "dd4db8fd9966266002298e9d9a2f726db178aa7e0c37d39446c0a4da0d3951bd",
+  "results": {
+    "candidate_order": [
+      "meo-btz-nme2",
+      "br-btz",
+      "acetyl-anilino",
+      "meo-btz-net2",
+      "no2-btz",
+      "ester-btz",
+      "sulfo-quin-meo",
+      "sulfo-quin-cooh"
+    ],
+    "config": {
+      "file": "config.toml",
+      "inputs": {},
+      "sha256": "f9009eb2d6ef6f500d9ce9f7049098eba4132a78a79c766f3f9d1611a8f89506"
+    },
+    "cut": {
+      "groups": [
+        [
+          "meo-btz-net2",
+          "no2-btz",
+          "acetyl-anilino",
+          "br-btz",
+          "ester-btz"
+        ],
+        [
+          "sulfo-quin-meo"
+        ],
+        [
+          "sulfo-quin-cooh"
+        ]
+      ],
+      "survivors": [
+        "meo-btz-net2",
+        "no2-btz",
+        "acetyl-anilino",
+        "br-btz",
+        "ester-btz"
+      ],
+      "unranked": false
+    },
+    "excited_records": {
+      "file": "excited.jsonl",
+      "n": 8
+    },
+    "funnel": [
+      {
+        "candidates_in": 8,
+        "candidates_out": 8,
+        "kind": "measure",
+        "seconds": 5121.203435351024,
+        "stage": "excited_states"
+      },
+      {
+        "candidates_in": 7,
+        "candidates_out": 5,
+        "kind": "rank",
+        "stage": "cut",
+        "unranked": false
+      }
+    ],
+    "paired_ddE": {
+      "acetyl-anilino": {
+        "mean": -1.9868030603623197,
+        "n": 1,
+        "per_pose": [
+          -1.9868030603623197
+        ],
+        "sem": 0.0
+      },
+      "br-btz": {
+        "mean": -1.6582087178380789,
+        "n": 1,
+        "per_pose": [
+          -1.6582087178380789
+        ],
+        "sem": 0.0
+      },
+      "ester-btz": {
+        "mean": 4.066664505521828,
+        "n": 1,
+        "per_pose": [
+          4.066664505521828
+        ],
+        "sem": 0.0
+      },
+      "meo-btz-net2": {
+        "mean": -13.962159112993277,
+        "n": 1,
+        "per_pose": [
+          -13.962159112993277
+        ],
+        "sem": 0.0
+      },
+      "no2-btz": {
+        "mean": -12.870504499202752,
+        "n": 1,
+        "per_pose": [
+          -12.870504499202752
+        ],
+        "sem": 0.0
+      },
+      "sulfo-quin-cooh": {
+        "mean": 123.03959362568656,
+        "n": 1,
+        "per_pose": [
+          123.03959362568656
+        ],
+        "sem": 0.0
+      },
+      "sulfo-quin-meo": {
+        "mean": 44.05964149187878,
+        "n": 1,
+        "per_pose": [
+          44.05964149187878
+        ],
+        "sem": 0.0
+      }
+    },
+    "per_pose": {
+      "acetyl-anilino": {
+        "E_max_eV": [
+          2.470648677579073
+        ],
+        "S1_eV": [
+          2.470648677579073
+        ],
+        "f_S1": [
+          0.6768928278459824
+        ],
+        "f_max": [
+          0.6768928278459824
+        ],
+        "lambda_max_nm": [
+          501.82852594602406
+        ],
+        "target_offset_nm": [
+          18.171474053975942
+        ]
+      },
+      "br-btz": {
+        "E_max_eV": [
+          2.472267503677856
+        ],
+        "S1_eV": [
+          2.472267503677856
+        ],
+        "f_S1": [
+          0.49464572455490774
+        ],
+        "f_max": [
+          0.49464572455490774
+        ],
+        "lambda_max_nm": [
+          501.4999316034998
+        ],
+        "target_offset_nm": [
+          18.500068396500183
+        ]
+      },
+      "ester-btz": {
+        "E_max_eV": [
+          2.500815567549871
+        ],
+        "S1_eV": [
+          2.500815567549871
+        ],
+        "f_S1": [
+          0.622071553978126
+        ],
+        "f_max": [
+          0.622071553978126
+        ],
+        "lambda_max_nm": [
+          495.7750583801399
+        ],
+        "target_offset_nm": [
+          24.22494161986009
+        ]
+      },
+      "meo-btz-net2": {
+        "E_max_eV": [
+          2.413064648669286
+        ],
+        "S1_eV": [
+          2.413064648669286
+        ],
+        "f_S1": [
+          0.839358217976532
+        ],
+        "f_max": [
+          0.839358217976532
+        ],
+        "lambda_max_nm": [
+          513.803881998655
+        ],
+        "target_offset_nm": [
+          6.196118001344985
+        ]
+      },
+      "meo-btz-nme2": {
+        "E_max_eV": [
+          2.480469171005183
+        ],
+        "S1_eV": [
+          2.480469171005183
+        ],
+        "f_S1": [
+          0.7878239565241806
+        ],
+        "f_max": [
+          0.7878239565241806
+        ],
+        "lambda_max_nm": [
+          499.84172288566174
+        ],
+        "target_offset_nm": [
+          20.15827711433826
+        ]
+      },
+      "no2-btz": {
+        "E_max_eV": [
+          2.35135735814787
+        ],
+        "S1_eV": [
+          2.35135735814787
+        ],
+        "f_S1": [
+          0.7680895445576345
+        ],
+        "f_max": [
+          0.7680895445576345
+        ],
+        "lambda_max_nm": [
+          527.2877726151355
+        ],
+        "target_offset_nm": [
+          7.287772615135509
+        ]
+      },
+      "sulfo-quin-cooh": {
+        "E_max_eV": [
+          3.2904325313527334
+        ],
+        "S1_eV": [
+          2.7031222587389854
+        ],
+        "f_S1": [
+          0.034623010413179695
+        ],
+        "f_max": [
+          1.1477221482127078
+        ],
+        "lambda_max_nm": [
+          376.8021292599752
+        ],
+        "target_offset_nm": [
+          143.19787074002483
+        ]
+      },
+      "sulfo-quin-meo": {
+        "E_max_eV": [
+          2.7202517049563673
+        ],
+        "S1_eV": [
+          2.7202517049563673
+        ],
+        "f_S1": [
+          0.5150250481045959
+        ],
+        "f_max": [
+          0.5150250481045959
+        ],
+        "lambda_max_nm": [
+          455.78208139378296
+        ],
+        "target_offset_nm": [
+          64.21791860621704
+        ]
+      }
+    },
+    "quantity": "target_offset_nm",
+    "reuse": {
+      "enabled": true,
+      "identity": {
+        "ferric": {
+          "commit": "4df075fe9c7e2bd4784c7833f5bb3be7a5aa53de",
+          "dirty": false,
+          "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+          "version": "0.1.0rc14"
+        },
+        "numpy": "2.5.3",
+        "python": "3.12.12",
+        "smeltery_source_sha256": "01219d369029911d3e8960f7124018e5a230070e2f456c4e27667b86723291c7"
+      },
+      "plan_digest": null,
+      "reusable": 11,
+      "reused": 5,
+      "schema": "smeltery.reuse/1",
+      "stages": [
+        {
+          "cacheable": true,
+          "digest": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f",
+          "item": "meo-btz-nme2",
+          "kind": "measure",
+          "output_digest": "d05b138527ec335c2065b44ef3959e47b8ab2a618cba646c5955f8c2587bb0ba",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T00:39:13Z",
+              "checked": "a48b20bb83441641e57228c03c3c33d02cb29a2724b9e4ecb99060d8a50dce0d",
+              "from": "30b160027d89c8709fb553a75d74b707e97fc24b650aacfaac9e501d82ef2f0f",
+              "verified_by": "e20cc3b419986a904d0d960d5cb5ea1b38006f72a45c8ba0be1dec3a230d8514"
+            },
+            "at": "2026-12-18T05:58:24Z",
+            "digest": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "1291cbeb1695196772fc94a2db408fa041599f1b8ebba77c513cbb508ceed53b",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "d52d99dbc5cf240c42352d498a6b8dc20e2874e838ef15c5e036bb6a2987c412",
+          "item": "br-btz",
+          "kind": "measure",
+          "output_digest": "00e723e22e428bf896fce742443783b2ea420ffc610e3e1e0a2c50b3d86dca49",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T00:39:13Z",
+              "checked": "a48b20bb83441641e57228c03c3c33d02cb29a2724b9e4ecb99060d8a50dce0d",
+              "from": "62680bbecf6ec8321fc4dcf43e0e9c47a6f1cd2cfacde92e06b091c0a50f0a83",
+              "verified_by": "e20cc3b419986a904d0d960d5cb5ea1b38006f72a45c8ba0be1dec3a230d8514"
+            },
+            "at": "2026-12-18T22:05:00Z",
+            "digest": "d52d99dbc5cf240c42352d498a6b8dc20e2874e838ef15c5e036bb6a2987c412",
+            "run_dir": "/home/matt/qc/smeltery-dye/src/smeltery/prebuilt/azo-dyes/run.new",
+            "run_id": "2a5bc3b15078"
+          },
+          "stage": "excited_states",
+          "upstream": "9e78fe360c9066b6bdc30acc2d6671a5d6451e8cbd6a27a486784b6fce954e2c",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "e20cc3b419986a904d0d960d5cb5ea1b38006f72a45c8ba0be1dec3a230d8514",
+          "item": "acetyl-anilino",
+          "kind": "measure",
+          "output_digest": "012b3eb582a34757381fc42a43a91c4ce92703921945b7b9d112f791cc6933c8",
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-19T00:39:11Z",
+            "digest": "e20cc3b419986a904d0d960d5cb5ea1b38006f72a45c8ba0be1dec3a230d8514",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "8f11bf8b745019e7dc94b2914eb85ed002b7f30a05fc362d2a60dcbf0e5b56fc",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "9d24b53b3147e6ab88c09753814e7a7dc2011a861d204b448ef141054ac1c84a",
+          "item": "meo-btz-net2",
+          "kind": "measure",
+          "output_digest": "fee33f93e386595d4582684515e910e607a29b2d89131c941bae3c1aad449d49",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T00:39:16Z",
+              "checked": "a48b20bb83441641e57228c03c3c33d02cb29a2724b9e4ecb99060d8a50dce0d",
+              "from": "f978f49b81f17adadc7c101282b91a8f4b1e1dbdbb64fe38645af5583669cfa0",
+              "verified_by": "e20cc3b419986a904d0d960d5cb5ea1b38006f72a45c8ba0be1dec3a230d8514"
+            },
+            "at": "2026-12-18T23:12:06Z",
+            "digest": "9d24b53b3147e6ab88c09753814e7a7dc2011a861d204b448ef141054ac1c84a",
+            "run_dir": "/home/matt/qc/smeltery-dye/src/smeltery/prebuilt/azo-dyes/run.new",
+            "run_id": "2a5bc3b15078"
+          },
+          "stage": "excited_states",
+          "upstream": "1080916d5dc8e611b1609370846fdb0cb1505c9963b2cfd2774e53d55ff327cf",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "d3690facbca1032811b87ba9f2281af3bdaeaee93cd13c902be5cce92e211cd3",
+          "item": "no2-btz",
+          "kind": "measure",
+          "output_digest": "99c997883d59fa6678bd1bef99610a3c3199d217fe0e8597f2f0c54cc1f022f8",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T00:39:12Z",
+              "checked": "a48b20bb83441641e57228c03c3c33d02cb29a2724b9e4ecb99060d8a50dce0d",
+              "from": "2740d071a566eead213e3abcbaef1cff544b20bd0dd589a05493b7f2dbf1ae46",
+              "verified_by": "e20cc3b419986a904d0d960d5cb5ea1b38006f72a45c8ba0be1dec3a230d8514"
+            },
+            "at": "2026-12-18T23:37:47Z",
+            "digest": "d3690facbca1032811b87ba9f2281af3bdaeaee93cd13c902be5cce92e211cd3",
+            "run_dir": "/home/matt/qc/smeltery-dye/src/smeltery/prebuilt/azo-dyes/run.new",
+            "run_id": "2a5bc3b15078"
+          },
+          "stage": "excited_states",
+          "upstream": "2f9abb9fbbccdef5c76b15ba8293ecfe03118d77c263e8784c85ad5771d5dde8",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "5081fba86890c0280d04399d12fce71a72756df3bd691e1eb3f8aa9d9e6e3c42",
+          "item": "pbe-svp geometry",
+          "kind": "measure",
+          "output_digest": "40eceb93deea8bad595b81867364b40d8591a93eb4def983edbfe616ae087291",
+          "reused": false,
+          "reused_from": null,
+          "stage": "excited_geometry",
+          "upstream": "cd2761ef9d4fcd3d6b7748fc5044eb0850f1b043149f4660b765fd9910379829",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "b310c605e50d5bea54603c2c93177ac19f998a1bca567ab32572ee5b09447d15",
+          "item": "ester-btz",
+          "kind": "measure",
+          "output_digest": "c4ce71f6ee760ca0cbde26ab1e475c2c88b8a13d348725bc5ffed61d9f0a7e2e",
+          "reused": false,
+          "reused_from": null,
+          "stage": "excited_states",
+          "upstream": "235578cde1fe8ad4b0ef2fb8bb91ee9123b78ca6c5d80fd985a4395434eabcf3",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "1666d176f6e44d1390667713d4640b057c92c2b18ee87d7612cf29c936d3cf85",
+          "item": "pbe-svp geometry",
+          "kind": "measure",
+          "output_digest": "9ef609a28ca113349a64e3a3489b8dacd7f726574887ac75c389e1563d22797c",
+          "reused": false,
+          "reused_from": null,
+          "stage": "excited_geometry",
+          "upstream": "b5b4230a89fed3749dbd07abd0ee17bbd6f7b5048e336ccb946d819f7d08c7c5",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "e98d76dda9b99d0f94744596f3da4f4b95697362580b71c37cdfe0e61e264eec",
+          "item": "sulfo-quin-meo",
+          "kind": "measure",
+          "output_digest": "d71eca7311d3542d0f9cfea4b540bae9700d0dba70b182ea3a21921fa768d285",
+          "reused": false,
+          "reused_from": null,
+          "stage": "excited_states",
+          "upstream": "5566c7709a510ef29e9717058820e284f6dfed0abb1cdf254a1afb80604bffad",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "aa225ff399980b91edd1bd28bba068db0b19eb47a3cf60f69e8d81eb51da0156",
+          "item": "pbe-svp geometry",
+          "kind": "measure",
+          "output_digest": "ad0c2ca6880ff48d668d8659c45737ed063f3daaa8589d39cd6ffd7bee67ba9f",
+          "reused": false,
+          "reused_from": null,
+          "stage": "excited_geometry",
+          "upstream": "1f15f247debb7119fd1ea15a42763d8edfa8d678751178f0d9f11d2f20645ae6",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "ed323652605c97c19a729899ba32782a5eec1fe3b4448a54f698c6f347bb7209",
+          "item": "sulfo-quin-cooh",
+          "kind": "measure",
+          "output_digest": "14dac88e32bbfc02e6040f240714627028ab6ffed29c1aa610fddf07ee19f04e",
+          "reused": false,
+          "reused_from": null,
+          "stage": "excited_states",
+          "upstream": "7644100746014d1f403803f9bfc4639b78a54680f1ebe1fb1e05dc9582f6e3ee",
+          "why": null
+        },
+        {
+          "cacheable": false,
+          "digest": "f298f496fbeee52ca62181f47a45d36abbdb2bf28a4a3e2df3cde2906d144fb0",
+          "kind": "rank",
+          "output_digest": "d9b73500cd2da5e7abc18982f39cc90ab5cf52b18690bc2e85d3703b056a1db5",
+          "reused": false,
+          "reused_from": null,
+          "stage": "cut",
+          "upstream": "",
+          "why": "recomputed every run: arithmetic on the measurement, cheaper than a lookup"
+        }
+      ],
+      "why_not": null
+    },
+    "units": {
+      "E_max_eV": "eV",
+      "S1_eV": "eV",
+      "f_S1": "dimensionless",
+      "f_max": "dimensionless",
+      "lambda_max_nm": "nm",
+      "target_offset_nm": "nm"
+    },
+    "unpaired_sem": {
+      "acetyl-anilino": 0.0,
+      "br-btz": 0.0,
+      "ester-btz": 0.0,
+      "meo-btz-net2": 0.0,
+      "no2-btz": 0.0,
+      "sulfo-quin-cooh": 0.0,
+      "sulfo-quin-meo": 0.0
+    }
+  },
+  "schema_version": 1,
+  "smeltery": {
+    "commit": "560acd3309741db84591575da633bc00126e092f",
+    "dirty": true,
+    "git_branch": "dye-calib-handoff",
+    "git_remote": "git@github.com:mgoldey/smeltery.git",
+    "provenance": "INFERRED from the local source directory's current git state",
+    "source": "file:///home/matt/qc/smeltery-dye",
+    "version": "0.1.1.dev175+g0373b4de0"
+  },
+  "smeltery_version": "0.1.1.dev175+g0373b4de0",
+  "started_utc": "2026-12-19T02:40:18Z",
+  "tiers": [
+    {
+      "auxbasis": "def2-universal-jkfit",
+      "band": "first",
+      "basis": "def2-svp",
+      "delta_scf_collapse_eV": 0.05,
+      "delta_scf_transition": [
+        0,
+        0
+      ],
+      "f_bright": 0.1,
+      "functional": "b3lyp",
+      "geometry_optimization": "pbe-svp",
+      "method": "tda",
+      "method_tier": {
+        "auxbasis": "def2-universal-jkfit",
+        "basis": "def2-svp",
+        "family": "tddft",
+        "functional": "b3lyp",
+        "geometry_optimization": "pbe-svp",
+        "id": "tda-b3lyp/def2-svp+pcm[dichloromethane,nonequilibrium]+opt[pbe-svp]+band[first]",
+        "method": "tda",
+        "n_roots": 12,
+        "preset": "tda-b3lyp-svp",
+        "solvent": {
+          "model": "IEF-PCM",
+          "optical_epsilon": null,
+          "response": "nonequilibrium",
+          "solvent": "dichloromethane"
+        },
+        "spin": "singlet",
+        "transition": null
+      },
+      "n_conformers": 1,
+      "n_roots": 12,
+      "name": "excited_states",
+      "preset": "tda-b3lyp-svp",
+      "seed": 7,
+      "solvent": {
+        "model": "IEF-PCM",
+        "optical_epsilon": null,
+        "response": "nonequilibrium",
+        "solvent": "dichloromethane"
+      },
+      "spin": "singlet",
+      "window_nm": [
+        250.0,
+        1000.0
+      ]
+    }
+  ]
+}

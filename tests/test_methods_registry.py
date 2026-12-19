@@ -378,12 +378,27 @@ DIGESTS_AT_7389ABA = {
     ),
 }
 ONLY_CANDIDATE = {"src/smeltery/prebuilt/danuglipron-halogen/pipeline.toml": "bnz-C34-F"}
+# `[excited_states]` configs postdate 7389aba and plan on their own path (smeltery.excited_run: no pocket, poses or
+# conformer), so their digest is pinned here as its committed run records it, and checked exactly.
+EXCITED_DIGESTS = {
+    "src/smeltery/prebuilt/azo-dyes/pipeline.toml": "2a5bc3b150780e1df70774b2faa4942f2aab3af357f6bf240cc9e84761e5b72c",
+}
 
 
 def test_every_example_and_prebuilt_config_has_a_recorded_digest():
     found = {p.relative_to(ROOT).as_posix() for p in ROOT.glob("examples/*.toml")}
     found |= {p.relative_to(ROOT).as_posix() for p in ROOT.glob("src/smeltery/prebuilt/*/pipeline.toml")}
-    assert found == set(DIGESTS_AT_7389ABA)
+    assert found == set(DIGESTS_AT_7389ABA) | set(EXCITED_DIGESTS)
+    assert not set(DIGESTS_AT_7389ABA) & set(EXCITED_DIGESTS)
+
+
+@pytest.mark.parametrize("config", sorted(EXCITED_DIGESTS))
+def test_excited_state_configs_keep_their_digests(config):
+    from smeltery import excited_run
+
+    cfg = load_config(ROOT / config)
+    assert excited_run.is_excited(cfg)
+    assert excited_run.build(cfg).input_digest == EXCITED_DIGESTS[config]
 
 
 VENV_BIN = Path(sys.executable).parent

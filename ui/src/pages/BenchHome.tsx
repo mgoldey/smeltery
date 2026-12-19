@@ -47,6 +47,7 @@ const TIER_COPY: Record<string, { heading: string; lede: string }> = {
 const VARIANT_LABEL: Record<string, string> = {
   "benzoic-pbe": "also with DFT instead of RHF:",
   structure: "also from a raw PDB:",
+  "azo-dyes": "also ranked by absorption band, not binding:",
 };
 
 /** The default name of a copy, so nobody has to name a thing they have not seen yet. Prefixed rather than the
