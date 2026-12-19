@@ -358,16 +358,19 @@ def test_a_hook_must_implement_its_slot_protocol():
 # pdb2pqr version gives other digests; those configs are skipped then, naming both versions. danuglipron-halogen is
 # planned as `--only-candidate bnz-C34-F` would (the parent and one analogue): its full plan runs a 900 s MCS per
 # analogue; the one-analogue plan takes about a minute.
+# The benzoic digests (mwe_benzoic, benzoic-rhf, benzoic-pbe) were recomputed the same way when the lock moved RDKit
+# 2026.3.6 -> 2026.9.3: their placed charges sit on the MMFF conformer, which that release moves by ~0.2 A. 7389aba's
+# src and this one give the same digest under 2026.9.3, so the plan's meaning is unchanged; only the conformer moved.
 PDB2PQR_AT_7389ABA = "pdb2pqr 3.8.0"
 DIGESTS_AT_7389ABA = {
-    "examples/mwe_benzoic.toml": "5f7df3db8c7b797ab6931b0b64ca8e201ec07a1792928f0be9bb856efe4f4aa6",
+    "examples/mwe_benzoic.toml": "b9410836401bc6f5115c25dabab676445e88ed1e54d478b402d7024e6f4fdf91",
     "examples/mwe_docking.toml": "1a841ad89f2e0f2e7abb495aa0126e562209abea7013596f58d89856a7c891c6",
     "examples/mwe_structure.toml": "bc3482ef4170810fced726a207ac434bcec15b2f59e886d922600719bf7642b2",
     "src/smeltery/prebuilt/benzoic-pbe/pipeline.toml": (
-        "6a37df69178bdfa9f9b294a3078736ab3d2fca1857de0d57f13d5f9d4938d72c"
+        "d4f8fb6b254bae6abf1f883f40aa062644c5fee0fe58ae0fd7361324c455026e"
     ),
     "src/smeltery/prebuilt/benzoic-rhf/pipeline.toml": (
-        "5f7df3db8c7b797ab6931b0b64ca8e201ec07a1792928f0be9bb856efe4f4aa6"
+        "b9410836401bc6f5115c25dabab676445e88ed1e54d478b402d7024e6f4fdf91"
     ),
     "src/smeltery/prebuilt/docking/pipeline.toml": "1a841ad89f2e0f2e7abb495aa0126e562209abea7013596f58d89856a7c891c6",
     "src/smeltery/prebuilt/structure/pipeline.toml": "bc3482ef4170810fced726a207ac434bcec15b2f59e886d922600719bf7642b2",

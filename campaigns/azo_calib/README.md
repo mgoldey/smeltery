@@ -43,10 +43,10 @@ The records here were made with ferric 0.1.0rc14, Python 3.12.3 and RDKit
 2026.9.3 on 4 cores. Use the same ferric release; a different one may shift
 energies slightly.
 
-Pin RDKit too: the lock resolves RDKit 2026.3.6, whose MMFF conformer differs
-enough that `--check` fails (0.023 eV). With `rdkit==2026.9.3` installed the check
-reproduces the stored record exactly, and on a cached PBE geometry ferric
-reproduces it to 2e-10 eV, so the MMFF conformer is the only source of drift.
+The lock resolves RDKit 2026.9.3, the release these records were made with. An older one
+moves the MMFF conformer enough that `--check` fails (2026.3.6: 0.023 eV). With 2026.9.3 the
+check reproduces the stored record exactly, and on a cached PBE geometry ferric reproduces it
+to 2e-10 eV, so the MMFF conformer is the only source of drift.
 
 The 28-heavy-atom spectra need about 8.3 GB for TDA with PCM. If ferric's default
 budget (taken from free memory) is lower, set `FERRIC_MEM_BUDGET_GB` (11 worked).

@@ -74,15 +74,15 @@ OPENBLAS_NUM_THREADS=1 uv run smeltery run examples/mwe_benzoic.toml --out out/b
 ```
 candidate  formula                paired ddE  unpaired SEM
 benzoic    C7H6O2        +0.0000 ± 0.0000 kcal/mol             -
-4-F        C7H5FO2       +1.8097 ± 0.0683 kcal/mol        1.2054
-4-Cl       C7H5ClO2      +5.0243 ± 0.1228 kcal/mol        1.1959
+4-F        C7H5FO2       +1.7913 ± 0.0628 kcal/mol        1.1634
+4-Cl       C7H5ClO2      +5.0337 ± 0.1272 kcal/mol        1.1004
 
 cut (keep=1, z=2): survivors=['4-F'] | groups: [['4-F'], ['4-Cl']]
 ```
 
 ΔΔE is each analogue's field interaction energy relative to the parent, on paired poses.
 Electron-withdrawing substituents weaken binding to the cationic pocket, so Cl ranks worse
-than F, in line with their Hammett σp values. The paired error bars are 10–17× smaller than
+than F, in line with their Hammett σp values. The paired error bars are 9–19× smaller than
 the unpaired ones. `out/benzoic/` is a self-contained run directory: the config as it was
 run, copies of every input, the run record (`run-*.json`) and a per-SCF log.
 
