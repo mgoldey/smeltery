@@ -247,3 +247,26 @@ The ordinary run record, plus `OUT/calcs.jsonl` (see [bench.md](bench.md#provena
 (`work.json`, `running.json` while the workflow is live, `stages/` until the record is written, and for a campaign job
 `job.json`, its arm and ext: the scheduling state). The danuglipron-halogen prebuilt pipeline is a worked example
 (`src/smeltery/prebuilt/danuglipron-halogen/pipeline.toml`).
+
+## The dashboard and the task worker
+
+For long work, Temporal is the system of record. smeltery keeps no process table or status
+store of its own, so a task's status, timings and exit code outlive the worker that ran it. A
+task runs at most once, because an arbitrary shell command isn't safe to re-run
+automatically. A task whose worker died is reported as failed, and resubmitting it is your
+decision. This needs the `temporal` extra and a reachable Temporal server (`SMELTERY_TEMPORAL_ADDRESS`, default
+`localhost:7233`; the dashboard's `--temporal-host`), for example `docker compose --profile temporal up -d temporal`
+(or `docker run temporalio/temporal:latest server start-dev`).
+
+```bash
+uv run --extra temporal smeltery task-worker &             # executes submitted tasks
+uv run --extra temporal smeltery dashboard out/ --port 8123 # runs, task status, task submission
+```
+
+Or configure a deployment by environment: `smeltery serve` is Bench and `smeltery worker` its worker, for
+`SMELTERY_BACKEND=local` (the default: SQLite and subprocesses, no server) or `temporal`. `docker compose --profile
+temporal up --build` starts a Temporal dev server and a worker beside Bench. Every `SMELTERY_*` variable is in the
+[environment variables table](#environment-variables).
+
+If Temporal is down, the run list still works, and task operations return 503 or raise
+`TemporalUnavailable` rather than quietly falling back.
