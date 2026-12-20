@@ -227,15 +227,15 @@ A pipeline starts in one of three ways. Names are lower case letters, digits, `-
     paired to its poses, gated by PoseBusters and MMFF strain, then ranked by RHF. Re-running needs
     the `docking` and `posebusters` extras and `pdb2pqr30` on PATH.
   - `azo-dyes`: eight azo dyes ranked by how close their absorption band lies to 520 nm, through the
-    calibrated excited-state tier (TDA-B3LYP/def2-SVP in IEF-PCM dichloromethane on a PBE/def2-SVP
-    geometry, first bright root) and its measured 31 nm floor. It has no pocket, poses or field
-    (`smeltery.excited_run`), so its run shows the ranking and no 3-D views, and its table is the
-    difference in `target_offset_nm` from the parent rather than a paired ΔΔE. Its hypothesis, stated
-    in `pipeline.toml` before the run: at a 31 nm floor the screen rejects the dyes whose band is far
-    from 520 nm (the two sulfonated quinolones) and keeps the rest as one unordered group; the lab maxima
-    agree on the two it rejects and show one kept dye 88 nm off, the miss the floor allows. The dyes are
-    in the calibration set, so it checks reproducibility, not out-of-sample accuracy. Re-running needs
-    only the base install and takes hours (eight geometry optimisations).
+    excited-state tier (TDA-B3LYP/def2-SVP in IEF-PCM dichloromethane on a PBE/def2-SVP geometry, first
+    bright root), calibrated inside the pipeline (`[calibration]`) on 27 reference dyes. It has no pocket,
+    poses or field (`smeltery.excited_run`), so its run shows the ranking, the calibration panel and no
+    3-D views, and its table is the difference in `target_offset_nm` from the parent rather than a paired
+    ΔΔE. Its hypothesis, stated in `pipeline.toml` before the calibration step existed, assumed a 31 nm
+    floor; the pipeline's own calibration measures 49 nm and fails two of its four checks, so keep = 5
+    comes out UNRANKED and the hypothesis is recorded as refuted. The dyes are in the calibration set, so
+    it checks reproducibility, not out-of-sample accuracy. Re-running needs only the base install and
+    takes hours (35 geometry optimisations); from the stage store it takes seconds.
   - `danuglipron-halogen`: the danuglipron halogen campaign as a pipeline: 12 F/Cl/CH3 analogues of
     danuglipron at four aromatic sites, paired to poses from a bound conformer (`[bound_pose]`, the
     cryo-EM conformer plus seeded jitters) in the 7LCJ pocket, ranked by field-interaction RHF/STO-3G,

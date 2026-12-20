@@ -40,4 +40,40 @@ Refuted if any numbered item fails. Each is reported as held or failed below, wi
 
 ## Results
 
-(Filled in after the runs.)
+### B3LYP, all 27 dyes (2026-12-20)
+
+Run record: `src/smeltery/prebuilt/azo-dyes/run/run-2061e556bebb.json` (the azo-dyes example, rebuilt from the
+same stage store). Shift **-0.04 nm**; MAE 47.3 nm before and after the shift; leave-one-out floor **49.1 nm**;
+slope of lab against computed 0.60 (95 % interval 0.15 to 1.04).
+
+| Check | Value | Result |
+|---|---|---|
+| `constant_shift` | slope 0.60, interval 0.15 to 1.04 | PASS |
+| `loo_stability` | 6.8 nm (pyridinium phenolate) | FAIL |
+| `per_class` | aminoazobenzene -37.2 nm, charged styryl +95.7 nm | FAIL |
+| `coverage` | 27 dyes | PASS |
+
+Class mean residuals (lab minus computed, after the shift): aminoazobenzene -37.2 (8), azo-quinolone +16.6 (3),
+bodipy +125.2 (1, not checked), charged styryl +95.7 (3), neutral styryl -15.5 (8), other -10.1 (4).
+
+1. **Failed.** The shift is -0.04 nm, not between +5 and +30 nm. The 16 dyes seen beforehand gave +15.4 nm; the 8
+   aminoazobenzenes, which B3LYP puts too red (mean -37 nm), cancel it. The four piperidinyl azo dyes are the
+   largest part of that: -63 to -84 nm each, while the four julolidinyl ones are within -21 to +37 nm.
+2. **Failed.** The charged styryls are flagged as predicted, but so are the aminoazobenzenes; only the
+   azo-quinolones pass.
+3. **Held.** `loo_stability` fails at 6.8 nm, and the dye that moves the shift most is the pyridinium phenolate
+   (176 nm off).
+4. **Held.** The floor is 49.1 nm, larger than the 31 nm azo-only floor.
+5. **Failed.** The 11 azo dyes have an MAE of 42.8 nm after the shift, not below 31 nm. The aminoazobenzene class
+   is what makes it so.
+
+Three of the five B3LYP items failed, so the expectation is refuted. What the checks say about the screen: a single
+constant over these six classes is not a usable correction for this method (the shift is zero and the floor is
+49 nm), and the azo class the candidates belong to is itself biased by -37 nm. In the azo-dyes example this makes
+keep = 5 UNRANKED (the +44 nm sulfo-quinolone now ties with the parent) and adds 37 nm of uncertainty to the five
+candidates nearest an aminoazobenzene; its pipeline.toml hypothesis, written for the 31 nm floor, is recorded as
+refuted.
+
+### CAM-B3LYP rescore
+
+(Items 6 and 7: filled in when `campaigns/azo_al/calibrated_loop.sh` finishes.)
