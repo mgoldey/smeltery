@@ -41,7 +41,8 @@ export function VerdictBanner({ runId, floorStatement = true }: { runId: string;
   if (!v.data) return <div className="verdict" aria-busy="true" />;
   const { state, missing, floor } = v.data;
   const unit = d.data?.unit ?? "";
-  const floorText = floor === null ? "" : `${floor} ${unit}`.trim();
+  // four significant figures: a measured floor (49.12944837709955) is not known to fifteen
+  const floorText = floor === null ? "" : `${Number(floor.toPrecision(4))} ${unit}`.trim();
   const statement =
     floorStatement && d.data?.floor_statement ? (
       <p className="verdict-floor" data-testid="verdict-floor-statement">

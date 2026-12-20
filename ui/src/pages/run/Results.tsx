@@ -36,6 +36,8 @@ export function Results() {
   const detail = useQuery({ ...runQuery(runId), enabled: ok });
   const sizes = groupSizes(table.data?.rows ?? []);
   const delta = deltaLabel(table.data?.quantity);
+  // an absorption screen computes conformers of each molecule on its own; every other run docks poses in a site
+  const member = detail.data?.makes_poses === false ? "conformer" : "pose";
 
   return (
     <div className="body">
@@ -85,7 +87,7 @@ export function Results() {
                     <th className="num">Mean ({table.data.unit})</th>
                     <th className="num">SEM</th>
                     <th className="num">Interval</th>
-                    <th className="num">Poses</th>
+                    <th className="num">{member === "conformer" ? "Conformers" : "Poses"}</th>
                     <th>Group</th>
                     <th>Cut</th>
                   </tr>
@@ -144,30 +146,39 @@ export function Results() {
             <p className="lede">The funnel's own test for each pair, at the same z and floor as the cut.</p>
             {matrix.isError ? <p className="empty-state">The pair matrix could not be drawn: {matrix.error.message}</p> : null}
             {matrix.data && table.data.rows.length ? <PlotlyFigure figure={matrix.data} name="matrix" /> : null}
-            <h2>Per-pose pairs</h2>
+            <h2>Per-{member} pairs</h2>
             <div className="controls" role="group" aria-label="Per-pose view">
               <button type="button" aria-pressed={pairs} onClick={() => setPairs(true)}>
                 Paired lines
               </button>
               <button type="button" aria-pressed={!pairs} onClick={() => setPairs(false)}>
-                Values per pose
+                Values per {member}
               </button>
             </div>
             {pairs ? (
               <>
-                <p className="lede">Each line joins an analogue's pose to the parent's pose with the same index; pairing is why the paired SEM is small.</p>
+                <p className="lede">
+                  {member === "conformer"
+                    ? "Each line joins the parent's band to an analogue's band, conformer by conformer. Conformers are computed on their own, not built on the parent's, so nothing is cancelled by pairing them."
+                    : "Each line joins an analogue's pose to the parent's pose with the same index; pairing is why the paired SEM is small."}
+                </p>
                 {perPose.isError ? <p className="empty-state">{perPose.error.message}</p> : null}
                 {perPose.data && table.data.rows.length ? <PlotlyFigure figure={perPose.data} name="per_pose" /> : null}
               </>
             ) : (
               <>
-                <p className="lede">The parent's and each analogue's own value at every pose, before pairing.</p>
+                <p className="lede">The parent&apos;s and each analogue&apos;s own value at every {member}, before pairing.</p>
                 {perPoseValues.isError ? <p className="empty-state">{perPoseValues.error.message}</p> : null}
                 {perPoseValues.data && table.data.rows.length ? <PlotlyFigure figure={perPoseValues.data} name="per_pose_values" /> : null}
               </>
             )}
             {rows.isError && !(pairs ? perPose.isError : perPoseValues.isError) ? <p className="empty-state">{rows.error.message}</p> : null}
-            {rows.data ? <PerPoseTable rows={rows.data} unit={table.data.unit} fileName={`per_pose_${runId}.csv`} /> : null}
+            {rows.data ? <PerPoseTable
+                rows={rows.data}
+                unit={table.data.unit}
+                fileName={`per_pose_${runId}.csv`}
+                words={member === "conformer" ? { member, quantity: table.data.quantity ?? "value" } : undefined}
+              /> : null}
           </>
         ) : null}
       </main>
