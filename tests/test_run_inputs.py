@@ -50,6 +50,7 @@ def test_the_input_paths_are_the_ones_the_run_reads():
         ("structure", "spec"),
         ("pocket", "file"),
         ("docking", "receptor"),
+        ("calibration", "reference"),
         ("baseline", "labels"),
         ("baseline", "mmgbsa_file"),
         ("bound_pose", "file"),

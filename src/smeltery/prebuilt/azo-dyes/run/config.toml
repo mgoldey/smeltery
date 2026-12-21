@@ -14,14 +14,6 @@
 #   What it is worth: these eight dyes are among the 13 the floor was measured on, so this is a reproducibility
 #   check of the calibrated screen as a `smeltery run` pipeline, not an out-of-sample test of it.
 #
-# OUTCOME (2026-12-20, after the [calibration] step below was added): REFUTED. The hypothesis assumed the 31 nm
-#   floor measured on 13 azo dyes; this pipeline now measures its own floor on 27 reference dyes across six
-#   chromophore classes, and that floor is 49 nm (shift -0.04 nm, leave-one-out error 49.1 nm). At 49 nm the
-#   +44 nm sulfo-quinolone (sulfo-quin-meo) ties with the parent, so keep = 5 comes out UNRANKED; only the
-#   +123 nm sulfo-quinolone is rejected. Two checks fail: loo_stability (the pyridinium phenolate moves the shift
-#   by 6.8 nm) and per_class (the aminoazobenzenes, -37 nm, and the charged styryls, +96 nm, are off the common
-#   shift), so five candidates carry an extra 37 nm of uncertainty. campaigns/azo_calib/CALIBRATION.md has the rest.
-#
 # The method: TDA-B3LYP/def2-SVP in IEF-PCM dichloromethane on one PBE/def2-SVP-optimised geometry per dye, the
 # first bright root (f >= 0.1) as the band (docs/tiers/excited_states.md). Each dye is ranked by
 # |lambda_max - 520 nm| relative to the parent: lower is better, the parent is 0. These eight are the calibration

@@ -45,7 +45,7 @@ def test_the_route_lists_every_prebuilt_with_their_three_lines_and_the_example_v
         three = (PREBUILT / n / "about.md").read_text().strip().splitlines()
         assert [by[n]["about"], by[n]["needs"], by[n]["teaches"]] == three
     assert {n: by[n]["verdict"]["state"] for n in NAMES} == {
-        "azo-dyes": "RESOLVED",  # keep=5 is the one group the 31 nm floor leaves
+        "azo-dyes": "UNRANKED",  # its own calibration measures a 49 nm floor, so six dyes tie across keep=5
         "benzoic-pbe": "RESOLVED",
         "benzoic-rhf": "RESOLVED",
         "danuglipron-halogen": "UNRANKED",  # the record: keep=3 falls inside an unresolved group

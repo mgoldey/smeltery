@@ -27,6 +27,7 @@ pytest.importorskip("attestation_schema", reason="campaign jobs need attestation
 import fake_ferric  # noqa: E402
 
 from smeltery import jobs  # noqa: E402
+from smeltery.cli import build_plan, load_config  # noqa: E402
 from smeltery.mcp import screening, targets  # noqa: E402
 from smeltery.mcp.server import ToolContext, build_server  # noqa: E402
 from smeltery.settings import resolve  # noqa: E402
@@ -122,6 +123,18 @@ def finished(tmp_path_factory):
         os.environ.pop("FAKE_FERRIC", None)
 
 
+@pytest.fixture(scope="module")
+def kept_poses(finished):
+    """Poses per candidate that the screen's own plan keeps after its gates, for LIGANDS in TARGET.
+
+    Counted, not written down: the embedded geometries, and so which poses the field-clash gate drops, change between
+    RDKit releases (2026.3.6 drops 1 of 6, 2026.9.3 none). tests/test_field_clash.py covers the dropping itself."""
+    _s, handle, _status = finished
+    counts = {len(c.poses) for c in build_plan(load_config(Path(handle) / "config.toml")).candidates}
+    assert len(counts) == 1 and min(counts) > 0, counts
+    return counts.pop()
+
+
 # ---- the surface -------------------------------------------------------------------------------------------
 
 
@@ -166,7 +179,7 @@ def test_polling_a_screen_to_completion_reports_every_stage(finished):
     assert "3 of 3 kept" in stages["poses"]["note"]
 
 
-def test_a_running_screen_reports_the_calculations_it_has_planned_and_finished(server, tmp_path, fake):
+def test_a_running_screen_reports_the_calculations_it_has_planned_and_finished(server, tmp_path, fake, kept_poses):
     (fake / "cfg.json").write_text(json.dumps({"rules": {"octanol pose 2|field": "hang"}, "dir": str(fake)}))
     out = server.call("screen_candidates", target=_target(tmp_path), ligand_set=LIGANDS, keep=1)
     deadline = time.monotonic() + 300
@@ -174,8 +187,7 @@ def test_a_running_screen_reports_the_calculations_it_has_planned_and_finished(s
         status = server.call("run_status", handle=out["handle"])
         measurement = next((t for t in status["tiers"] if t["stage"] == "measurement"), None)
         if measurement is not None and measurement["total"]:
-            # 3 candidates x 5 poses x (vacuum + field): G10 drops 1 of 6 docked poses
-            assert measurement["total"] == 30
+            assert measurement["total"] == 3 * kept_poses * 2  # candidates x poses x (vacuum + field)
             assert 0 <= measurement["done"] <= measurement["total"]
             assert measurement["unit"] == "SCF legs"
             break
@@ -185,12 +197,12 @@ def test_a_running_screen_reports_the_calculations_it_has_planned_and_finished(s
     server.backend.cancel(jobs.handle_in(out["handle"]))
 
 
-def test_explain_drop_reads_the_dropped_candidate_its_threshold_and_its_floor(finished):
+def test_explain_drop_reads_the_dropped_candidate_its_threshold_and_its_floor(finished, kept_poses):
     s, handle, _status = finished
     dropped = s.call("explain_drop", candidate="propanol", handle=handle)
     assert dropped["verdict"] == "dropped" and dropped["stage"] == "cut"
     assert dropped["candidate"] == "propanol" and dropped["quantity"] == "dE_int"
-    assert dropped["unit"] == "kcal/mol" and dropped["n_poses"] == 5
+    assert dropped["unit"] == "kcal/mol" and dropped["n_poses"] == kept_poses
     assert dropped["compared_with"] == "octanol"
     assert dropped["separation"] is not None and dropped["separation_needed"] is not None
     assert dropped["separation"] > dropped["separation_needed"]  # resolved, which is why it could be dropped
@@ -240,16 +252,17 @@ def _unpriceable(monkeypatch):
     monkeypatch.setattr(tiers, "rhf_calibration", lambda: other)
 
 
-def test_an_unpriceable_configuration_says_so_instead_of_inventing_a_number(server, tmp_path, monkeypatch):
+def test_an_unpriceable_configuration_says_so_instead_of_inventing_a_number(server, tmp_path, monkeypatch, kept_poses):
     """Settings the cost model does not cover give `cpu_hours` null and a basis saying why, never a number."""
     _unpriceable(monkeypatch)
     out = server.call("estimate_cost", target=_target(tmp_path), ligand_set=LIGANDS)
     assert out["cost"]["cpu_hours"] is None
     assert "unmeasured" in out["cost"]["cpu_hours_basis"]
-    assert out["cost"]["candidates"] == 3 and out["cost"]["scf_legs"] == 30  # the countable parts are still counted
+    # the countable parts are still counted
+    assert out["cost"]["candidates"] == 3 and out["cost"]["scf_legs"] == 3 * kept_poses * 2
 
 
-def test_a_dry_run_returns_the_plan_and_submits_nothing(server, tmp_path):
+def test_a_dry_run_returns_the_plan_and_submits_nothing(server, tmp_path, kept_poses):
     out = server.call(
         "screen_candidates",
         target=_target(tmp_path),
@@ -260,7 +273,7 @@ def test_a_dry_run_returns_the_plan_and_submits_nothing(server, tmp_path):
     )
     assert out["submitted"] is False
     assert (out["handle"], out["job_id"], out["state"]) == (None, None, None)
-    assert out["plan"]["cost"]["scf_legs"] == 30  # 6 docked poses, one dropped by the field-clash gate
+    assert out["plan"]["cost"]["scf_legs"] == 3 * kept_poses * 2  # the poses left after the field-clash gate
     assert "Nothing was submitted" in out["note"]
     assert not (tmp_path / "r").exists()
 
