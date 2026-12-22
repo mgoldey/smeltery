@@ -92,9 +92,10 @@ calibration and the rescore, and what came of it, is `campaigns/azo_calib/CALIBR
 | loop's best pick, from 520 nm | 131.9 nm | 76.2 nm |
 | parent, from 520 nm | 20.2 nm | 11.3 nm |
 
-The better method calibrated better, and the loop found nothing better than the parent. Its four picks are all
-BODIPY-type, a family with one reference dye, which is still 67 nm too blue after the CAM-B3LYP shift: read them as
-untested, not as ruled out. A reference set should cover the families a loop can reach.
+The better method calibrated better, and by either one the loop found nothing better than the parent. The lab disagrees:
+its four picks are all BODIPY-type, a family with one reference dye, and the shifted bands put them 60 to 77 nm too
+blue. Measured, the best pick is 9 nm from 520 nm and the parent 14 nm. One shift cannot serve families with different
+errors, so read the per-class residuals before trusting a comparison between families.
 
 The band is the first root with f >= 0.1, so a dye whose lowest root sits near that threshold can be read from
 different roots by two methods. At least two of the 27 reference dyes were. When a dye moves the opposite way to the others,

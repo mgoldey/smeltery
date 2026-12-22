@@ -109,8 +109,22 @@ The calibrated loop (2 iterations of 4, expected improvement) did not improve on
 | `c001-1` | 428.0 | 92.0 |
 
 All four picks are BODIPY-type, and the one BODIPY reference is still 67 nm too blue after the shift. If the picks
-share that error, `c001-3` lies near 511 nm, level with the parent. One dye cannot show that they do, so the picks are
-neither supported nor ruled out. BODIPY dyes with lab bands belong in the reference set before this loop is run again.
+share that error, `c001-3` lies near 511 nm, level with the parent.
+
+The pool is a set of measured dyes, so the lab can settle it (looked up 2026-12-22, after the rescore; dichloromethane,
+`joung_rev03.csv`):
+
+| Dye | Lab band (nm) | From 520 nm (nm) | CAM-B3LYP after the shift, minus lab (nm) |
+|---|---|---|---|
+| parent, `meo-btz-nme2` | 506 | 14 | +3 |
+| `c001-3` | 506 | 14 | -62 |
+| `c001-2` | 511 | 9 | -77 |
+| `c000-3` | 498 | 22 | -67 |
+| `c001-1` | 488 | 32 | -60 |
+
+So the loop did find a dye slightly closer to the target than the parent (`c001-2`, by 5 nm) and another level with it,
+and the calibrated screen could not see it: it puts all four picks 60 to 77 nm too blue. The error is the calibration's,
+one shift for every dye class, not the loop's.
 
 ### How far the band rule matters (exploratory, after the results were seen)
 
@@ -139,5 +153,27 @@ methods from the stored roots under other rules:
 - The parent stays ahead of the picks for every threshold on the first root, but **not** with the brightest root. The
   parent's brightest root is its second (378 nm, f = 1.35; the first is 466 nm, f = 0.51), which puts it 73 nm from the
   target and `c001-3` 50 nm. So "no pick beats the parent" depends on reading the first bright root as the measured band.
+  The parent's lab band (506 nm) agrees with its first root after the shift (509 nm), not its brightest (447 nm).
 
 The recorded results keep the pre-registered rule.
+
+## Adding BODIPY reference dyes: pre-registered expectation (written 2026-12-22, before the run)
+
+One BODIPY dye was the whole class. `bodipy_references.csv` adds seven, making 8, as many as the two largest classes.
+Chosen by structure from the same database, without computing them: a single dipyrrin-BF2 core with no fused ring, no
+third pyrrole and no Cl, Br or I; measured in dichloromethane; at most 24 heavy atoms (the pool's memory cap); not
+proposed by the loop, so no pick calibrates itself. That leaves these seven. Their lab bands (498 to 537 nm) were seen
+while choosing. Both methods are run on all 34 dyes, nothing else changed.
+
+Already known: lab minus computed (no shift) is +125 nm for the one BODIPY reference by B3LYP and +110 nm by
+CAM-B3LYP, and +110 to +131 nm (B3LYP) and +103 to +120 nm (CAM-B3LYP) for the loop's BODIPYs.
+
+8. All seven are too blue before any shift, by 90 to 150 nm with B3LYP and 80 to 140 nm with CAM-B3LYP.
+9. `per_class` flags bodipy under both methods.
+10. The common shift rises, to between +15 and +35 nm (B3LYP) and between +50 and +65 nm (CAM-B3LYP), and the
+    aminoazobenzene residual becomes more negative than -37 nm (B3LYP). Adding a class with its own offset makes one
+    common shift worse for the azo dyes.
+11. With the common CAM-B3LYP shift the four picks still rank behind the parent. Shifting them instead by the mean
+    lab-minus-computed of the 8 BODIPY references brings their mean absolute error against the lab below 15 nm.
+
+If 9 to 11 hold, more reference dyes are not enough: the correction has to be fitted per class.

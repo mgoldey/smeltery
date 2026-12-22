@@ -1,0 +1,10 @@
+# Seven BODIPY dyes to add to the azo-dyes reference.csv (same columns, same source database). How they were chosen,
+# and what was expected of them: CALIBRATION.md, "Adding BODIPY reference dyes".
+name,smiles,lambda_max_nm,class,measured_in,source
+bodipy-meso-me,CC1=C2C=CC=[N+]2[B-](F)(F)n2cccc21,499,bodipy,dichloromethane,10.1007/s10895-019-02349-5
+bodipy-dimethyl,CC1=C2C=CC(C)=[N+]2[B-](F)(F)n2cccc21,498,bodipy,dichloromethane,10.1007/s10895-019-02349-5
+bodipy-ph,F[B-]1(F)n2cccc2C(c2ccccc2)=C2C=CC=[N+]21,500,bodipy,dichloromethane,10.1021/acs.joc.9b00020
+bodipy-ph-ome,COc1ccc2n1[B-](F)(F)[N+]1=CC=CC1=C2c1ccccc1,499,bodipy,dichloromethane,10.1016/j.dyepig.2018.01.043
+bodipy-hexaalkyl,CCC1=C(C)C2=C(C)c3c(C)c(CC)c(C)n3[B-](F)(F)[N+]2=C1C,520,bodipy,dichloromethane,10.1039/c4cs00030g
+bodipy-ph-tetrame,CC1=CC(C)=[N+]2C1=C(c1ccccc1)c1c(C)cc(C)n1[B-]2(F)F,501,bodipy,dichloromethane,10.1007/s10895-019-02349-5
+bodipy-ph-spr,CCCSc1ccc2n1[B-](F)(F)[N+]1=CC=CC1=C2c1ccccc1,537,bodipy,dichloromethane,10.1016/j.dyepig.2018.01.043
