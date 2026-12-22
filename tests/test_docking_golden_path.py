@@ -36,11 +36,17 @@ pytestmark = [
 
 DATA = Path(__file__).parent / "data"
 
+#: The pocket is a toy with little room: most seeds dock ethanol where the propanol or butanol grown from it hits the
+#: protein, and the gates refuse that (correctly). With RDKit 2026.9.3, 6 is the one seed of 1-13 whose poses pass every
+#: gate here and in test_docking_cli.py and test_docking_structure_cli.py. If an RDKit upgrade changes the embedding
+#: and these tests start being refused, look for another seed; do not loosen a gate.
+SEED = 6
+
 DOCKING = f"""[docking]
 receptor = "{DATA / "pocket_pep5.pdbqt"}"
 box_center = [0.4, -0.1, -0.1]
 box_size = [22.0, 16.0, 16.0]
-seeds = [7]
+seeds = [{SEED}]
 exhaustiveness = 4
 n_poses = 3
 """

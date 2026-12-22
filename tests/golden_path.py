@@ -378,7 +378,8 @@ def check_g1(ctx: Ctx) -> None:
     """G1 pose validity: unrelaxed analogue poses fail PoseBusters at the junction -> exit 3, stage named."""
     text = config(relax=False, gates=gates_block(forcefield=False, xtb=False))
     r = ctx.cli(text, "--plan")
-    _refused(r, 3, "stage 'posebusters' failed", "propanol", what="G1")
+    # which analogue fails depends on the RDKit version's embedding, so only the refusal itself is required
+    _refused(r, 3, "stage 'posebusters' failed", "refusing to run a quantum tier", what="G1")
     r = ctx.cli(config(relax=True, gates=gates_block(forcefield=False, xtb=False)), "--plan")  # the control
     assert r.returncode == 0, f"G1 control (relaxed poses) must pass{_out(r)}"
 

@@ -3,12 +3,18 @@ optimized geometry the excited-state tiers share through the stage store (`excit
 
 from __future__ import annotations
 
+import sys
+
 import numpy as np
 import pytest
 
 from smeltery import code_trace, excited_run, reuse
 from smeltery.excited import ExcitedStates, Spectrum, boltzmann_weights
 from smeltery.model import Candidate, Pose
+
+#: Python 3.11 has no `sys.monitoring`, so `trace()` returns every source file there (never a partial set): what ran is
+#: still in the manifest, but nothing is left out of it.
+PRECISE = hasattr(sys, "monitoring")
 
 
 @pytest.fixture(autouse=True)
@@ -24,7 +30,7 @@ def test_a_trace_names_the_files_that_ran_and_what_they_import():
     m = code_trace.manifest(ran)
     assert "excited.py" in m  # ran
     assert "excited_methods.py" in m and "model.py" in m  # imported by name from excited.py
-    assert "cli.py" not in m and "al.py" not in m  # neither ran nor imported by what ran
+    assert ("cli.py" in m, "al.py" in m) == (not PRECISE, not PRECISE)  # neither ran nor imported by what ran
     assert code_trace.matches(m)
     assert not code_trace.matches({**m, "excited.py": "0" * 64})
 
@@ -57,7 +63,7 @@ def test_an_item_is_reused_while_the_code_it_ran_is_unchanged(tmp_path):
     again = reuse.RunStages(None, store).measure_item("s", "a", "up", {"k": 1}, compute)
     assert first == again and len(calls) == 1
     (entry,) = list(store.entries("s"))
-    assert "excited.py" in entry.code and "cli.py" not in entry.code
+    assert "excited.py" in entry.code and ("cli.py" in entry.code) is not PRECISE
 
 
 def test_an_item_made_by_other_code_is_kept_but_not_reused(tmp_path):

@@ -80,8 +80,10 @@ test("HPC-002: a task over its memory limit is marked OOM and says how much it u
 
 test("B03: a second launched run waits as queued, and cancelling it means it never starts", async ({ page }) => {
   // A launchable pipeline: the starting one has no pocket charge, which blocks Run (see launch.spec.ts).
+  // The distance is this test's own: launched runs share a stage store, so a pipeline another test has already run
+  // would finish at once instead of holding the queue.
   const { name } = await newPipeline(page, (t) =>
-    `${t}\n[[pocket.site]]\nq = 1.0\natom = 3\nfrom_atom = 4\ndistance = 3.0\n`,
+    `${t}\n[[pocket.site]]\nq = 1.0\natom = 3\nfrom_atom = 4\ndistance = 3.17\n`,
   );
   await page.goto("/bench");
   // Two launches into different OUT folders. The queue runs one launched run at a time, so the second waits.

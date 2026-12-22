@@ -49,7 +49,7 @@ relax_unmapped = true
 receptor = "{RECEPTOR}"
 box_center = [0.4, -0.1, -0.1]
 box_size = [22.0, 16.0, 16.0]
-seeds = [7]
+seeds = [6]  # see SEED in test_docking_golden_path.py
 exhaustiveness = 4
 n_poses = 3
 
@@ -130,7 +130,7 @@ def test_changing_a_docking_knob_changes_the_digest_and_a_rerun_reproduces_it(tm
     base = digest(CONFIG)
     assert digest(CONFIG) == base
     assert digest(CONFIG.replace("exhaustiveness = 4", "exhaustiveness = 8")) != base
-    assert digest(CONFIG.replace("seeds = [7]", "seeds = [8]")) != base
+    assert digest(CONFIG.replace("seeds = [6]", "seeds = [8]")) != base
     assert digest(CONFIG.replace("box_size = [22.0, 16.0, 16.0]", "box_size = [20.0, 16.0, 16.0]")) != base
 
 
