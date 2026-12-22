@@ -14,6 +14,10 @@ when two of them are within each other's uncertainty. It is for computational ch
 a ranking they can defend, and for the bench chemists who read the result. It runs on the
 [ferric](https://github.com/mgoldey/ferric) quantum-chemistry engine.
 
+It is the middle layer of a three-repository stack: [ferric](https://github.com/mgoldey/ferric)
+computes, smeltery applies it to screening, and [attestation](https://github.com/mgoldey/attestation)
+checks what was run, reading the run record smeltery writes. See the [stack overview](docs/stack.md).
+
 ![Bench's Results page for a run whose cut cannot separate its candidates: a paired ddE forest plot with tie groups, and the verdict "Does not resolve"](docs/img/bench-results.png)
 
 *Bench's Results page on a small fixture run. The verdict is "Does not resolve": 4-Cl and 4-Br
@@ -50,10 +54,6 @@ git clone https://github.com/mgoldey/smeltery && cd smeltery
 uv sync --extra dev
 ```
 
-Contributing: `uv run pre-commit install` activates the local gate (ruff format and check, ty, `uv lock --check`
-on every commit; the full pytest suite on `git push`). `uv run pre-commit run --all-files` runs the commit-time hooks
-by hand, and CI runs the same ones in its `pre-commit` job.
-
 **1. Check the install (about 1 s, no SCF).** `--plan` builds the poses and the pocket and
 estimates the cost. It runs no quantum chemistry.
 
@@ -86,48 +86,25 @@ than F, in line with their Hammett σp values. The paired error bars are 9–19�
 the unpaired ones. `out/benzoic/` is a self-contained run directory: the config as it was
 run, copies of every input, the run record (`run-*.json`) and a per-SCF log.
 
-**3. Look at it in a GUI (optional).** There are two. Both open in your browser.
+**3. Look at it in a GUI (optional).** Both open in your browser.
 
-- **`smeltery gui`** opens one run in a Marimo app with five tabs:
-  - **Results**: the ΔΔE forest plot with tie groups and the cut, plus per-pose lines.
-  - **Grid**: candidates, where you record keep/drop decisions with a reason.
-  - **Pose**: each analogue pose overlaid on the parent's in Mol\*, with the receptor and
-    the field charges.
-  - **Compare**: runs side by side, per key.
-  - **Pipeline**: a config builder.
-
-  It needs only the `gui` extra, with no Node or build step. The browser does load Mol\* and
-  RDKit.js from CDNs.
+- **`smeltery gui`** opens one run in a Marimo app: the ΔΔE forest plot with tie groups, a grid
+  for keep/drop decisions, each analogue pose overlaid on the parent's in Mol\*, side-by-side
+  runs, and a config builder. It needs only the `gui` extra. More in [docs/gui.md](docs/gui.md).
 
   ```bash
   uv run --extra gui smeltery gui out/benzoic
   ```
 
-  To look at it before running anything, open a finished run that ships with the repo:
-  `uv run --extra gui smeltery gui src/smeltery/prebuilt/benzoic-rhf/run`. Recording a
-  decision there writes into the source tree, so copy the run elsewhere if you want to
-  record decisions.
-
-  Add `--no-browser` to only print the URL, for example on a remote machine with a forwarded
-  port. Add `--desktop` (needs the `desktop` extra) to get a native window instead of a tab.
-  More in [docs/gui.md](docs/gui.md).
-
 - **`smeltery bench`** is a workspace for every run under a directory, and the place to build a
-  pipeline from nothing. It opens on **Start here**, which offers three ways to start: copy one of
-  six working pipelines (each with a finished example run), start from your own parent and
-  analogues, or continue from a run you already have. From there you edit each step, choose a PDB
-  from your computer for the active site, see what an edit will cost, and run it. In a source
-  checkout you have to build its UI once first, which needs Node:
+  pipeline from nothing: copy one of six working pipelines, start from your own parent and
+  analogues, choose a PDB for the active site, see what an edit will cost, and run it. In a
+  source checkout, build its UI once first (needs Node). More in [docs/bench.md](docs/bench.md).
 
   ```bash
   (cd ui && npm ci && npm run build)
-  uv run --extra bench smeltery bench out --open
+  mkdir work && uv run --extra bench smeltery bench work --open
   ```
-
-  It works on an empty directory, so this is where to start when you have no runs yet:
-  `mkdir work && uv run --extra bench smeltery bench work --open`.
-  To see finished work without running anything: `uv run --extra bench smeltery bench --demo --open`
-  seeds your per-user Bench directory with all six pipelines and opens a finished run.
 
 **4. Start your own pipeline.** A pipeline is one `pipeline.toml` plus the files it reads. Start from
 one that works and change it; `smeltery new` copies it (comments kept) and checks the result.
@@ -153,7 +130,8 @@ The common failures (ferric compiling or missing wheels, `smeltery bench` exitin
 not finding a run, thrashing SCFs, exit codes 0/2/3/4 and `--force`) are in
 [docs/troubleshooting.md](docs/troubleshooting.md), with the messages as the code prints them.
 
-Running the tests and the other checks is covered in [AGENTS.md](AGENTS.md).
+Contributing: `uv run pre-commit install` activates the local gate, and [AGENTS.md](AGENTS.md) covers the
+tests and the other checks.
 
 ## What it does differently
 
@@ -166,6 +144,9 @@ Running the tests and the other checks is covered in [AGENTS.md](AGENTS.md).
   cut reports a tie, or "unranked", instead of an order.
 - **Records provenance.** Every run writes a JSON record with the exact ferric commit, the
   settings and an input digest.
+- **Lets a model choose, not decide.** `smeltery al run` closes an active-learning loop: an external
+  model proposes the next batch, smeltery scores it through the same funnel, and the scores with
+  their uncertainty go back to the model ([docs/active-learning.md](docs/active-learning.md)).
 
 ## How it works
 
@@ -185,51 +166,8 @@ Optional gates (parity, PoseBusters, MMFF strain) either pass every candidate or
 only the paired-ΔΔE cut removes candidates. See [docs/tiers/index.md](docs/tiers/index.md) for
 each tier, [docs/tiers/paired_poses.md](docs/tiers/paired_poses.md) for the pairing, and
 [docs/worked-example.md](docs/worked-example.md) for one pipeline from its config to its numbers.
-
-## Architecture
-
-Bench is a FastAPI backend in `src/smeltery/bench/` with a React and TypeScript frontend in
-`ui/`. The backend is ports and adapters: routes call use cases, use cases and routes depend on
-port protocols, and `app.py` is the one place that picks concrete adapters. The frontend talks
-to the backend only through a client generated from the backend's OpenAPI schema
-(`npm run gen:api`), so a changed route is a type error in the UI rather than a runtime surprise.
-
-```mermaid
-flowchart LR
-  subgraph UI["ui/ (React + TypeScript)"]
-    pages["pages/"] --> client["openapi-fetch client<br/>api/schema.d.ts, generated"]
-  end
-  subgraph Backend["src/smeltery/bench/ (FastAPI)"]
-    api["api/<br/>runs, pipelines, work, ..."] --> usecases["use_cases/<br/>launch_run, record_decision, ..."]
-    api --> ports["ports/<br/>Protocols"]
-    usecases --> ports
-    adapters["adapters/"] -. implements .-> ports
-    app["app.py<br/>composition root"] -. injects .-> adapters
-  end
-  client -- "HTTP / JSON" --> api
-  adapters --> fs[("run and pipeline files<br/>under ROOT")]
-  adapters --> sql[("sqlite<br/>comments, projects, tasks")]
-  adapters --> sup["task_supervisor.py<br/>one process per task"]
-  sup --> proc["smeltery run"]
-  sup -- "exit code, heartbeat, peak RSS" --> sql
-```
-
-- **`api/`** holds the routers (`runs`, `pipelines`, `work`, `lineage`, `methods`, `prebuilt`,
-  `ligands`, `active_site`, `notebook`). They read the injected ports from `app.state`.
-- **`use_cases/`** holds one module per operation, such as `launch_run`, `record_decision`,
-  `compare_arms`, `publish_report` and `seed_demo`.
-- **`ports/`** holds the protocols: `RunStore`, `PipelineStore`, `TaskQueue`, `CommentStore`,
-  `ProjectStore`, `ArtifactStore`, `StructureSource`, `MethodDefaults`, `Identity` and `Clock`.
-- **`adapters/`** implements them. Runs, pipelines and artefacts are files under ROOT; comments,
-  projects and the task table are sqlite (`comments.sqlite`, `projects.sqlite`, `tasks.sqlite`).
-  `SubprocessTaskQueue` hands each launch to a `task_supervisor.py` process, which owns the
-  `smeltery run` child, reaps its exit code and writes status, heartbeat and peak RSS to sqlite
-  itself. That is what makes a job's fate survive restarting the API: the server only reads the
-  table and signals, so a queued run still starts, and a finished one is still recorded as
-  finished, if Bench is restarted mid-flight. `TemporalTaskQueue` is the alternative backed by
-  Temporal.
-
-Tests can build the app with fakes for any port (`tests/bench/fakes.py`).
+Configs that add DFT, docking or a prepared target one section at a time are in
+[docs/configs.md](docs/configs.md).
 
 ## Use it from Claude
 
@@ -253,91 +191,25 @@ smeltery and [attestation](https://github.com/mgoldey/attestation) together, so 
 | Start a pipeline from another, change it, calibrate it, chain it into active learning and a rescore | [docs/pipelines.md](docs/pipelines.md) |
 | See what each tier computes, costs and may claim | [docs/tiers/index.md](docs/tiers/index.md) |
 | Use the Bench web app | [docs/bench.md](docs/bench.md) |
+| See how Bench is built (ports and adapters, the task supervisor) | [docs/architecture.md](docs/architecture.md) |
 | See who Bench is for and the path each person takes | [docs/user-flows.md](docs/user-flows.md) |
 | Use the Marimo GUI | [docs/gui.md](docs/gui.md) |
 | Export runs as Parquet or Arrow | [docs/dataset-export.md](docs/dataset-export.md) |
 | Plug in structure, docking, scoring or potential providers | [docs/providers.md](docs/providers.md) |
-| Run long work under Temporal | [docs/temporal-runs.md](docs/temporal-runs.md) |
+| Add DFT, docking or a target from a PDB id to a config | [docs/configs.md](docs/configs.md) |
+| Run long work under Temporal, with the task dashboard | [docs/temporal-runs.md](docs/temporal-runs.md) |
 | Submit a run and come back for it (`smeltery submit/status/cancel/result`) | [docs/jobs.md](docs/jobs.md) |
 | Drive a screen from an agent (MCP: `smeltery mcp`) | [docs/mcp.md](docs/mcp.md) |
 | Wire smeltery and attestation into Claude Code or Desktop | [docs/mcp.md](docs/mcp.md#install-with-uvx-or-pipx-and-wire-it-into-claude) |
 | Run an active-learning loop (`smeltery al run`) | [docs/active-learning.md](docs/active-learning.md) |
 | Set up optional environments (OpenMM, ML potentials) | [docs/environments.md](docs/environments.md) |
+| See the trivial-limit checks the funnel must pass | [docs/correctness.md](docs/correctness.md) |
 | Check measured limits | [docs/limits.md](docs/limits.md) |
 | See which ferric versions work, or install a pinned ferric + smeltery + attestation set | [docs/compatibility.md](docs/compatibility.md) |
 | See how ferric, smeltery and attestation fit together | [docs/stack.md](docs/stack.md) |
 | Fix an error message | [docs/troubleshooting.md](docs/troubleshooting.md) |
 | Look up a term (ddE, floor, tie group, rung) | [docs/glossary.md](docs/glossary.md) |
 | Check tool and data licences | [docs/licensing.md](docs/licensing.md) |
-
-## Configs beyond the minimal example
-
-`smeltery run` reads one TOML file. The shipped examples add one section at a time:
-
-- **`[field_dft_interaction]`** measures with KS-DFT instead of RHF (for example
-  `functional = "PBE"`; [tier page](docs/tiers/field_dft_interaction.md)). A config selects
-  one of the two, never both. D3(BJ) is recorded per pose as `E_d3` and doesn't enter ΔE_int,
-  because at a fixed geometry it's the same in and out of the field.
-- **`[docking]`** (`examples/mwe_docking.toml`, needs the `docking` and `posebusters` extras)
-  docks the parent with Vina and pairs the analogues to its docked poses. `[gates]` runs
-  PoseBusters, an MMFF energy and strain record, and an xtb energy record before the SCFs.
-  `[poses] relax_unmapped = true` relaxes only the new substituent, which otherwise fails
-  PoseBusters at its junction with the copied core.
-- **`[structure]`** (`examples/mwe_structure.toml`, same extras plus `pdb2pqr30`) starts
-  from a target instead of a hand-prepared receptor. The structure can be a `.pdb` path, a
-  PDB id, or an AlphaFold accession with `provider = "afdb"`; the last two need
-  `allow_network = true`. smeltery prepares the receptor and centres the docking box on
-  `center` or a `reference_ligand`. It cuts the point-charge field at `pocket_cutoff`, which
-  is required because truncation is not monotone. Before any SCF it checks that the box,
-  the field and the docked pose agree, and a failed check stops the run (exit 3).
-
-  ```bash
-  uv run --extra docking --extra posebusters smeltery run examples/mwe_structure.toml --out out
-  ```
-
-The config must state `[cut] floor` explicitly while `FieldInteraction`'s systematic floor is
-unmeasured, and the run record notes this. The gates (parity, PoseBusters, and MMFF strain
-when `[gates] max_strain_kcal` is set) either pass every candidate or stop the run. Only the
-paired-ΔΔE cut removes candidates. `results.funnel` in the record gives each stage's
-candidates in and out.
-
-## Long runs: Temporal and the dashboard
-
-For long work, Temporal is the system of record. smeltery keeps no process table or status
-store of its own, so a task's status, timings and exit code outlive the worker that ran it. A
-task runs at most once, because an arbitrary shell command isn't safe to re-run
-automatically. A task whose worker died is reported as failed, and resubmitting it is your
-decision. This needs the `temporal` extra and a reachable Temporal server (`SMELTERY_TEMPORAL_ADDRESS`, default
-`localhost:7233`; the dashboard's `--temporal-host`), for example `docker compose --profile temporal up -d temporal`
-(or `docker run temporalio/temporal:latest server start-dev`).
-
-```bash
-uv run --extra temporal smeltery task-worker &             # executes submitted tasks
-uv run --extra temporal smeltery dashboard out/ --port 8123 # runs, task status, task submission
-```
-
-Or configure a deployment by environment: `smeltery serve` is Bench and `smeltery worker` its worker, for
-`SMELTERY_BACKEND=local` (the default: SQLite and subprocesses, no server) or `temporal`. `docker compose --profile
-temporal up --build` starts a Temporal dev server and a worker beside Bench. Every `SMELTERY_*` variable is in the
-[table in docs/temporal-runs.md](docs/temporal-runs.md#environment-variables).
-
-If Temporal is down, the run list still works, and task operations return 503 or raise
-`TemporalUnavailable` rather than quietly falling back. More in
-[docs/temporal-runs.md](docs/temporal-runs.md).
-
-## Correctness checks
-
-`tests/test_anchors.py` checks the trivial limits, where the machinery must do nothing:
-
-- A molecule paired with itself gives a ΔΔE of exactly 0.0 on every pose. The test also
-  checks that the field is non-zero, so it can't pass vacuously.
-- An empty field gives exactly zero interaction.
-- An analogue's core coordinates are copied verbatim from the parent pose.
-- smeltery's Å→Bohr conversion is exactly the one ferric uses, so point charges and atoms
-  share one frame.
-
-Each check was mutation-tested: breaking the pose copy, ranking a total energy, or passing
-charges in Å each makes a test fail.
 
 ## Status
 
@@ -353,6 +225,8 @@ task layer all work end to end.
   ferric ≥ 0.1.0rc7 and has no geometry optimization yet.
 - Only one stage is ranked (`FieldInteraction`), because its systematic floor is still
   unmeasured.
+- The config must state `[cut] floor` explicitly until that floor is measured, and the run
+  record notes it.
 
 Measured limits, with sizes and sources: [docs/limits.md](docs/limits.md).
 

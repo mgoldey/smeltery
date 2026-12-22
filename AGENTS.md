@@ -1,7 +1,6 @@
 # AGENTS.md
 
-How to build, test and check smeltery. Commands only; progress lives in `ralph/bench/features.json`
-and `ralph/bench/NOTES.md`, never here.
+How to build, test and check smeltery. Commands only, never progress notes.
 
 ## Environment
 - Python: `.venv/bin/python` (3.12). ferric is installed there; Bench tests do not need it.
