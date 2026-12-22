@@ -32,6 +32,8 @@ describe("CalibrationPanel", () => {
     expect(screen.getByText("passed")).toBeTruthy();
     expect(screen.getByText("no: added to the error of its candidates")).toBeTruthy();
     expect(screen.getByTestId("calibration-outside").textContent).toContain("meo-btz-nme2");
+    // a dye nothing resembles can still carry a flagged class's error: the note has to say why
+    expect(screen.getByTestId("calibration-outside").textContent).toContain("nearest reference dye, however distant");
   });
 
   it("renders nothing for an uncalibrated run", () => {

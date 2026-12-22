@@ -89,8 +89,11 @@ export function CalibrationPanel({ data }: { data: CalibrationData | null | unde
       ) : null}
       {outside.length ? (
         <p className="lede" data-testid="calibration-outside">
-          No reference dye resembles {outside.join(", ")} (Tanimoto under 0.3): the shift is applied to them, but
-          was not measured on dyes like them.
+          No reference dye closely resembles {outside.join(", ")} (Tanimoto under 0.3): the shift is applied to them,
+          but was not measured on dyes like them.
+          {data.classes.some((k) => k.flagged)
+            ? " Each is still matched to its nearest reference dye, however distant, and if that dye's class does not fit the shift, the class's error is added to its uncertainty. For these candidates that match is a guess."
+            : ""}
         </p>
       ) : null}
     </section>

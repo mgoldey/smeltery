@@ -74,6 +74,70 @@ keep = 5 UNRANKED (the +44 nm sulfo-quinolone now ties with the parent) and adds
 candidates nearest an aminoazobenzene; its pipeline.toml hypothesis, written for the 31 nm floor, is recorded as
 refuted.
 
-### CAM-B3LYP rescore
+### CAM-B3LYP rescore (2026-12-22)
 
-(Items 6 and 7: filled in when `campaigns/azo_al/calibrated_loop.sh` finishes.)
+Run record: `campaigns/azo_al/live-calibrated/rescore/run/run-1e041e778aaf.json` (git-ignored; every root of both runs
+is in `roots.csv` here). Shift **+42.8 nm**; MAE 54.4 nm before the shift, 36.1 nm after; leave-one-out floor
+**37.5 nm**; slope of lab against computed 0.83 (95 % interval 0.47 to 1.19).
+
+| Check | Value | Result |
+|---|---|---|
+| `constant_shift` | slope 0.83, interval 0.47 to 1.19 | PASS |
+| `loo_stability` | 4.5 nm | PASS |
+| `per_class` | charged styryl +71.7 nm | FAIL |
+| `coverage` | 27 dyes | PASS |
+
+Class mean residuals after the shift: aminoazobenzene -27.8 (8), azo-quinolone -7.7 (3), bodipy +67.3 (1, not
+checked), charged styryl +71.7 (3), neutral styryl -5.0 (8), other +0.6 (4).
+
+6. **Held.** The shift is +42.8 nm, positive and larger than B3LYP's -0.04 nm.
+7. **Held.** The spread of class mean residuals is 99.5 nm (charged styryl to aminoazobenzene), against 132.9 nm.
+
+Both CAM-B3LYP items held; the expectation as a whole stays refuted by B3LYP items 1, 2 and 5.
+
+### What the loop found
+
+The calibrated loop (2 iterations of 4, expected improvement) did not improve on the parent. By B3LYP its best pick,
+`c001-3`, is 131.9 nm from the 520 nm target and the parent is 20.2 nm away. The CAM-B3LYP rescore gives:
+
+| Dye | Band after the shift (nm) | From 520 nm (nm) |
+|---|---|---|
+| parent, `meo-btz-nme2` | 508.7 | 11.3 |
+| `c001-3` | 443.8 | 76.2 |
+| `c001-2` | 433.7 | 86.3 |
+| `c000-3` | 431.3 | 88.7 |
+| `c001-1` | 428.0 | 92.0 |
+
+All four picks are BODIPY-type, and the one BODIPY reference is still 67 nm too blue after the shift. If the picks
+share that error, `c001-3` lies near 511 nm, level with the parent. One dye cannot show that they do, so the picks are
+neither supported nor ruled out. BODIPY dyes with lab bands belong in the reference set before this loop is run again.
+
+### How far the band rule matters (exploratory, after the results were seen)
+
+Two dyes looked wrong under CAM-B3LYP: `azoq-disulfo` moved redder than its B3LYP band while most dyes moved bluer, and
+`pip-azo-cyano` came out 63 to 81 nm bluer than its three relatives. Neither is a failed calculation. The band is the
+first root with f >= 0.1, and both dyes have a weak lowest root that sits on that threshold:
+
+| Dye | Lowest root, B3LYP | Lowest root, CAM-B3LYP | What the rule read |
+|---|---|---|---|
+| `azoq-disulfo` | 523 nm, f = 0.09 | 469 nm, f = 0.11 | B3LYP: the second root, 440 nm. CAM-B3LYP: the lowest, 469 nm |
+| `pip-azo-cyano` | 493 nm, f = 0.13 | 453 nm, f = 0.09 | B3LYP: the lowest, 493 nm. CAM-B3LYP: the second root, 385 nm |
+
+Compared lowest root to lowest root, both dyes move bluer under CAM-B3LYP, as most do. `band_rule.py` refits both
+methods from the stored roots under other rules:
+
+| Rule | B3LYP shift / floor / spread (nm) | CAM-B3LYP shift / floor / spread (nm) | Parent / `c001-3` from 520 nm, CAM-B3LYP |
+|---|---|---|---|
+| first, f >= 0.05 | -5.2 / 50.6 / 139.8 | +40.3 / 40.2 / 108.0 | 14 / 79 |
+| **first, f >= 0.10 (used)** | -0.0 / 49.1 / 132.9 | +42.8 / 37.5 / 99.5 | 11 / 76 |
+| first, f >= 0.12 | -0.0 / 49.1 / 132.9 | +46.6 / 33.5 / 99.5 | 7 / 72 |
+| first, f >= 0.20 | +5.1 / 47.6 / 124.6 | +48.0 / 34.9 / 94.6 | 6 / 71 |
+| brightest | +21.7 / 41.9 / 105.3 | +69.4 / 28.8 / 74.7 | 73 / 50 |
+
+- Items 6 and 7 hold under every rule tried.
+- The floors do not: CAM-B3LYP's runs from 28.8 to 40.2 nm with the rule, so 37.5 nm is itself uncertain by several nm.
+- The parent stays ahead of the picks for every threshold on the first root, but **not** with the brightest root. The
+  parent's brightest root is its second (378 nm, f = 1.35; the first is 466 nm, f = 0.51), which puts it 73 nm from the
+  target and `c001-3` 50 nm. So "no pick beats the parent" depends on reading the first bright root as the measured band.
+
+The recorded results keep the pre-registered rule.

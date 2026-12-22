@@ -82,4 +82,20 @@ fits the shift, writes `loop/calibration.json`, takes the reference dyes out of 
 loop's manifest or a run's record, best first, and keeps the pipeline's parent.
 
 `campaigns/azo_al/calibrated_loop.sh` runs both steps on the Joung pool. The pre-registered expectation for the
-calibration and the rescore, and what came of it, is `campaigns/azo_calib/CALIBRATION.md`.
+calibration and the rescore, and what came of it, is `campaigns/azo_calib/CALIBRATION.md`. In short:
+
+| | B3LYP | CAM-B3LYP |
+|---|---|---|
+| shift | -0.04 nm | +42.8 nm |
+| leave-one-out floor | 49.1 nm | 37.5 nm |
+| checks passed | 2 of 4 | 3 of 4 (charged styryl dyes still fail `per_class`) |
+| loop's best pick, from 520 nm | 131.9 nm | 76.2 nm |
+| parent, from 520 nm | 20.2 nm | 11.3 nm |
+
+The better method calibrated better, and the loop found nothing better than the parent. Its four picks are all
+BODIPY-type, a family with one reference dye, which is still 67 nm too blue after the CAM-B3LYP shift: read them as
+untested, not as ruled out. A reference set should cover the families a loop can reach.
+
+The band is the first root with f >= 0.1, so a dye whose lowest root sits near that threshold can be read from
+different roots by two methods. At least two of the 27 reference dyes were. When a dye moves the opposite way to the others,
+look at its roots before believing it.
