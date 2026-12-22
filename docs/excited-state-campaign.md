@@ -10,6 +10,8 @@ defensible (see "Order of work").
    collaborator has already measured, fill `measured` (`excited_record.with_measurement`, with the solvent), and read
    `excited_record.validate`. Choose the tier on **Spearman first** (the loop needs the right *order*), then on the
    systematic offset, which is what a learned correction removes. Floors are unmeasured until this is done.
+   In a pipeline this is the `[calibration]` step: a CSV of measured dyes, a delta shift, a leave-one-out floor and
+   four pass/fail methodology checks, recomputed for whatever method the pipeline names ([pipelines.md](pipelines.md)).
 2. Run the analogue scan on the chosen tier.
 3. Only then consider a learned surrogate (below).
 

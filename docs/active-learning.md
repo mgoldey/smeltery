@@ -132,20 +132,47 @@ smeltery al run --loop bhq --excited tda-b3lyp-svp --solvent water \
 
 `--solvent` (a name or a dielectric constant; a number also needs `--solvent-optical-epsilon`) and
 `--solvent-response nonequilibrium|equilibrium` turn on the implicit-solvent response; `--n-conformers` and `--n-roots`
-override the tier. It writes, per iteration, `run-<digest>.json` (`results` for `lambda_max_nm`, `E_max_eV`, `f_max`,
+override the tier, and `--conformer-weighting mmff-boltzmann` (with `--temperature-K`) weights each molecule's conformers by their MMFF94 energies instead of equally ([tiers/excited_states.md](tiers/excited_states.md) says what that is and is not). `--geometry-optimization pbe-svp` relaxes each conformer at PBE/def2-SVP in vacuum before its spectrum: minutes per molecule instead of seconds, and on the full azo calibration (13 dyes, 29 dye-solvent pairs) it cut the first bright root's per-dye mean absolute error from 111 nm (MMFF94 geometries) to 31 nm. The optimization is part of the tier identity and the cache key. `--band first --f-bright 0.1` reads `lambda_max_nm` as the lowest-energy root with f >= 0.1 instead of the brightest one, which was the better reading of the measured azo band. With all of these and 12 roots the tier carries a measured floor, the only excited-state configuration that does:
+
+```sh
+smeltery al run --loop azo --excited tda-b3lyp-svp --solvent ethanol --n-roots 12 --n-conformers 1 \
+  --geometry-optimization pbe-svp --band first --f-bright 0.1 \
+  --reference-smiles "CCN(CC)c1ccc(/N=N/c2ccc([N+](=O)[O-])cc2)cc1" --pool dyes.smi --acquisition ei \
+  --quantity lambda_max_nm --direction max --iterations 4 --batch 4 --out runs/azo
+```
+
+([tiers/excited_states.md](tiers/excited_states.md), Systematic floor; `examples/azo_dye_demo.py` replays the calibration.) It writes, per iteration, `run-<digest>.json` (`results` for `lambda_max_nm`, `E_max_eV`, `f_max`,
 `S1_eV`, `f_S1`, the shape `--quantity` reads) and `excited.jsonl` (the full per-molecule `smeltery.excited/1`
 records). What it is, and is not:
 
 - **No target, no poses.** `--target` is not taken (the manifest records `target: ligand-only`); the tier builds its own
   conformers, as it does outside the loop.
-- **In process, not a campaign job.** The job backend's ceiling, `cancel` and stage store do not apply. Reuse is a
-  per-molecule cache under `<out>/excited-cache`, keyed by the canonical SMILES and the tier's level of theory and
-  settings: the reference is computed once per loop and a restart does not recompute finished molecules.
-- **Unpriced.** There is no cost model for it, so `--budget` is refused (a loop cannot show it is under a budget it
-  cannot price). Time one molecule first; see the cost table in [excited-state-campaign.md](excited-state-campaign.md).
-- **No attestation core record.** That record's data model is the pocket funnel's (cut, funnel, tiers), so the
-  manifest's `core_record_sha256` is `null` for these iterations and `attest runs` has nothing to read. The run record
-  states the tier, its settings and the ferric and smeltery versions.
+- **In process, not a campaign job.** The job backend's ceiling and `cancel` do not apply. Reuse is the stage store
+  (`smeltery.reuse`): `<out>/stages` by default, or the one `--stage-cache DIR` / `SMELTERY_STAGE_CACHE` names. Each
+  molecule is stored under the key `smeltery run` gives it in an `[excited_states]` pipeline (canonical SMILES, the
+  reference, the tier's level of theory and settings, the code identity), so the reference is computed once per loop,
+  a restart does not recompute finished molecules, and a molecule a pipeline run already computed with the same
+  reference and tier is read back. The code identity is the smeltery source files the molecule's computation ran
+  (traced), not the whole package, so editing unrelated code keeps stored molecules. A molecule's optimized geometry
+  is stored on its own and shared by every excited-state method run on it (a calibration across methods, or a
+  rescore of the loop's best at a better level, optimizes each geometry once). As everywhere, an unverified or dirty
+  ferric build turns reuse off.
+- **Priced from measurement, not prediction.** A TDDFT or BSE cost depends on the molecule, so there is no structural
+  cost model. The screen records each molecule's process CPU time when it computes it (`screen.cpu_s` in the stage store).
+  `--budget` prices an iteration as the molecules not yet labelled times a per-molecule price: `--cpu-h-per-molecule`
+  when you state one, otherwise the mean of the CPU time measured so far in this loop (read back from the stage store on a
+  resume, for this level of theory only). With neither, `--budget` refuses: the first iteration of a fresh loop cannot
+  be priced, so state a price (time one molecule first; see the cost table in
+  [excited-state-campaign.md](excited-state-campaign.md)). The budget is on the predicted CPU-hours, as for the funnel.
+- **Its own attestation core record.** `attestation/run.json` beside the run record (`smeltery.excited_core`; needs the
+  `attestation` extra, otherwise it says so and writes none), and the manifest's `core_record_sha256` is its digest, so
+  `attest runs` reads the iteration. It states the loop as the family and the iteration as the arm, the tier and every
+  setting as `config`, the conformer seed, ferric, Python, RDKit and NumPy as dependencies, and per molecule and
+  quantity `<quantity>.mean|sem|n` (`labels.molecule`; a null, such as the `sem` of one conformer or the `lambda_max_nm`
+  of a molecule with no bright band, is left out rather than written). For a min or max objective the arm also gets
+  `best_<quantity>` and `mean_<quantity>`, the label-free scalars `attest runs compare` ranks arms on; a target-value
+  objective gets none, because "best" there is a distance, not a min or a max of the label. It passes attestation's
+  conformance suite (`tests/test_excited_core.py`).
 - **A molecule the tier fails on** (no conformer embeds, SCF or response does not converge) is recorded with the
   reason, `n = 0` and null labels, and the loop goes on; it is not retried or cached. A batch where every molecule
   fails ends the iteration `failed`.

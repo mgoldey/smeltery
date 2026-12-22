@@ -1,3 +1,5 @@
+import { latestRunOfPipeline } from "../../components/runIdentity";
+import { runsQuery } from "../../api/queries";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -67,6 +69,21 @@ export function Workspace() {
   const { name = "" } = useParams();
   const [search, setSearch] = useSearchParams();
   const runParam = search.get("run");
+  // With no ?run= (a typed URL, the rail's link), the pipeline's own latest run is read: the one in its folder that
+  // a copied example ships, or the last it made. `?run=` (empty included) is always taken as given.
+  const runs = useQuery({ ...runsQuery(), enabled: runParam === null });
+  const ownRun = runParam === null ? latestRunOfPipeline(name, runs.data)?.id : undefined;
+  useEffect(() => {
+    if (ownRun)
+      setSearch(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("run", ownRun);
+          return next;
+        },
+        { replace: true },
+      );
+  }, [ownRun, setSearch]);
   const sourceRun = runParam !== null && runParam !== "" ? runParam : null;
   const qc = useQueryClient();
 
@@ -170,7 +187,9 @@ export function Workspace() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["impact", name] }),
   });
 
-  const steps = view?.steps ?? [];
+  // A step this kind of pipeline has no use for (an absorption pipeline has no pocket and no poses) is not drawn at all:
+  // offering "add" on it would invite an edit the config validator refuses.
+  const steps = (view?.steps ?? []).filter((s) => s.state !== "unused");
   const firstNeeding = steps.find((s) => s.state === "needs_input")?.key;
   const selected = search.get("step") ?? firstNeeding ?? steps[0]?.key ?? "";
   const index = steps.findIndex((s) => s.key === selected);

@@ -405,6 +405,7 @@ VIEWERS = {
     "central": "smeltery.dashboard",
     "avogadro": "smeltery.avogadro",
     "golden": "smeltery.golden",
+    "new": "smeltery.pipeline_new",
     "floor": "smeltery.floor_measure",
     "bench": "smeltery.bench.app",
     "target": "smeltery.target_file",
@@ -466,6 +467,35 @@ def _check_partials(plan: Plan, parent: str, recs: dict[Path, dict]) -> None:
         )
 
 
+def _run_excited(cfg: dict, args, explicit_out: bool, config_info: dict | None) -> int:
+    """`smeltery run` on a config with `[excited_states]` (smeltery.excited_run). The pocket funnel's partial,
+    combine and Temporal modes are not offered: each molecule is one independent calculation."""
+    from . import excited_run
+
+    if args.only_candidate is not None or args.combine or args.temporal:
+        raise ConfigError("an [excited_states] pipeline runs whole: no --only-candidate, --combine or --temporal")
+    plan = excited_run.build(cfg)
+    if args.plan:
+        print(excited_run.describe(plan))
+        return 0
+    stages = None
+    if config_info is not None:  # a run into an explicit OUT logs its stages there, as every smeltery run does
+        from .reuse import RunStages, store_for
+
+        stages = RunStages(args.out, store_for(args.stage_cache))
+        stages.run_id = plan.input_digest[:12]
+        if stages.why_not:
+            print(f"stage reuse off: {stages.why_not}")
+    path, rec, res = excited_run.run(plan, args.out, config_info, stages=stages)
+    if stages is not None:  # the record now lists the stages; the progress log was only for a live run
+        from .reuse import discard_progress
+
+        discard_progress(args.out)
+    print(excited_run.format_table(plan, rec, res))
+    print(f"\nrun record: {path}\ninput_digest {rec.input_digest}")
+    return 4 if args.fail_on_unranked and res.unranked_at_boundary else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] in VIEWERS:  # imported only when asked for: they need no tier, and gui needs the gui extra
@@ -481,6 +511,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("central", help="alias for dashboard")
     sub.add_parser("avogadro", help="export a run and open it in Avogadro 2 (smeltery avogadro OUT --help)")
     sub.add_parser("golden", help="golden-path helpers: init | open | bundle")
+    sub.add_parser(
+        "new", help="start a pipeline from a prebuilt or another pipeline, and change it (smeltery new --help)"
+    )
     sub.add_parser("floor", help="FieldInteraction floor evidence (smeltery floor measure RESULTS...; docs/limits.md)")
     sub.add_parser("bench", help="Bench web app (smeltery bench ROOT --help)")
     sub.add_parser("serve", help="Bench, configured by SMELTERY_* env vars (smeltery serve --help)")
@@ -680,6 +713,8 @@ def main(argv: list[str] | None = None) -> int:
                     f"[{again[0].section}] re-measures every pose under other fields, which a partial "
                     "(--only-candidate) run does not do and a combine cannot; run the whole config, or use --temporal"
                 )
+        if "excited_states" in cfg:  # no pocket, poses or field: its own short path (smeltery.excited_run)
+            return _run_excited(cfg, args, explicit_out, config_info)
         if args.temporal and not args.plan:
             from .temporal_run import run_cli
 

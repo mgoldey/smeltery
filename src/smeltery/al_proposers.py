@@ -69,10 +69,23 @@ def featurize(smiles: Sequence[str], *, use_rdkit: bool | None = None) -> np.nda
     return out
 
 
+#: Rows of `a` per block in `tanimoto_kernel`: bounds its scratch memory at rows x len(b) x n_bits doubles.
+_KERNEL_BLOCK = 64
+
+
 def tanimoto_kernel(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """Min/max Tanimoto kernel on count vectors (positive semi-definite); 1 on the diagonal for non-empty rows."""
-    num = np.minimum(a[:, None, :], b[None, :, :]).sum(-1)
-    den = np.maximum(a[:, None, :], b[None, :, :]).sum(-1)
+    """Min/max Tanimoto kernel on count vectors (positive semi-definite); 1 on the diagonal for non-empty rows.
+
+    For non-negative vectors sum(min) = (|a|_1 + |b|_1 - |a-b|_1) / 2 and sum(max) = (|a|_1 + |b|_1 + |a-b|_1) / 2,
+    so one L1 distance gives both, computed a block of rows at a time. Broadcasting the whole (len(a), len(b),
+    n_bits) array instead took about a gigabyte per call at a 2000-candidate pool. On integer counts the two forms
+    are equal to the last bit."""
+    sa, sb = a.sum(1), b.sum(1)
+    l1 = np.empty((len(a), len(b)))
+    for i in range(0, len(a), _KERNEL_BLOCK):
+        l1[i : i + _KERNEL_BLOCK] = np.abs(a[i : i + _KERNEL_BLOCK, None, :] - b[None, :, :]).sum(-1)
+    tot = sa[:, None] + sb[None, :]
+    num, den = (tot - l1) / 2.0, (tot + l1) / 2.0
     return np.where(den > 0, num / np.where(den > 0, den, 1.0), 1.0)
 
 

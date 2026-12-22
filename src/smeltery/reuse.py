@@ -8,6 +8,10 @@ measurement (structure, docking, poses, pocket, parity, the gates), the measurem
   the gates recorded, the point charges and their provenance), and that digest is the measurement's upstream.
 * The measurement tier (`FieldInteraction`, `FieldDftInteraction`: the SCFs, where the time goes): cached and reused.
   Its output is every candidate's per-pose values it set and its calc log (one line per SCF).
+* A measurement made item by item (`measure_item`: an `[excited_states]` run's molecules, `smeltery.excited_run`):
+  each item cached and reused on its own, stored as soon as it completes, so a run that fails on one item reuses
+  every item before it. An item's upstream is what its output reads besides the settings (a molecule's canonical
+  SMILES and the parent's, which its record names).
 * The cut: recomputed (it is arithmetic on the measurement, cheaper than a lookup), digested for the record.
 * An analysis: cached and reused, unless it builds fields of its own with an external program (`extra_fields`:
   `[charge_sensitivity]` runs pdb2pqr, whose build smeltery cannot verify), which is recomputed every run.
@@ -21,6 +25,16 @@ measurement (structure, docking, poses, pocket, parity, the gates), the measurem
     settings   the tier's `settings()` (basis, convergence, remedies, field provenance ...) or the analysis's section.
     identity   the code that computes it (`identity`): a sha256 over smeltery's own source files, the Python and
                numpy versions, and ferric's build (its commit or index version).
+
+**A per-item measurement is keyed by the code that ran, not the whole package.** For `measure_item` the identity
+in the key is `base_identity` (Python, numpy, RDKit, ferric's build), and smeltery's part is checked instead: the
+item's `run()` is traced (`smeltery.code_trace`), the entry stores the sha256 of every smeltery source file that ran
+and of the modules those import directly, and the entry is reused only while those files are unchanged. An edit to
+code the item never ran (a CLI flag, a report, a new module) keeps it reusable; an edit to code it ran does not.
+Entries made by other code stay in the store beside the new one (`<key>.<code digest>.json`), so going back to that
+code reuses them again. Excited-state molecules store their optimized geometry as an item of its own
+(`excited_run.geometry_reuse`), which every excited-state method on that molecule shares. Entries keyed by the
+whole-package identity are carried over only by `adopt_items`, after one of them is recomputed and agrees.
 
 **What counts as identical, and when nothing is reused.** Reuse is ON only when every part of the identity is
 verified (`refusal`): ferric's identity must be VERIFIED (a `ferric.__build__` stamp, a git install, or an index
@@ -65,13 +79,14 @@ import dataclasses
 import functools
 import hashlib
 import json
+import math
 import os
 import platform
 import sys
 import uuid
 from pathlib import Path
 
-from . import liveness
+from . import code_trace, liveness
 from .record import utc_now
 
 SCHEMA = "smeltery.stage/1"
@@ -139,6 +154,25 @@ def identity() -> dict:
             "provenance": f.get("provenance"),
         },
     }
+
+
+def base_identity() -> dict:
+    """The identity of what a per-item measurement runs on besides smeltery's own code: Python, numpy, RDKit (it
+    embeds the conformers) and ferric's build. smeltery's part is the traced code manifest each entry carries
+    (`measure_item`, `smeltery.code_trace`)."""
+    ident = dict(identity())  # a copy: the caller may hand back the same dict every time
+    ident.pop("smeltery_source_sha256", None)
+    try:
+        import rdkit
+
+        ident["rdkit"] = rdkit.__version__
+    except ImportError:  # pragma: no cover - RDKit is a core dependency
+        ident["rdkit"] = None
+    return ident
+
+
+#: Marks an item key whose smeltery code is checked against the entry's traced manifest, not hashed into the key.
+TRACED = "traced/1"
 
 
 def refusal(ident: dict) -> str | None:
@@ -235,6 +269,8 @@ class Entry:
     output: dict
     output_digest: str
     origin: dict  # {"run_id", "run_dir", "created_at"}
+    code: dict | None = None  # a traced entry's {source file: sha256} (`measure_item`); None for a whole stage
+    key_doc: dict | None = None
 
 
 class StageStore:
@@ -246,9 +282,23 @@ class StageStore:
     def path(self, key: str) -> Path:
         return self.root / key[:2] / f"{key}.json"
 
+    def traced_path(self, key: str, code: dict) -> Path:
+        return self.root / key[:2] / f"{key}.{sha(code)[:16]}.json"
+
     def get(self, key: str) -> Entry | None:
         """The verified entry of `key`, or None. A corrupt entry is set aside, reported on stderr, and is a miss."""
-        p = self.path(key)
+        return self._read(self.path(key), key)
+
+    def get_traced(self, key: str) -> Entry | None:
+        """The verified entry of `key` whose traced code is the code on disk now, or None. An entry made by other code
+        is left in place (that code may come back) and is a miss; a corrupt one is set aside, as by `get`."""
+        for p in sorted(self.root.glob(f"{key[:2]}/{key}.*.json")):
+            got = self._read(p, key, traced=True)
+            if got is not None and code_trace.matches(got.code or {}):
+                return got
+        return None
+
+    def _read(self, p: Path, key: str, traced: bool = False) -> Entry | None:
         try:
             raw = p.read_bytes()
         except FileNotFoundError:
@@ -265,6 +315,10 @@ class StageStore:
                 why = "its key does not match its key document"
             elif not isinstance(doc.get("output"), dict) or sha(doc["output"]) != doc.get("output_sha256"):
                 why = "its output does not match its sha256"
+            elif traced and (
+                not isinstance(doc.get("code"), dict) or not p.name.startswith(f"{key}.{sha(doc['code'])[:16]}.")
+            ):
+                why = "its code manifest does not match its file name"
         except ValueError as e:
             why = f"unreadable JSON: {e}"
         if why is not None:
@@ -273,10 +327,28 @@ class StageStore:
                 os.rename(p, aside)
             print(f"warning: stage store entry {p} is corrupt ({why}); set aside, recomputing", file=sys.stderr)
             return None
-        return Entry(key, str(doc.get("stage")), doc["output"], doc["output_sha256"], dict(doc.get("origin") or {}))
+        return Entry(
+            key,
+            str(doc.get("stage")),
+            doc["output"],
+            doc["output_sha256"],
+            dict(doc.get("origin") or {}),
+            doc.get("code") if traced else None,
+            doc.get("key_doc"),
+        )
 
-    def put(self, key: str, key_doc: dict, stage: str, output: dict, origin: dict) -> bool:
-        """Store one completed stage; False when an entry of `key` already exists (the first complete one wins)."""
+    def entries(self, stage: str):
+        """Every verified entry of `stage`, in key order (a scan of the store: for what a caller reads across entries,
+        such as the CPU time an excited-state screen measured per molecule)."""
+        for p in sorted(self.root.glob("*/*.json")):
+            key, _, code_sig = p.stem.partition(".")
+            got = self._read(p, key, traced=bool(code_sig))
+            if got is not None and got.stage == stage:
+                yield got
+
+    def put(self, key: str, key_doc: dict, stage: str, output: dict, origin: dict, code: dict | None = None) -> bool:
+        """Store one completed stage; False when an entry of `key` already exists (the first complete one wins).
+        With `code` (a traced item's manifest), the entry is stored beside any made by other code."""
         if sha(key_doc) != key:
             raise ValueError("a stage key must be the sha256 of its key document")
         doc = {
@@ -288,7 +360,9 @@ class StageStore:
             "output_sha256": sha(output),
             "origin": origin,
         }
-        final = self.path(key)
+        if code is not None:
+            doc["code"] = code
+        final = self.path(key) if code is None else self.traced_path(key, code)
         final.parent.mkdir(parents=True, exist_ok=True)
         tmp = final.with_name(f".{final.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
         try:
@@ -305,6 +379,55 @@ class StageStore:
         finally:
             with contextlib.suppress(OSError):
                 tmp.unlink()
+
+
+def adopt_items(store: StageStore, stage: str, settings, recompute, agrees) -> dict:
+    """Carry per-item entries keyed by the old whole-package identity (`identity`) over to traced keys, once one of
+    them is shown to come out the same from the code on disk now. Never on trust:
+
+    * Only entries of `stage` and exactly `settings` whose Python, numpy and ferric match this process's.
+    * The cheapest of them (by its output's `cpu_s`) is recomputed: `recompute(entry)` runs it through
+      `RunStages.measure_item`, so it is stored with this code's traced manifest. `agrees(old, new)` compares outputs.
+    * Only if it agrees is every other entry stored under its traced key with that manifest, its origin naming the
+      entry it was adopted from and the recomputation that verified it. The old entries are left in place.
+
+    Returns what was done: `{"checked", "verified_by", "agrees", "adopted", "skipped"}`."""
+    stages = RunStages(None, store)
+    if not stages.enabled:
+        raise RuntimeError(f"the stage store is not usable here: {stages.why_not}")
+    want = sha(_plain(settings))
+    base = {k: v for k, v in stages.base.items() if k != "rdkit"}
+    legacy, skipped = [], []
+    for e in store.entries(stage):
+        doc = e.key_doc or {}
+        if e.code is not None or doc.get("kind") != "measure" or sha(doc.get("settings")) != want:
+            continue
+        old = {k: v for k, v in (doc.get("identity") or {}).items() if k != "smeltery_source_sha256"}
+        if old != base:
+            skipped.append({"key": e.key, "why": "made under another Python, numpy or ferric"})
+            continue
+        if stages.has_item(stage, doc["upstream"], settings):
+            skipped.append({"key": e.key, "why": "already stored under its traced key"})
+            continue
+        legacy.append(e)
+    report = {"checked": None, "verified_by": None, "agrees": None, "adopted": [], "skipped": skipped}
+    if not legacy:
+        return report
+    probe = min(legacy, key=lambda e: float(e.output.get("cpu_s") or math.inf))
+    fresh = recompute(probe)
+    new_key = stages.item_key(stage, probe.key_doc["upstream"], settings)
+    hit = store.get_traced(new_key)
+    report.update(checked=probe.key, verified_by=new_key, agrees=bool(hit is not None and agrees(probe.output, fresh)))
+    if not report["agrees"]:
+        return report
+    for e in legacy:
+        if e is probe:
+            continue
+        key, doc = stages._item_key(stage, e.key_doc["upstream"], settings)
+        origin = {**e.origin, "adopted": {"from": e.key, "verified_by": new_key, "checked": probe.key, "at": now()}}
+        store.put(key, doc, stage, e.output, origin, hit.code)
+        report["adopted"].append({"from": e.key, "to": key})
+    return report
 
 
 def store_for(flag: str | os.PathLike[str] | None, env=None) -> StageStore | None:
@@ -367,6 +490,7 @@ class RunStages:
         self.store = store
         self.lookup_only = lookup_only
         self.identity = identity() if store is not None else None
+        self.base = base_identity() if store is not None else None
         self.why_not = None if store is None else refusal(self.identity or {})
         self.enabled = store is not None and self.why_not is None
         self.entries: list[dict] = []
@@ -388,6 +512,26 @@ class RunStages:
         doc["identity"] = self.identity
         return sha(doc), doc
 
+    def stage_key(self, stage: str, kind: str, upstream: str, settings) -> str:
+        """The key a whole stage of this run's identity is stored under."""
+        return self._key(stage, kind, upstream, settings)[0]
+
+    def _item_key(self, stage: str, upstream: str, settings) -> tuple[str, dict]:
+        doc = {"stage": stage, "kind": "measure", "upstream": upstream, "settings": _plain(settings)}
+        doc["identity"] = self.base
+        doc["code"] = TRACED
+        return sha(doc), doc
+
+    def item_key(self, stage: str, upstream: str, settings) -> str:
+        """The key one item of a measurement is stored under (what `measure_item` looks up)."""
+        return self._item_key(stage, upstream, settings)[0]
+
+    def has_item(self, stage: str, upstream: str, settings) -> bool:
+        """Whether `measure_item` would reuse a stored item (computed by the code on disk now)."""
+        if not self.enabled or self.store is None:
+            return False
+        return self.store.get_traced(self.item_key(stage, upstream, settings)) is not None
+
     def _origin(self) -> dict:
         return {"run_id": self.run_id, "run_dir": None if self.out_dir is None else str(self.out_dir), "at": now()}
 
@@ -408,10 +552,10 @@ class RunStages:
         )
         return entry
 
-    def _store(self, key: str, doc: dict, stage: str, output: dict) -> None:
+    def _store(self, key: str, doc: dict, stage: str, output: dict, code: dict | None = None) -> None:
         if self.enabled and self.store is not None:
             try:
-                self.store.put(key, doc, stage, output, self._origin())
+                self.store.put(key, doc, stage, output, self._origin(), code)
             except OSError as e:  # a full disk must not cost the run its record: it only loses the reuse
                 print(f"warning: stage {stage} not stored for reuse: {e}", file=sys.stderr)
 
@@ -482,6 +626,44 @@ class RunStages:
         elif cacheable:
             entry.update(cacheable=False, why="the tier's recorded settings changed while it ran")
         self._done(entry)
+
+    # -- a measurement made one item at a time
+
+    def measure_item(self, stage: str, item: str, upstream: str, settings, run) -> dict:
+        """One item of a measurement that is computed item by item (an excited-state run's molecules): the stored
+        output of an identical earlier item, or `run()`'s, stored as soon as it returns. So a run that fails on
+        one item reuses every item finished before it, in this run or any other with the same store. `upstream`
+        is everything the item's output depends on besides `settings` and the code identity (for a molecule, its
+        canonical SMILES and whatever else its record reads); `run()` returns plain JSON.
+
+        The code identity of an item is what ran: `run()` is traced (`smeltery.code_trace`), the entry keeps the
+        sha256 of every smeltery source file that ran (and the modules those import directly), and a stored item is
+        reused only while those files are unchanged. An edit to code the item never ran leaves it reusable. Python,
+        numpy, RDKit and ferric's build are in the key (`base_identity`)."""
+        key, doc = self._item_key(stage, upstream, settings)
+        entry = {
+            "stage": stage,
+            "item": item,
+            "kind": "measure",
+            "cacheable": True,
+            "why": None,
+            "digest": key,
+            "upstream": upstream,
+            "reused": False,
+            "reused_from": None,
+        }
+        hit = self.store.get_traced(key) if self.enabled and self.store is not None else None
+        if hit is not None:
+            self._done(self._reused(entry, hit))
+            return json.loads(json.dumps(hit.output, allow_nan=True))
+        if self.lookup_only:
+            raise Miss(stage)
+        with code_trace.trace() as ran:
+            output = json.loads(json.dumps(run(), allow_nan=True))
+        entry["output_digest"] = sha(output)
+        self._store(key, doc, stage, output, code_trace.manifest(ran))
+        self._done(entry)
+        return output
 
     # -- the cut
 

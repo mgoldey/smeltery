@@ -64,8 +64,9 @@ def floor_statement(floor: float | None, unit: str, source: str, z: float) -> st
             f"The floor is 0 {unit}, so no systematic bound was applied and a ranking may sit inside a systematic "
             f"error the pose noise cannot see.{src}"
         )
+    f = f"{floor:.4g} {unit}"
     return (
-        f"The floor is {floor:g} {unit}.{src} A pair is ranked only when its difference exceeds both {floor:g} {unit} "
-        f"and z\u00b7\u221a(SEM_a\u00b2+SEM_b\u00b2) (z = {z:g}). A difference of {floor:g} {unit} or less is always "
+        f"The floor is {f}.{src} A pair is ranked only when its difference exceeds both {f} "
+        f"and z\u00b7\u221a(SEM_a\u00b2+SEM_b\u00b2) (z = {z:g}). A difference of {f} or less is always "
         "a tie, and a larger one is still a tie when its uncertainty is wide."
     )

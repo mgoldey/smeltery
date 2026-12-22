@@ -11,14 +11,20 @@ the iteration's run directory in the shape the loop already reads:
 
 `al.run_loop(..., screener=ExcitedScreen(tier))` takes it in place of the funnel. What it is not:
 
-* It is not a campaign job. It runs in the loop's process, so the job backend's ceiling, `cancel` and stage store do
-  not apply to it; a per-molecule disk cache (`cache_dir`) is its only reuse (the reference is computed once per loop,
-  and an interrupted iteration does not recompute the molecules it finished).
-* It writes no attestation core record: that record's data model is the pocket funnel's (cut, funnel, tiers), and the
-  loop manifest's `core_record_sha256` is `None` for these iterations. The run record names the tier, its settings,
-  the ferric and smeltery versions, so the labels are traceable, but `attest runs` has nothing to read.
-* It is unpriced: `predicted_cpu_h` is `None`, so a loop with a `--budget` refuses to start (it cannot show it is
-  under budget) rather than guess a cost for a method whose price depends on the molecule.
+* It is not a campaign job. It runs in the loop's process, so the job backend's ceiling and `cancel` do not apply to
+  it. Its reuse is the stage store (`store`, `smeltery.reuse`): each molecule is one item of the measurement
+  (`RunStages.measure_item`), keyed exactly as `smeltery run` keys it (`excited_run.molecule_upstream`, the tier's
+  settings, the code identity), so the reference is computed once, an interrupted iteration does not recompute the
+  molecules it finished, and a molecule an `[excited_states]` run computed with the same parent and tier is read
+  back, not recomputed. The store refuses an unverified or dirty ferric (`why_not`): then nothing is reused.
+* It writes its own attestation core record (`excited_core`, `attestation/run.json` beside the run record, through
+  attestation-schema's writer; without the `attestation` extra it says so and writes none), so `attest runs` reads
+  the iteration and the loop manifest's `core_record_sha256` is its digest.
+* Its price is measured, never predicted from structure (a TDDFT or BSE cost depends on the molecule). A molecule's
+  process CPU time is recorded when it is computed (`screen.cpu_s`, kept in the stage store). `predicted_cpu_h` is the
+  number of molecules not yet labelled times the per-molecule price, which is `cpu_h_per_molecule` when the caller
+  states one and otherwise the mean of the CPU time measured so far for this tier; with neither it is `None` and a
+  `--budget` refuses to start (it cannot show it is under budget). `price_basis` says which it was.
 * A molecule the tier fails on (no conformer embeds, SCF or response does not converge) is recorded with the reason,
   `n = 0` and null labels, and the loop goes on; a batch where every molecule fails ends the iteration `failed`.
 """
@@ -27,13 +33,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import platform
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import excited_core, excited_run
 from . import excited_record as er
 from .excited import QUANTITIES, ExcitedStateError, ExcitedStates
 from .model import Candidate
+from .record import package_identity
+from .reuse import RunStages, StageStore
 
 SCHEMA = "smeltery.excited-screen/1"
 RECORD_GLOB = "run-*.json"
@@ -52,6 +62,7 @@ class ScreenOutcome:
     message: str
     record_path: Path | None = None
     failures: dict[str, str] = field(default_factory=dict)
+    core_record_path: Path | None = None  # attestation/run.json; None without the `attestation` extra
 
 
 def _canonical(smiles: str) -> str:
@@ -70,50 +81,62 @@ def _json_bytes(obj) -> bytes:
 class ExcitedScreen:
     """Runs `tier` on a `{name: smiles}` set and writes the iteration directory the loop reads (module docstring)."""
 
-    def __init__(self, tier: ExcitedStates, *, cache_dir: str | Path | None = None, parent_smiles: str | None = None):
+    def __init__(
+        self,
+        tier: ExcitedStates,
+        *,
+        store: StageStore | None = None,
+        parent_smiles: str | None = None,
+        cpu_h_per_molecule: float | None = None,
+    ):
+        if cpu_h_per_molecule is not None and not cpu_h_per_molecule > 0:
+            raise ValueError(f"cpu_h_per_molecule must be positive, got {cpu_h_per_molecule!r}")
         self.tier = tier
-        self.cache_dir = None if cache_dir is None else Path(cache_dir)
+        self.store = store
         self.parent_smiles = parent_smiles
-        self._memory: dict[str, dict] = {}
+        self.cpu_h_per_molecule = cpu_h_per_molecule
+        self.price_basis = "no per-molecule price is stated and none has been measured yet"
+        # the stage store's own rules: nothing reused or stored from an unverified or dirty ferric (smeltery.reuse)
+        self._stages = RunStages(None, store)
+        self.why_not = self._stages.why_not
+        self._memory: dict[str, dict] = {}  # this process's outputs by stage key: a molecule is computed once per loop
+        self._cpu_s: list[float] = []  # process CPU seconds of every molecule this screen has computed or loaded
+        self._counted: set[str] = set()
 
     # ---- what the loop asks before it runs ---------------------------------------------------------------------
 
     def predicted_cpu_h(self, ligand_set: dict[str, str]) -> float | None:
-        """None: an excited-state screen is not priced (module docstring)."""
-        return None
+        """CPU-hours for the molecules of `ligand_set` not yet labelled, at the stated or the measured per-molecule
+        price; None when there is neither (module docstring). `price_basis` states which, for the budget refusal."""
+        if self.cpu_h_per_molecule is not None:
+            per_mol, basis = self.cpu_h_per_molecule, f"stated: {self.cpu_h_per_molecule:g} CPU-hours per molecule"
+        elif self._cpu_s or self._read_measured():
+            per_mol = sum(self._cpu_s) / len(self._cpu_s) / 3600.0
+            basis = f"measured: mean CPU time of the {len(self._cpu_s)} molecule(s) of this tier computed so far"
+        else:
+            self.price_basis = "no per-molecule price is stated (cpu_h_per_molecule) and none has been measured yet"
+            return None
+        todo = sum(1 for smiles in ligand_set.values() if not self._labelled(smiles))
+        self.price_basis = f"{basis}; {todo} of {len(ligand_set)} molecule(s) not yet labelled"
+        return todo * per_mol
 
     def identity(self) -> dict:
         """The screen as the loop manifest and the run record state it: the tier's level of theory and settings."""
         return {"screen": "excited-states", "method_tier": self.tier.method_tier(), "settings": self.tier.settings()}
 
-    # ---- the per-molecule cache --------------------------------------------------------------------------------
+    # ---- the stage store ---------------------------------------------------------------------------------------
 
     def _key(self, smiles: str) -> str:
-        """Same molecule + same tier (level of theory and every setting that moves a label) -> same key."""
-        return hashlib.sha256(_json_bytes([_canonical(smiles), self.identity()])).hexdigest()
+        """The molecule's stage key: the same one `smeltery run` gives it (`excited_run.molecule_upstream`)."""
+        upstream = excited_run.molecule_upstream(smiles, self.parent_smiles)
+        return self._stages.item_key(excited_run.SECTION, upstream, excited_run.tier_settings(self.tier))
 
-    def _load(self, key: str) -> dict | None:
-        if key in self._memory:
-            return self._memory[key]
-        if self.cache_dir is not None:
-            path = self.cache_dir / f"{key[:24]}.json"
-            try:
-                rec = json.loads(path.read_text())
-            except (OSError, ValueError):
-                return None
-            if rec.get("_key") == key:
-                self._memory[key] = rec
-                return rec
-        return None
-
-    def _store(self, key: str, rec: dict) -> None:
-        rec = {**rec, "_key": key}
-        self._memory[key] = rec
-        if self.cache_dir is not None:
-            self.cache_dir.mkdir(parents=True, exist_ok=True)
-            tmp = self.cache_dir / f".{key[:24]}.tmp"
-            tmp.write_text(json.dumps(rec, sort_keys=True))
-            tmp.replace(self.cache_dir / f"{key[:24]}.json")
+    def _labelled(self, smiles: str) -> bool:
+        canon = _canonical(smiles)
+        upstream = excited_run.molecule_upstream(canon, self.parent_smiles)
+        return self._key(canon) in self._memory or self._stages.has_item(
+            excited_run.SECTION, upstream, excited_run.tier_settings(self.tier)
+        )
 
     # ---- one molecule ------------------------------------------------------------------------------------------
 
@@ -129,22 +152,46 @@ class ExcitedScreen:
         }
 
     def _label(self, name: str, smiles: str) -> dict:
-        """The molecule's record: from the cache, else computed now. Never raises on a molecule the tier cannot
-        label (that is a failed record); a SMILES that does not parse is the caller's error."""
+        """The molecule's record: from this loop's memory or the stage store, else computed now (and stored). Never
+        raises on a molecule the tier cannot label (that is a failed record, never stored: it may be a transient
+        such as memory or a killed worker); a SMILES that does not parse is the caller's error."""
         canon = _canonical(smiles)
         key = self._key(canon)
-        cached = self._load(key)
-        if cached is not None:
-            return {**{k: v for k, v in cached.items() if k != "_key"}, "name": name}
-        cand = Candidate(name=name, smiles=canon)
-        try:
-            self.tier.run([cand], {})
-            rec = er.from_candidate(cand, self.tier, parent_smiles=self.parent_smiles)
-        except (ExcitedStateError, ValueError, RuntimeError) as e:
-            # A failure is not cached: it may be a transient (memory, a killed worker), and a retry is cheap to ask for.
-            return self._failed_record(name, canon, f"{type(e).__name__}: {e}")
-        self._store(key, rec)
-        return rec
+        got = self._memory.get(key)
+        if got is None:
+            cand = Candidate(name=name, smiles=canon)
+            try:
+                got = self._stages.measure_item(
+                    excited_run.SECTION,
+                    name,
+                    excited_run.molecule_upstream(canon, self.parent_smiles),
+                    excited_run.tier_settings(self.tier),
+                    lambda: excited_run.molecule_output(self.tier, cand, self.parent_smiles, self._stages),
+                )
+            except (ExcitedStateError, ValueError, RuntimeError) as e:
+                return self._failed_record(name, canon, f"{type(e).__name__}: {e}")
+            self._memory[key] = got
+        self._count(key, got.get("cpu_s"))
+        # all of this process's threads (ferric's BLAS and rayon workers included) when it was computed
+        return {**got["record"], "name": name, "screen": {"cpu_s": got.get("cpu_s")}}
+
+    def _read_measured(self) -> bool:
+        """Load the CPU times already measured for THIS tier from the stage store (a resumed loop prices its first
+        iteration before it reads any molecule back). Only molecules of this tier's level of theory count. True
+        when any was found."""
+        if self.store is None or not self._stages.enabled:
+            return False
+        tier = self.tier.method_tier()
+        for e in self.store.entries(excited_run.SECTION):
+            if (e.output.get("record") or {}).get("method_tier") == tier:
+                self._count(e.key, e.output.get("cpu_s"))
+        return bool(self._cpu_s)
+
+    def _count(self, key: str, cpu_s) -> None:
+        """Keep a molecule's measured CPU time for the price (once per molecule, however often it is read back)."""
+        if key not in self._counted and isinstance(cpu_s, int | float) and cpu_s >= 0:
+            self._counted.add(key)
+            self._cpu_s.append(float(cpu_s))
 
     # ---- one iteration -----------------------------------------------------------------------------------------
 
@@ -156,10 +203,15 @@ class ExcitedScreen:
         campaign: str | None = None,
         arm: str | None = None,
         ext: dict | None = None,
+        arm_quantity: str | None = None,
+        arm_direction: str | None = None,
     ) -> ScreenOutcome:
         """Label every ligand and write `run-<digest12>.json` and `excited.jsonl` into `out_dir`. The digest is of
         the ligand set and the tier, so running the same iteration again writes the same file; an `out_dir` that
-        already holds a run record of another iteration is refused (it is not this screen's to overwrite)."""
+        already holds a run record of another iteration is refused (it is not this screen's to overwrite).
+
+        `arm_quantity` / `arm_direction` ("min" or "max"): what an arm of the family is compared on, for the core
+        record's `best_<quantity>` / `mean_<quantity>` (`excited_core`); absent, a named arm gets none."""
         out = Path(out_dir)
         digest = hashlib.sha256(_json_bytes([sorted(ligand_set.items()), self.identity()])).hexdigest()[:12]
         record_path = out / f"run-{digest}.json"
@@ -198,6 +250,10 @@ class ExcitedScreen:
             "results": results,
             "failures": failures,
             "records": RECORDS_FILE,
+            "smeltery": package_identity("smeltery"),
+            "smeltery_version": package_identity("smeltery").get("version"),
+            "ferric": package_identity("ferric"),
+            "host": {"python": platform.python_version(), "platform": platform.platform()},
             "started_at": started,
             "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
@@ -207,4 +263,7 @@ class ExcitedScreen:
         note = f"{len(labelled)} of {len(records)} labelled" + (
             f"; failed: {', '.join(sorted(failures))}" if failures else ""
         )
-        return ScreenOutcome("complete", note, record_path, failures)
+        core = excited_core.emit_core_record(
+            record_path, list(QUANTITIES), arm_quantity=arm_quantity, arm_direction=arm_direction
+        )
+        return ScreenOutcome("complete", note, record_path, failures, core)

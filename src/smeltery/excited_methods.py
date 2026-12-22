@@ -141,17 +141,19 @@ _TABLE: tuple[ExcitedMethod, ...] = (
         "bse-tda",
         "gw-bse",
         True,
-        "Bethe-Salpeter equation in the Tamm-Dancoff approximation on G0W0@HF quasiparticles (closed shell)",
+        "Bethe-Salpeter equation in the Tamm-Dancoff approximation on G0W0 quasiparticles (closed shell); on an "
+        "RHF reference, or on a Kohn-Sham one when a functional is given (G0W0@KS, ferric >= 0.1.0rc15)",
         ferric_call="run_bse_tda",
-        functional="forbidden",
+        solvent=True,
     ),
     ExcitedMethod(
         "bse",
         "gw-bse",
         True,
-        "full Bethe-Salpeter equation (with the B block) on G0W0@HF quasiparticles (closed shell)",
+        "full Bethe-Salpeter equation (with the B block) on G0W0 quasiparticles (closed shell); RHF or, with a "
+        "functional, Kohn-Sham reference (ferric >= 0.1.0rc15)",
         ferric_call="run_bse_full",
-        functional="forbidden",
+        solvent=True,
     ),
     ExcitedMethod(
         "delta-scf",

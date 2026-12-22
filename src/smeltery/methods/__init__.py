@@ -28,6 +28,7 @@ Importing this module is cheap: nothing heavier than `dataclasses` is imported u
 from __future__ import annotations
 
 import dataclasses
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
@@ -157,24 +158,36 @@ class MethodSpec:
 
 _REGISTRY: dict[str, MethodSpec] = {}
 _BUILTINS_LOADED = False
+_LOAD_LOCK = threading.RLock()
+_LOADING: list[bool] = []  # non-empty while this thread (holding the lock) is registering
 _EXTENSIONS_CALLED: set[str] = set()  # modules whose `register_methods()` has run against the current registry
 _VERSION = 0  # bumped on every change, so derived views know to rebuild
 
 
 def _ensure_builtins() -> None:
+    """Register the built-ins and extensions once. Bench answers requests on several threads: the flag is set only
+    once registration is done, under a lock, so no thread reads a half-built catalog (one without, say,
+    excited_states, which made an absorption pipeline read as missing its pocket). Re-entrant: registration itself
+    calls `registry()`."""
     global _BUILTINS_LOADED
-    if not _BUILTINS_LOADED:
-        _BUILTINS_LOADED = True
+    if _BUILTINS_LOADED:
+        return
+    with _LOAD_LOCK:
+        if _BUILTINS_LOADED or _LOADING:
+            return
+        _LOADING.append(True)
         from . import builtin
 
         try:
             builtin.register_builtins()
             _register_extensions()
+            _BUILTINS_LOADED = True
         except BaseException:  # never leave a half-registered catalog behind: the next call retries from scratch
             _REGISTRY.clear()
             _EXTENSIONS_CALLED.clear()
-            _BUILTINS_LOADED = False
             raise
+        finally:
+            _LOADING.clear()
 
 
 def _register_extensions() -> None:

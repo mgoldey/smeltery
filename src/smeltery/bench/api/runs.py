@@ -81,6 +81,27 @@ def list_runs(request: Request) -> list[M.RunSummary]:
     return out
 
 
+#: A candidate whose nearest reference dye is less similar than this is said to lie outside the calibration.
+OUTSIDE_TANIMOTO = 0.3
+
+
+def _calibration(cal: dict[str, Any] | None) -> M.Calibration | None:
+    if not cal:
+        return None
+    return M.Calibration(
+        **{k: cal[k] for k in ("shift_nm", "n", "mae_before_nm", "mae_after_nm", "loo_mae_nm", "passed")},
+        checks=[M.CalibrationCheck(**c) for c in cal["checks"]],
+        classes=[
+            M.CalibrationClass(
+                name=k, flagged=k in cal.get("flagged", {}), **{x: v[x] for x in ("n", "mean_residual_nm", "checked")}
+            )
+            for k, v in cal["classes"].items()
+        ],
+        skipped=dict(cal.get("skipped") or {}),
+        outside=sorted(n for n, d in cal.get("nearest", {}).items() if d["similarity"] < OUTSIDE_TANIMOTO),
+    )
+
+
 @router.get("/runs/{run_id}", response_model=M.RunDetail)
 def run_detail(request: Request, run_id: str) -> M.RunDetail:
     raw = record(request, run_id)
@@ -105,8 +126,11 @@ def run_detail(request: Request, run_id: str) -> M.RunDetail:
         keep=r.keep,
         unranked=r.unranked,
         has_pose_output=r.has_pose_output,
+        makes_poses="excited_states" not in r.record.get("inputs", {}),
+        calibration=_calibration(r.record["results"].get("calibration")),
         n_poses={k: int(v["n_poses"]) for k, v in poses.items()},
         unit=r.unit,
+        quantity=r.quantity,
         verdict=_verdict(raw),
         decisions_in=_decisions_in(raw),
     )
@@ -146,6 +170,7 @@ def run_dde(request: Request, run_id: str) -> M.DdeTable:
         z=r.z,
         keep=r.keep,
         unit=r.unit,
+        quantity=r.quantity,
         verdict=_verdict(raw),
     )
 
@@ -157,9 +182,10 @@ def run_resolved(request: Request, run_id: str) -> M.Resolved:
 
 
 @router.get("/runs/{run_id}/per_pose", response_model=list[M.PerPoseRow])
-def run_per_pose(request: Request, run_id: str, quantity: str = QUANTITY) -> list[M.PerPoseRow]:
+def run_per_pose(request: Request, run_id: str, quantity: str | None = None) -> list[M.PerPoseRow]:
     try:
-        return [M.PerPoseRow(**x) for x in R.per_pose_table(run(request, run_id), quantity)]
+        r = run(request, run_id)
+        return [M.PerPoseRow(**x) for x in R.per_pose_table(r, quantity or r.quantity)]
     except (KeyError, ValueError) as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
 
@@ -187,12 +213,12 @@ def _figure(request: Request, run_id: str, name: str) -> dict[str, Any]:
         names, matrix = R.resolved_matrix(r)
         return _plain(matrix_figure(names, matrix, table))
     try:
-        pp = R.per_pose_table(r, QUANTITY)
+        pp = R.per_pose_table(r, r.quantity)
     except (KeyError, ValueError) as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     if name == "per_pose_values":
-        return _plain(per_pose_values_figure(pp, r, QUANTITY))
-    return _plain(per_pose_figure(pp, r, quantity=QUANTITY, unit=r.unit, rows=table))
+        return _plain(per_pose_values_figure(pp, r, r.quantity))
+    return _plain(per_pose_figure(pp, r, quantity=r.quantity, unit=r.unit, rows=table))
 
 
 @router.get("/runs/{run_id}/scene")

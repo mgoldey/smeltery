@@ -26,8 +26,10 @@ test("a clean pipeline launches: the task runs smeltery on OUT/config.toml, and 
   const task = tasks.find((t) => t.command.includes("--out") && t.command.some((c) => c.endsWith("config.toml")))!;
   expect(task).toBeTruthy();
   const out = task.command[task.command.indexOf("--out") + 1]!;
-  expect(task.command.slice(-4)).toEqual(["run", `${out}/config.toml`, "--out", out].slice(-4));
-  expect(task.command.slice(-5)[0]!.endsWith("smeltery") || task.command.includes("smeltery.cli")).toBe(true);
+  // ... run OUT/config.toml --out OUT --stage-cache <workspace store>: a launched run reuses finished stages.
+  expect(task.command.slice(-6, -1)).toEqual(["run", `${out}/config.toml`, "--out", out, "--stage-cache"]);
+  expect(task.command.at(-1)).toMatch(/\/\.smeltery\/stages$/);
+  expect(task.command.at(-7)!.endsWith("smeltery") || task.command.includes("smeltery.cli")).toBe(true);
   expect(existsSync(`${out}/config.toml`)).toBe(true);
   const written = readFileSync(`${out}/config.toml`, "utf8");
   expect(written).toContain("[[pocket.site]]");

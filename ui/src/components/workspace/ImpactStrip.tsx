@@ -12,6 +12,7 @@ const POSES_FROM: Record<Impact["poses_from"], string> = {
   computed: "from poses placed now (no docking, no SCF)",
   "source run": "from the source run's poses: nothing upstream of them changed",
   none: "cannot say until poses exist",
+  molecules: "from the molecules alone: this pipeline has no poses",
 };
 
 function Memory({ m }: { m: Impact["memory"] }) {

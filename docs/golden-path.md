@@ -10,6 +10,13 @@ smeltery golden init --out myrun.toml --parent "lead" --parent-smiles "..."
 
 Edit `myrun.toml`: add analogue SMILES under `[candidates]`, and (optionally) a pocket file / structure spec.
 
+Or start from a pipeline that already works and change it in the same command
+([pipelines.md](pipelines.md)):
+
+```sh
+smeltery new myrun --from benzoic-rhf --add 4-Me="Cc1ccc(C(=O)O)cc1" --set cut.keep=1
+```
+
 ## 2. Plan first (no SCF, seconds)
 
 ```sh

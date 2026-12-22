@@ -169,7 +169,10 @@ def test_per_pose_has_one_line_per_analogue_pose(run):
     table = results.per_pose_table(run)
     fig = per_pose_figure(table, run, rows=results.ddE_table(run))
     assert len(fig.data) == len(table) == len(run.analogues) * 4
-    assert list(fig.data[0].x) == [run.parent, table[0]["candidate"]]
+    # the ends say which is which; the names are in the subplot titles, where they do not collide
+    assert list(fig.data[0].x) == ["parent", "analogue"]
+    assert any(a.text.startswith(table[0]["candidate"]) for a in fig.layout.annotations)
+    assert run.parent in fig.layout.title.text
 
 
 def test_funnel_has_a_bar_per_stage_and_marks_an_unranked_cut(run, unranked_run):

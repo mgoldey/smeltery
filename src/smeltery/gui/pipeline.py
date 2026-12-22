@@ -39,6 +39,10 @@ def _alternative_placed(m: Method, placed: list[str]) -> bool:
     return any(o in placed for o in m.exclusive)
 
 
+#: The stage that replaces the pocket funnel with an absorption ranking (`smeltery.excited_run`).
+EXCITED = "excited_states"
+
+
 class PipelineError(ValueError):
     """`Pipeline.compile()` on a pipeline whose `check()` has errors. Carries the issues."""
 
@@ -169,13 +173,16 @@ class Pipeline:
             for other in m.exclusive:
                 if other in known and keys.index(other) > keys.index(k):
                     issues.append(Issue("error", k, f"cannot be combined with {other!r}"))
+        excited = EXCITED in known
         for k, m in catalog().items():
+            if excited and k != "cut":
+                continue  # an excited-state pipeline needs only itself and the cut (smeltery.excited_run)
             if m.required and k not in known and not _alternative_placed(m, known):
                 alts = "".join(f" or {o!r} ({method(o).label})" for o in m.exclusive if method(o).wired)
                 issues.append(Issue("error", None, f"add {k!r} ({m.label}){alts}: every pipeline needs it"))
         if "structure" in known and "docking" not in known:
             issues.append(Issue("error", "structure", "a structure is docked into: add 'docking' after it"))
-        if "pocket" not in known and "structure" not in known:
+        if "pocket" not in known and "structure" not in known and not excited:
             issues.append(Issue("error", None, "add 'pocket' or 'structure': the field-interaction tier needs a field"))
         issues += self._dataflow(known)
         issues += self._params(known)
@@ -203,6 +210,8 @@ class Pipeline:
         for k in known:
             m = method(k)
             needs = set(m.needs)
+            if k == "cut" and EXCITED in known:
+                needs = {"target_offset_nm"}  # it ranks on what the excited-state stage provides
             if k == "docking" and {"receptor", "box_center"} <= set(self.stage(k).params):
                 needs.discard("receptor")  # a hand-prepared receptor and box stand in for [structure]
             for a in sorted(needs - provided):
@@ -250,7 +259,9 @@ class Pipeline:
             out.append(Issue("note", "forcefield", "strain is recorded; no pose is rejected without max_strain_kcal"))
         if "gfn2" in known:
             out.append(Issue("note", "gfn2", "GFN2 energies are recorded, never ranked on"))
-        if "cut" in known and "floor" not in self.stage("cut").params and self._tier_floor() is None:
+        # an excited-state pipeline's floor depends on its settings; the config validator says when it is unmeasured
+        excited = EXCITED in known
+        if "cut" in known and not excited and "floor" not in self.stage("cut").params and self._tier_floor() is None:
             out.append(
                 Issue(
                     "error",
@@ -342,8 +353,11 @@ class Pipeline:
             p.decisions = dict(cfg["decisions"])
         if isinstance(cfg.get("run"), dict):
             p.run = dict(cfg["run"])
+        excited = EXCITED in cfg  # no pocket, poses or field: only what the config places, and the cut
         for section, key in by_section.items():
             m = method(key)
+            if excited and section not in cfg and key != "cut":
+                continue
             alternative = any(method(o).section in cfg for o in m.exclusive)
             if section in cfg or (m.required and not alternative) or (key == "docking" and "structure" in cfg):
                 p.add(key, dict(cfg.get(section, {})))

@@ -1,0 +1,64 @@
+# HYPOTHESIS (stated before this run, from the calibration's own bands)
+#   Question: which of these eight azo dyes could serve as a dark quencher for a green (520 nm) emitter?
+#   Claim: at the calibrated tier's 31 nm floor the screen can reject dyes whose band is far from 520 nm, but
+#   cannot order dyes that sit within a floor of each other. Concretely, against the parent (a dimethylamino
+#   benzothiazolyl azo dye, band near 500 nm):
+#     - the two sulfonated quinolone azo dyes absorb more than 31 nm further from 520 nm than the parent and the
+#       cut REJECTS them;
+#     - the other five tie with the parent within the floor and the cut KEEPS them as one unordered group, so
+#       keep = 5 resolves and no smaller keep does.
+#   Refuted if: the cut keeps a sulfo-quinolone, rejects any of the other five, or comes out UNRANKED at keep = 5.
+#   Checked against the lab: the measured maxima (campaigns/azo_calib/data/azo_pairs.json) put the sulfo-quinolones
+#   69 and 100 nm from 520 nm, so rejecting them is right; they put the acetyl anilino-azobenzene 88 nm off, so
+#   keeping it is the miss the 31 nm floor predicts the screen will make for some dyes.
+#   What it is worth: these eight dyes are among the 13 the floor was measured on, so this is a reproducibility
+#   check of the calibrated screen as a `smeltery run` pipeline, not an out-of-sample test of it.
+#
+# OUTCOME (2026-12-20, after the [calibration] step below was added): REFUTED. The hypothesis assumed the 31 nm
+#   floor measured on 13 azo dyes; this pipeline now measures its own floor on 27 reference dyes across six
+#   chromophore classes, and that floor is 49 nm (shift -0.04 nm, leave-one-out error 49.1 nm). At 49 nm the
+#   +44 nm sulfo-quinolone (sulfo-quin-meo) ties with the parent, so keep = 5 comes out UNRANKED; only the
+#   +123 nm sulfo-quinolone is rejected. Two checks fail: loo_stability (the pyridinium phenolate moves the shift
+#   by 6.8 nm) and per_class (the aminoazobenzenes, -37 nm, and the charged styryls, +96 nm, are off the common
+#   shift), so five candidates carry an extra 37 nm of uncertainty. campaigns/azo_calib/CALIBRATION.md has the rest.
+#
+# The method: TDA-B3LYP/def2-SVP in IEF-PCM dichloromethane on one PBE/def2-SVP-optimised geometry per dye, the
+# first bright root (f >= 0.1) as the band (docs/tiers/excited_states.md). Each dye is ranked by
+# |lambda_max - 520 nm| relative to the parent: lower is better, the parent is 0. These eight are the calibration
+# dyes measured in dichloromethane.
+campaign = "azo-dyes"
+parent = "meo-btz-nme2"
+
+[candidates]
+meo-btz-nme2 = "COc1ccc2nc(N=Nc3ccc(N(C)C)cc3)sc2c1"
+br-btz = "CCN(CC)c1ccc(N=Nc2nc3ccc(Br)cc3s2)cc1"
+acetyl-anilino = "CC(=O)c1ccc(N=Nc2ccc(Nc3ccccc3)cc2)cc1"
+meo-btz-net2 = "CCN(CC)c1ccc(N=Nc2nc3ccc(OC)cc3s2)cc1"
+no2-btz = "CCN(CC)c1ccc(N=Nc2nc3ccc([N+](=O)[O-])cc3s2)cc1"
+ester-btz = "CCOC(=O)c1ccc2nc(N=Nc3ccc(N(CC)CC)cc3)sc2c1"
+sulfo-quin-meo = "COc1ccc(N=Nc2c(O)c3ccccc3n(C)c2=O)c(S(=O)(=O)O)c1"
+sulfo-quin-cooh = "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2C(=O)O)c(O)c2ccccc21"
+
+[excited_states]
+target_nm = 520.0
+preset = "tda-b3lyp-svp"
+solvent = "dichloromethane"
+n_roots = 12
+n_conformers = 1
+seed = 7
+geometry_optimization = "pbe-svp"
+band = "first"
+f_bright = 0.1
+
+[cut]
+keep = 5
+z = 2.0
+
+# Calibrate the screen against the lab before ranking: reference.csv holds measured bands for 27 dyes that are not
+# candidates. They are computed with the [excited_states] method above, the mean lab-minus-computed difference is
+# added to every band, and the floor becomes the leave-one-out error of that shifted band. Change the method and the
+# calibration follows it; edit reference.csv to calibrate on other dyes.
+[calibration]
+reference = "reference.csv"
+max_loo_spread_nm = 5.0
+min_references = 5

@@ -9,10 +9,11 @@ from __future__ import annotations
 import json
 import math
 
+import numpy as np
 import pytest
 
 from smeltery import excited_record as er
-from smeltery.excited import ABSORPTION_MAX_RULE, QUANTITIES, ExcitedStates, Spectrum, absorption_max
+from smeltery.excited import ABSORPTION_MAX_RULE, GEOMETRY, QUANTITIES, ExcitedStates, Spectrum, absorption_max
 from smeltery.model import Candidate
 
 ferric = pytest.importorskip("ferric")
@@ -56,9 +57,10 @@ def test_preset_fills_the_method_tier_and_explicit_fields_override():
     assert t2.basis == "sto-3g"
 
 
-def test_bse_tda_takes_no_functional():
-    with pytest.raises(ValueError, match="RHF reference"):
-        ExcitedStates(method="bse-tda", functional="b3lyp")
+def test_a_bse_functional_is_its_kohn_sham_starting_point():
+    t = ExcitedStates(method="bse-tda", functional="pbe0", basis="sto-3g")
+    assert t.method_tier()["id"] == "bse-tda-g0w0@pbe0/sto-3g"
+    assert ExcitedStates(method="bse-tda", basis="sto-3g").method_tier()["id"] == "bse-tda-g0w0@hf/sto-3g"
 
 
 def test_unknown_preset_and_method_are_refused():
@@ -308,8 +310,8 @@ def test_solvent_misuse_is_refused():
         ExcitedStates(preset="cis-sto3g", solvent_optical_epsilon=1.8)
     with pytest.raises(ValueError, match="solvent_response must be"):
         ExcitedStates(preset="cis-sto3g", solvent="water", solvent_response="bogus")
-    with pytest.raises(ValueError, match="bse-tda has no implicit-solvent"):
-        ExcitedStates(method="bse-tda", solvent="water")
+    with pytest.raises(ValueError, match="drpa has no implicit-solvent"):
+        ExcitedStates(method="drpa", solvent="water")
 
 
 @pytest.mark.skipif(
@@ -326,3 +328,124 @@ def test_solvated_tier_runs_and_moves_the_roots():
     vac, noneq, eq = s1(), s1(solvent="water"), s1(solvent="water", solvent_response="equilibrium")
     assert vac != noneq  # the solvated run moves S1
     assert noneq != eq  # the response dielectric is part of the answer
+
+
+# ---- geometry optimization -------------------------------------------------------------------------------------
+
+
+def test_geometry_optimization_is_part_of_the_tier_identity_and_absent_by_default():
+    plain = ExcitedStates(preset="cis-sto3g")
+    opt = ExcitedStates(preset="cis-sto3g", geometry_optimization="pbe-svp")
+    assert "geometry_optimization" not in plain.settings()
+    assert "geometry_optimization" not in plain.method_tier()  # every earlier record is unchanged
+    assert opt.settings()["geometry_optimization"] == "pbe-svp"
+    assert opt.method_tier()["geometry_optimization"] == "pbe-svp"
+    assert opt.method_tier()["id"] != plain.method_tier()["id"]
+    assert "+opt[pbe-svp]" in opt.method_tier()["id"]
+    assert plain.geometry_recipe() == GEOMETRY
+    assert "PBE/def2-SVP" in opt.geometry_recipe() and opt.geometry_recipe().startswith(GEOMETRY)
+    assert "geometry optimization" in opt.estimate_cost([])["basis"]
+
+
+def test_unknown_geometry_optimization_is_refused():
+    with pytest.raises(ValueError, match="geometry_optimization must be"):
+        ExcitedStates(preset="cis-sto3g", geometry_optimization="b3lyp-tzvp")
+
+
+@pytest.mark.skipif(not hasattr(ferric, "run_optimize"), reason="ferric without run_optimize")
+def test_geometry_optimization_relaxes_each_pose_and_leaves_the_input_poses_alone():
+    c = Candidate(name="x", smiles="C=O")
+    t = ExcitedStates(preset="cis-sto3g", n_roots=3, n_conformers=1, seed=7, geometry_optimization="pbe-svp")
+    t.run([c], {})
+    before, after = c.poses[0], t.optimized_poses["x"][0]
+    assert before.symbols == after.symbols
+    # the optimizer moved the atoms; the candidate's own poses are untouched
+    assert float(np.abs(before.coords_ang - after.coords_ang).max()) > 1e-3
+    assert t.spectra["x"][0].energies_eV
+    # C=O bond length at PBE/def2-SVP, in Angstrom
+    d = float(np.linalg.norm(after.coords_ang[0] - after.coords_ang[1]))
+    assert 1.18 < d < 1.26
+    plain = ExcitedStates(preset="cis-sto3g", n_roots=3, n_conformers=1, seed=7)
+    c2 = Candidate(name="x", smiles="C=O")
+    plain.run([c2], {})
+    assert plain.optimized_poses == {}
+    assert plain.spectra["x"][0].energies_eV != t.spectra["x"][0].energies_eV
+
+
+@pytest.mark.skipif(not hasattr(ferric, "run_optimize"), reason="ferric without run_optimize")
+def test_an_unconverged_optimization_is_refused_not_used(monkeypatch):
+    import smeltery.excited as ex
+
+    monkeypatch.setattr(ex, "OPTIMIZATION_MAX_STEPS", 1)
+    t = ExcitedStates(preset="cis-sto3g", n_roots=3, n_conformers=1, seed=7, geometry_optimization="pbe-svp")
+    with pytest.raises(ex.ExcitedStateError, match="did not converge|optimization failed"):
+        t.run([Candidate(name="x", smiles="CC(=O)N")], {})
+    assert "x" not in t.spectra
+
+
+# ---- band rule and the calibrated floor -------------------------------------------------------------------------
+
+CALIBRATED = dict(
+    preset="tda-b3lyp-svp", n_roots=12, band="first", f_bright=0.1, geometry_optimization="pbe-svp", solvent="ethanol"
+)
+
+
+def test_first_band_takes_the_lowest_energy_bright_root_not_the_brightest():
+    # a dark root (2.2 eV), the visible pi->pi* (2.6 eV, f 0.4) and a brighter UV band (4.2 eV, f 0.9)
+    spec = Spectrum(energies_eV=(2.2, 2.6, 4.2), oscillator_strengths=(0.001, 0.4, 0.9))
+    assert absorption_max(spec, f_bright=0.1, rule="brightest")[1] == pytest.approx(4.2)
+    assert absorption_max(spec, f_bright=0.1, rule="first")[1] == pytest.approx(2.6)
+    # f_bright decides what counts as bright: at 0.5 the first bright root is the UV one
+    assert absorption_max(spec, f_bright=0.5, rule="first")[1] == pytest.approx(4.2)
+    with pytest.raises(ValueError, match="rule must be"):
+        absorption_max(spec, rule="reddest")
+
+
+def test_band_is_opt_in_and_part_of_the_identity():
+    base = ExcitedStates(preset="tda-b3lyp-svp")
+    assert "band" not in base.settings() and "+band" not in base.method_tier()["id"]  # earlier records unchanged
+    first = ExcitedStates(preset="tda-b3lyp-svp", band="first")
+    assert first.settings()["band"] == "first" and first.method_tier()["id"].endswith("+band[first]")
+    with pytest.raises(ValueError, match="band must be"):
+        ExcitedStates(preset="tda-b3lyp-svp", band="reddest")
+
+
+def test_the_calibrated_calculation_has_a_measured_floor_and_every_variant_does_not():
+    t = ExcitedStates(**CALIBRATED)
+    assert t.systematic_floor("lambda_max_nm") == pytest.approx(31.0)
+    assert t.systematic_floor("S1_eV") is None  # only the band was compared against experiment
+    variants = [
+        {"geometry_optimization": "none"},
+        {"band": "brightest"},
+        {"f_bright": 0.01},
+        {"solvent": None},
+        {"n_roots": 6},
+        {"preset": "tda-camb3lyp-svp"},
+        {"solvent_response": "equilibrium"},
+        {"conformer_weighting": "mmff-boltzmann"},
+    ]
+    for change in variants:
+        assert ExcitedStates(**{**CALIBRATED, **change}).systematic_floor("lambda_max_nm") is None, change
+
+
+def test_a_cut_on_the_calibrated_tier_uses_its_floor():
+    from smeltery.funnel import UnmeasuredFloorError, cut
+    from smeltery.model import Measurement
+
+    m = {k: Measurement(v, 0.0, 1, (v,), "nm") for k, v in {"a": 450.0, "b": 470.0, "c": 520.0}.items()}
+    res = cut(m, keep=1, tier=ExcitedStates(**CALIBRATED), quantity="lambda_max_nm")
+    assert res.floor == pytest.approx(31.0)
+    assert res.groups == [["a", "b"], ["c"]]  # 20 nm apart is inside the floor; 50 nm is not
+    with pytest.raises(UnmeasuredFloorError):
+        cut(m, keep=1, tier=ExcitedStates(preset="tda-b3lyp-svp"), quantity="lambda_max_nm")
+
+
+def test_record_reports_the_band_rule_it_used():
+    from smeltery.excited import ABSORPTION_MAX_RULES
+
+    t = ExcitedStates(**CALIBRATED)
+    cand = Candidate(name="x", smiles="C=O")
+    spec = Spectrum((2.6, 4.2), (0.4, 0.9))
+    cand.per_pose["lambda_max_nm"] = [absorption_max(spec, t.window_nm, t.f_bright, t.band)[0]]
+    rec = er.from_candidate(cand, t, [spec])
+    assert rec["provenance"]["absorption_max_rule"] == ABSORPTION_MAX_RULES["first"]

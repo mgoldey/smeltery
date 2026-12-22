@@ -229,3 +229,16 @@ def test_a_second_preview_returns_the_running_one(client_for):
         t.status = "done"
     third = c.post("/api/pipelines/p1/preview").json()["task"]
     assert third != first and len(ports["task_queue"].submitted) == 2
+
+
+def test_an_absorption_pipeline_is_costed_from_its_molecules_not_poses(client_for):
+    c, _ = client_for()
+    toml = (
+        'campaign = "toy"\nparent = "p"\n\n[candidates]\np = "C=CC=C"\na = "C=CC=CC=C"\n\n'
+        '[excited_states]\ntarget_nm = 300\npreset = "cis-sto3g"\nn_conformers = 1\n\n[cut]\nkeep = 1\nfloor = 10.0\n'
+    )
+    got = _post(c, toml)
+    assert got["issues"] == []
+    assert got["poses_from"] == "molecules"
+    assert got["seconds"]["basis"] and "poses" not in got["seconds"]["basis"]
+    assert got["memory"]["verdict"] == "cannot say" and "2 molecules" in got["memory"]["basis"]

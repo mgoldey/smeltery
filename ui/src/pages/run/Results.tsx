@@ -8,10 +8,12 @@ import { EmptyState } from "../../components/EmptyState";
 import { PerPoseTable } from "../../components/PerPoseTable";
 import { PlotlyFigure } from "../../components/PlotlyFigure";
 import { VerdictBanner } from "../../components/VerdictBanner";
+import { deltaLabel } from "../../components/quantity";
 import { useScheme } from "../../styles/scheme";
 import { useRunId } from "./RunLayout";
 import { Attrition } from "../../components/Attrition";
-import { attritionQuery, ddeQuery, figureQuery, perPoseQuery, verdictQuery } from "../../api/queries";
+import { CalibrationPanel } from "../../components/CalibrationPanel";
+import { attritionQuery, ddeQuery, figureQuery, perPoseQuery, runQuery, verdictQuery } from "../../api/queries";
 
 function useFigure(runId: string, name: "forest" | "matrix" | "per_pose" | "per_pose_values", enabled: boolean) {
   const theme = useScheme();
@@ -31,7 +33,11 @@ export function Results() {
   const perPoseValues = useFigure(runId, "per_pose_values", ok && !pairs);
   const rows = useQuery({ ...perPoseQuery(runId), enabled: ok });
   const attrition = useQuery({ ...attritionQuery(runId), enabled: ok });
+  const detail = useQuery({ ...runQuery(runId), enabled: ok });
   const sizes = groupSizes(table.data?.rows ?? []);
+  const delta = deltaLabel(table.data?.quantity);
+  // an absorption screen computes conformers of each molecule on its own; every other run docks poses in a site
+  const member = detail.data?.makes_poses === false ? "conformer" : "pose";
 
   return (
     <div className="body">
@@ -50,27 +56,38 @@ export function Results() {
           <>
             {attrition.isError ? <p className="empty-state">The attrition could not be read: {attrition.error.message}</p> : null}
             <Attrition data={attrition.data} />
-            <h2>Paired ΔΔE against the parent</h2>
-            <p className="lede">
-              Mean ± {table.data.z}·SEM per analogue. Candidates the cut could not separate share a band and a label; their
-              order inside it means nothing.
-            </p>
+            <CalibrationPanel data={detail.data?.calibration} />
+            <h2>{delta} against the parent</h2>
+            {/* One measurement per candidate (an excited-state screen: one optimised geometry each) has no spread, so a
+                "SEM 0.00" would read as perfect certainty. The floor is the uncertainty there, and the page says so. */}
+            {table.data.rows.length && table.data.rows.every((r) => r.n <= 1) ? (
+              <p className="lede" data-testid="single-measurement">
+                One measurement per candidate, so there is no SEM: the uncertainty is the cut&apos;s floor (above), the
+                error this method was measured to make. Candidates within the floor of each other share a group; their
+                order inside it means nothing.
+              </p>
+            ) : (
+              <p className="lede">
+                Mean ± {table.data.z}·SEM per analogue. Candidates the cut could not separate share a band and a label;
+                their order inside it means nothing.
+              </p>
+            )}
             {table.data.rows.length === 0 ? (
               <EmptyState action={{ label: "Open the run provenance", to: `/run/${runId}/provenance` }}>
-                No analogue has a paired ΔΔE in this run; the parent alone gives nothing to compare.
+                No analogue has a {delta} in this run; the parent alone gives nothing to compare.
               </EmptyState>
             ) : null}
             {forest.isError ? <p className="empty-state">The forest plot could not be drawn: {forest.error.message}</p> : null}
             {forest.data && table.data.rows.length ? <PlotlyFigure figure={forest.data} name="forest" /> : null}
             {table.data.rows.length ? (
-              <table className="grid" aria-label="Paired ΔΔE">
+              <table className="grid" aria-label={delta}>
                 <thead>
                   <tr>
                     <th>Candidate</th>
                     <th className="num">Mean ({table.data.unit})</th>
                     <th className="num">SEM</th>
                     <th className="num">Interval</th>
-                    <th className="num">Poses</th>
+                    <th className="num">{member === "conformer" ? "Conformers" : "Poses"}</th>
                     <th>Group</th>
                     <th>Cut</th>
                   </tr>
@@ -90,9 +107,9 @@ export function Results() {
                         </button>
                       </td>
                       <td className="num">{r.mean.toFixed(2)}</td>
-                      <td className="num">{r.sem.toFixed(2)}</td>
+                      <td className="num">{r.n <= 1 ? "—" : r.sem.toFixed(2)}</td>
                       <td className="num">
-                        {r.lo.toFixed(2)} to {r.hi.toFixed(2)}
+                        {r.n <= 1 ? "—" : `${r.lo.toFixed(2)} to ${r.hi.toFixed(2)}`}
                       </td>
                       <td className="num">{r.n}</td>
                       <td>{groupLabel(r.group, sizes.get(r.group) ?? 1)}</td>
@@ -129,30 +146,39 @@ export function Results() {
             <p className="lede">The funnel's own test for each pair, at the same z and floor as the cut.</p>
             {matrix.isError ? <p className="empty-state">The pair matrix could not be drawn: {matrix.error.message}</p> : null}
             {matrix.data && table.data.rows.length ? <PlotlyFigure figure={matrix.data} name="matrix" /> : null}
-            <h2>Per-pose pairs</h2>
+            <h2>Per-{member} pairs</h2>
             <div className="controls" role="group" aria-label="Per-pose view">
               <button type="button" aria-pressed={pairs} onClick={() => setPairs(true)}>
                 Paired lines
               </button>
               <button type="button" aria-pressed={!pairs} onClick={() => setPairs(false)}>
-                Values per pose
+                Values per {member}
               </button>
             </div>
             {pairs ? (
               <>
-                <p className="lede">Each line joins an analogue's pose to the parent's pose with the same index; pairing is why the paired SEM is small.</p>
+                <p className="lede">
+                  {member === "conformer"
+                    ? "Each line joins the parent's band to an analogue's band, conformer by conformer. Conformers are computed on their own, not built on the parent's, so nothing is cancelled by pairing them."
+                    : "Each line joins an analogue's pose to the parent's pose with the same index; pairing is why the paired SEM is small."}
+                </p>
                 {perPose.isError ? <p className="empty-state">{perPose.error.message}</p> : null}
                 {perPose.data && table.data.rows.length ? <PlotlyFigure figure={perPose.data} name="per_pose" /> : null}
               </>
             ) : (
               <>
-                <p className="lede">The parent's and each analogue's own value at every pose, before pairing.</p>
+                <p className="lede">The parent&apos;s and each analogue&apos;s own value at every {member}, before pairing.</p>
                 {perPoseValues.isError ? <p className="empty-state">{perPoseValues.error.message}</p> : null}
                 {perPoseValues.data && table.data.rows.length ? <PlotlyFigure figure={perPoseValues.data} name="per_pose_values" /> : null}
               </>
             )}
             {rows.isError && !(pairs ? perPose.isError : perPoseValues.isError) ? <p className="empty-state">{rows.error.message}</p> : null}
-            {rows.data ? <PerPoseTable rows={rows.data} unit={table.data.unit} fileName={`per_pose_${runId}.csv`} /> : null}
+            {rows.data ? <PerPoseTable
+                rows={rows.data}
+                unit={table.data.unit}
+                fileName={`per_pose_${runId}.csv`}
+                words={member === "conformer" ? { member, quantity: table.data.quantity ?? "value" } : undefined}
+              /> : null}
           </>
         ) : null}
       </main>

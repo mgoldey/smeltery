@@ -59,7 +59,7 @@ export function PosesView({ sourceRun }: StepViewProps) {
   if (detail.isError) return <div className="banner" role="alert">{detail.error.message}</div>;
   const d: Schemas["RunDetail"] | undefined = detail.data;
   if (!d) return <p className="lede">Loading the run's poses.</p>;
-  if (!d.has_pose_output) return <NoPoseOutput />;
+  if (!d.has_pose_output) return <NoPoseOutput makesPoses={d.makes_poses} />;
   const ligands = [...d.analogues, d.parent];
   const chosen = candidate ?? d.analogues[0] ?? d.parent;
   const n = d.n_poses[chosen] ?? 0;

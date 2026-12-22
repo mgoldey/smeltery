@@ -34,7 +34,7 @@ ships it prebuilt.
 uv run --extra bench smeltery bench --demo --open
 ```
 
-`--demo` copies all five prebuilt pipelines, each with its inputs and a finished run, into your
+`--demo` copies all six prebuilt pipelines, each with its inputs and a finished run, into your
 per-user Bench directory and opens on the `benzoic-rhf` run. It is idempotent: a second `--demo`
 never overwrites your edits. Add a `ROOT` argument to use another directory. Details in
 [docs/bench.md](docs/bench.md).
@@ -74,15 +74,15 @@ OPENBLAS_NUM_THREADS=1 uv run smeltery run examples/mwe_benzoic.toml --out out/b
 ```
 candidate  formula                paired ddE  unpaired SEM
 benzoic    C7H6O2        +0.0000 ± 0.0000 kcal/mol             -
-4-F        C7H5FO2       +1.8097 ± 0.0683 kcal/mol        1.2054
-4-Cl       C7H5ClO2      +5.0243 ± 0.1228 kcal/mol        1.1959
+4-F        C7H5FO2       +1.7913 ± 0.0628 kcal/mol        1.1634
+4-Cl       C7H5ClO2      +5.0337 ± 0.1272 kcal/mol        1.1004
 
 cut (keep=1, z=2): survivors=['4-F'] | groups: [['4-F'], ['4-Cl']]
 ```
 
 ΔΔE is each analogue's field interaction energy relative to the parent, on paired poses.
 Electron-withdrawing substituents weaken binding to the cationic pocket, so Cl ranks worse
-than F, in line with their Hammett σp values. The paired error bars are 10–17× smaller than
+than F, in line with their Hammett σp values. The paired error bars are 9–19× smaller than
 the unpaired ones. `out/benzoic/` is a self-contained run directory: the config as it was
 run, copies of every input, the run record (`run-*.json`) and a per-SCF log.
 
@@ -97,7 +97,7 @@ run, copies of every input, the run record (`run-*.json`) and a per-SCF log.
   ```
 
 - **`smeltery bench`** is a workspace for every run under a directory, and the place to build a
-  pipeline from nothing: copy one of five working pipelines, start from your own parent and
+  pipeline from nothing: copy one of six working pipelines, start from your own parent and
   analogues, choose a PDB for the active site, see what an edit will cost, and run it. In a
   source checkout, build its UI once first (needs Node). More in [docs/bench.md](docs/bench.md).
 
@@ -106,16 +106,23 @@ run, copies of every input, the run record (`run-*.json`) and a per-SCF log.
   mkdir work && uv run --extra bench smeltery bench work --open
   ```
 
-**4. Start your own pipeline.**
+**4. Start your own pipeline.** A pipeline is one `pipeline.toml` plus the files it reads. Start from
+one that works and change it; `smeltery new` copies it (comments kept) and checks the result.
 
 ```bash
-uv run smeltery golden init --out myrun.toml --parent lead --parent-smiles "c1ccccc1C(=O)O"
-# add analogue SMILES under [candidates] in myrun.toml, then:
-uv run smeltery run myrun.toml --plan
-uv run smeltery run myrun.toml --out out/myrun
+uv run smeltery new --list                                    # the six prebuilts and what each needs
+uv run smeltery new my-acids --from benzoic-rhf \
+    --add 4-Me="Cc1ccc(C(=O)O)cc1" --drop 4-Cl --set cut.keep=1
+uv run smeltery run my-acids/pipeline.toml --plan             # checks it, computes nothing
+uv run smeltery run my-acids/pipeline.toml --out my-acids/run
 ```
 
-[docs/golden-path.md](docs/golden-path.md) goes from there to a shareable bundle.
+`--set` changes any setting by its dotted name (`excited_states.preset=tda-camb3lyp-svp`), `--add` and
+`--drop` edit the candidates, and `--candidates-from RUN --top N` takes the best N of a finished run or
+active-learning loop. Bench's **Start here** does the same from the browser. To start from nothing,
+`uv run smeltery golden init --out myrun.toml`; [docs/golden-path.md](docs/golden-path.md) goes from
+there to a shareable bundle, and [docs/pipelines.md](docs/pipelines.md) walks one pipeline from a
+calibrated screen through an active-learning loop to a rescore with a better method.
 
 ### Troubleshooting
 
@@ -181,6 +188,7 @@ smeltery and [attestation](https://github.com/mgoldey/attestation) together, so 
 |---|---|
 | Walk one pipeline from its config to its numbers | [docs/worked-example.md](docs/worked-example.md) |
 | Go from a target to a shareable result | [docs/golden-path.md](docs/golden-path.md) |
+| Start a pipeline from another, change it, calibrate it, chain it into active learning and a rescore | [docs/pipelines.md](docs/pipelines.md) |
 | See what each tier computes, costs and may claim | [docs/tiers/index.md](docs/tiers/index.md) |
 | Use the Bench web app | [docs/bench.md](docs/bench.md) |
 | See how Bench is built (ports and adapters, the task supervisor) | [docs/architecture.md](docs/architecture.md) |

@@ -15,7 +15,7 @@ from smeltery.bench.verdict import verdict_of
 from smeltery.pocket import pdb2pqr_version
 
 PREBUILT = Path(__file__).resolve().parent.parent / "src" / "smeltery" / "prebuilt"
-NAMES = ["benzoic-rhf", "benzoic-pbe", "docking", "structure", "danuglipron-halogen"]
+NAMES = ["benzoic-rhf", "benzoic-pbe", "docking", "structure", "danuglipron-halogen", "azo-dyes"]
 
 
 #: Folders whose full plan embeds every analogue (a 74-atom parent: minutes of MCS), so the config test plans
@@ -41,10 +41,14 @@ def _plan_inputs(folder: Path) -> dict:
     Plans the whole config, as `_plan_digest(folder)` beside it does, so the two describe the same plan."""
     import tempfile
 
+    from smeltery import excited_run
     from smeltery.cli import build_plan, load_config
 
+    cfg = load_config(folder / "pipeline.toml")
+    if excited_run.is_excited(cfg):  # no pocket, poses or field: `smeltery run` plans it on its own short path
+        return excited_run.build(cfg).inputs
     with tempfile.TemporaryDirectory() as tmp:
-        return build_plan(load_config(folder / "pipeline.toml"), out_dir=Path(tmp)).inputs
+        return build_plan(cfg, out_dir=Path(tmp)).inputs
 
 
 def _needs(text: str) -> str | None:
@@ -117,10 +121,16 @@ def test_each_prebuilt_run_is_its_configs_run(name):
         # config no longer plans as written; the record has to be re-measured (scripts/build_prebuilt.py), not
         # compared. Skipping says so; it does not hide it.
         pytest.skip(f"{name}'s committed run predates G10 and its poses fail it: {str(e)[:160]}")
+    calibrated = "calibration" in here
+    if calibrated:  # the floor is measured by the run (its reference dyes), so the plan cannot know its value
+        assert here["floor"]["source"] == record["inputs"]["floor"]["source"]
+        here = {**here, "floor": record["inputs"]["floor"]}
     drift = plan_differences(here, record["inputs"])
     assert not drift, f"{name}'s plan no longer matches its committed record:\n  " + "\n  ".join(drift)
     if plan_differences_exact(here, record["inputs"]):
         pytest.skip(f"{name}'s conformer is not bit-identical here, so its digest cannot be; the inputs do match")
+    if calibrated:  # its digest covers the measured floor: the record's own, checked by verify-run
+        return
     digest = _plan_digest(folder)
     assert records[0].name == f"run-{digest[:12]}.json", "run/ has no record for the current config digest"
     assert record["input_digest"] == digest

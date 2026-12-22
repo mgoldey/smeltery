@@ -127,8 +127,12 @@ test("Methods' 'Used by' carries the pipeline's run too", async ({ page }) => {
 
 test("the arm and start-from pickers name which run of a campaign each option is", async ({ page }) => {
   const runs = (await (await page.request.get("/api/runs")).json()) as { id: string; path: string }[];
-  // The folder that names the run: the fixture's own `out` holds no name, so the one above it does.
-  const dirOf = (p: string) => p.split("/").slice(-3, -1).join("/");
+  // The folder that names the run: the fixture's own `out` holds no name, so the one above it does. A run launched
+  // by an earlier test sits in a named folder under `out`, and that folder is its name.
+  const dirOf = (p: string) => {
+    const [above, dir] = p.split("/").slice(-3, -1);
+    return dir === "out" ? `${above}/${dir}` : dir!;
+  };
   const named = (labels: string[]) => labels.filter((l) => l !== "choose a run");
 
   /** Every real option names a run directory, and no two options read the same. */

@@ -177,3 +177,15 @@ def test_synthetic_landscape_beats_the_random_draw(capsys):
         assert mean[acq][0] == pytest.approx(mean["pool"][0])
         assert (mean[acq][1:] < mean["pool"][1:]).all(), acq
         assert mean[acq][-1] < mean["pool"][-1] - 0.3, acq
+
+
+def test_the_blocked_kernel_equals_the_broadcast_min_max_form():
+    rng = np.random.default_rng(0)
+    a = rng.integers(0, 4, (150, 1024)).astype(float)
+    b = rng.integers(0, 4, (40, 1024)).astype(float)
+    a[3] = 0.0  # an empty row: kernel 1 by convention against an empty one, 0 against the rest
+    b[5] = 0.0
+    num = np.minimum(a[:, None, :], b[None, :, :]).sum(-1)
+    den = np.maximum(a[:, None, :], b[None, :, :]).sum(-1)
+    want = np.where(den > 0, num / np.where(den > 0, den, 1.0), 1.0)
+    assert np.array_equal(al_proposers.tanimoto_kernel(a, b), want)

@@ -31,6 +31,8 @@ from smeltery.run_inputs import poses_key
 _log = logging.getLogger(__name__)
 
 CANNOT_SAY = "cannot say until poses exist"
+#: What can be said of an excited-state pipeline's memory before it runs: the tier has no memory model.
+EXCITED_MEMORY = "the excited-state tier has no memory model; a TDA-PCM solve on a 28-heavy-atom dye took ~9 GB"
 
 
 @dataclass
@@ -128,6 +130,16 @@ def impact(
     try:
         cfg = validate_config(dict(raw))
         cfg["_dir"] = str(base_dir)
+        if "excited_states" in cfg:  # no poses: the cost is the molecules' own, reference dyes included
+            from smeltery import excited_run
+
+            plan = excited_run.build(cfg)
+            molecules = plan.candidates + excited_run._reference_candidates(plan)
+            cost = plan.tier.estimate_cost(molecules)
+            result.seconds = {"value": cost.get("predicted"), "basis": cost.get("basis", CANNOT_SAY)}
+            result.memory = planning.memory_cannot_say(plan.tier, f"{len(molecules)} molecules; {EXCITED_MEMORY}")
+            result.poses_from = "molecules"
+            return result
         tier = planning.measurement_tier(cfg)
         cands: list[Candidate] | None = None
         if "docking" not in cfg and "structure" not in cfg:

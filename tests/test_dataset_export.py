@@ -189,7 +189,9 @@ def test_golden_parquet_file_has_the_columns_rows_provenance_and_metadata(tmp_pa
     assert set(col["ferric_dirty"]) == {rec["ferric"]["dirty"]}
     assert set(col["ferric_provenance_level"]) == {"VERIFIED"}
     assert set(col["smeltery_version"]) == {rec["smeltery_version"]}
-    assert set(col["record_sha256"]) == {None}  # this record predates the self-hash: null, not invented
+    # the record's own self-hash, carried through and true of the record as committed
+    assert rec["record_sha256"] == digest({k: v for k, v in rec.items() if k != "record_sha256"})
+    assert set(col["record_sha256"]) == {rec["record_sha256"]}
     # no core record beside it: no digest, and the identity a core record would state for a run given no name
     assert set(col["core_record_sha256"]) == {None}
     assert set(col["family"]) == {rec["campaign"]}
@@ -212,6 +214,9 @@ def test_the_record_sha256_is_carried_when_the_record_has_one(tmp_path, pa):
     rec["record_sha256"] = digest({k: v for k, v in rec.items() if k != "record_sha256"})
     path.write_text(json.dumps(rec))
     assert {r["record_sha256"] for r in D.export_rows([out])} == {rec["record_sha256"]}
+    del rec["record_sha256"]  # a record from before the self-hash: null, not invented
+    path.write_text(json.dumps(rec))
+    assert {r["record_sha256"] for r in D.export_rows([out])} == {None}
 
 
 def test_runs_concatenate_with_one_schema_whatever_each_run_contains(tmp_path, pa):

@@ -41,7 +41,7 @@ def __getattr__(name: str):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-State = Literal["ready", "needs_input", "off", "changed", "stale"]
+State = Literal["ready", "needs_input", "off", "changed", "stale", "unused"]
 
 #: What flows into and out of each step (static: the order of the steps is the data flow).
 _INPUTS: dict[str, list[dict]] = {
@@ -69,6 +69,23 @@ _GIVES: dict[str, list[dict]] = {
     "measure": [{"to": "cut", "text": "ΔE_int per analogue"}],
     "cut": [],
 }
+
+
+#: An absorption pipeline (`[excited_states]`, smeltery.excited_run) ranks molecules by their band: it has no pocket,
+#: no poses and no pose checks, so those steps are "unused" (not "off": there is nothing to add), and the measure and
+#: cut steps say what flows through them instead of a field interaction energy.
+_EXCITED_UNUSED = ("active_site", "poses", "checks")
+_EXCITED_LABEL = {"measure": "Absorption band"}
+_EXCITED_MEASURE = ("excited_states", "calibration")
+_EXCITED_INPUTS: dict[str, list[dict]] = {
+    "measure": [{"from": "ligands", "text": "the parent and its analogues (and any reference dyes it calibrates on)"}],
+    "cut": [{"from": "measure", "text": "each analogue's distance from the target band, against the parent's"}],
+}
+_EXCITED_GIVES: dict[str, list[dict]] = {
+    "ligands": [{"to": "measure", "text": "the molecules to compute"}],
+    "measure": [{"to": "cut", "text": "|lambda_max - target| per molecule, calibrated when [calibration] is placed"}],
+}
+_UNUSED_SUMMARY = "Not used: this pipeline ranks molecules by their absorption band, with no pocket and no poses."
 
 
 @dataclass
@@ -149,7 +166,15 @@ def steps(p: Pipeline, baseline: Pipeline | None = None, defaults: dict | None =
     home = [_home(x, table) for x in issues]
     views: list[StepView] = []
     first_changed: int | None = None
+    excited = "excited_states" in p.keys()
     for i, (key, label, methods) in enumerate(table):
+        if excited and key in _EXCITED_UNUSED:
+            views.append(StepView(key, label, _UNUSED_SUMMARY, "unused", [], [], list(methods), None))
+            continue
+        if excited:
+            label = _EXCITED_LABEL.get(key, label)
+            if key == "measure":  # the field-interaction tiers and charge models measure poses: not offered here
+                methods = tuple(m for m in methods if m in _EXCITED_MEASURE)
         placed = [m for m in methods if m in p.keys()]
         chosen = placed[0] if placed else None
         here = [x for x, h in zip(issues, home) if h == i]
@@ -201,8 +226,8 @@ def steps(p: Pipeline, baseline: Pipeline | None = None, defaults: dict | None =
                 label=label,
                 summary=method(offered).summary if offered else "",
                 state=state,
-                inputs=[dict(d) for d in _INPUTS[key]],
-                gives=[dict(d) for d in _GIVES[key]],
+                inputs=[dict(d) for d in (_EXCITED_INPUTS if excited else _INPUTS).get(key, _INPUTS[key])],
+                gives=[dict(d) for d in (_EXCITED_GIVES if excited else _GIVES).get(key, _GIVES[key])],
                 methods=list(methods),
                 chosen=chosen,
                 params=params,

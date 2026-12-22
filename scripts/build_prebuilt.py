@@ -4,7 +4,7 @@
 
 Each run is `smeltery run <name>/pipeline.toml --out <name>/run`, so it re-runs from its own folder.
 An existing run is never overwritten unless --force. `docking` and `structure` need the docking and
-posebusters extras and pdb2pqr30 on PATH; the benzoic pipelines need only the base install.
+posebusters extras and pdb2pqr30 on PATH; the benzoic and azo-dyes pipelines need only the base install.
 """
 
 from __future__ import annotations
@@ -17,11 +17,16 @@ import sys
 from pathlib import Path
 
 PREBUILT = Path(__file__).resolve().parent.parent / "src" / "smeltery" / "prebuilt"
+#: The stage store every build reads and writes (smeltery.reuse), outside the run folder a failed build deletes; a
+#: build that failed partway, or a rebuild of unchanged code and inputs, recomputes nothing already stored.
+STAGES = Path(__file__).resolve().parent.parent / ".cache" / "stages"
 NEEDS = {
     "benzoic-rhf": "the base install (RHF: ~219 s on 2 cores, measured 2026-11-04)",
     "benzoic-pbe": "the base install (PBE: 88 s on 2 cores, measured 2026-11-04)",
     "docking": "the docking and posebusters extras and pdb2pqr30 on PATH",
     "structure": "the docking and posebusters extras and pdb2pqr30 on PATH",
+    "azo-dyes": "the base install, about 45 min per dye on 8 cores and up to ~9 GB for one TDA-PCM solve "
+    "(set FERRIC_MEM_BUDGET_GB if ferric refuses its default budget); resumes molecule by molecule",
 }
 
 
@@ -47,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
         tmp = folder / "run.new"
         shutil.rmtree(tmp, ignore_errors=True)
         cmd = [sys.executable, "-m", "smeltery", "run", str(folder / "pipeline.toml"), "--out", str(tmp)]
+        # one stage store for every build (smeltery.reuse): a failed or repeated build reuses what was computed
+        cmd += ["--stage-cache", str(STAGES)]
         if subprocess.run(cmd, check=False, env=env).returncode != 0:
             shutil.rmtree(tmp, ignore_errors=True)
             print(f"{name}: run failed; any existing run/ is kept", file=sys.stderr)

@@ -18,6 +18,13 @@ GRID = "#e4e3de"
 DECISION = {"keep": "#1baf7a", "reject": "#e34948", "hold": "#eda100", None: "#c3c2b7"}
 
 
+def member_word(run) -> str:
+    """What one of a candidate's repeated measurements is: a conformer computed on its own in an absorption run
+    (smeltery.excited_run, whose record has `excited_records`), otherwise a pose in a site."""
+    record = getattr(run, "record", None) or {}
+    return "conformer" if "excited_records" in (record.get("results") or {}) else "pose"
+
+
 def layout(fig, *, title: str, height: int = 360) -> None:
     fig.update_layout(
         title={"text": title, "x": 0, "xanchor": "left", "font": {"size": 15, "color": INK}},

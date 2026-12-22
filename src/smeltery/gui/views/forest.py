@@ -12,7 +12,7 @@ UNRANKED verdict names the analogues whose own SEM is at least their mean, becau
 
 from __future__ import annotations
 
-from ._style import BAND, BAND_ALT, INK, INK_MUTED, KEPT, NEUTRAL, NOT_KEPT, UNRANKED, layout
+from ._style import BAND, BAND_ALT, INK, INK_MUTED, KEPT, NEUTRAL, NOT_KEPT, UNRANKED, layout, member_word
 
 #: The second channel for the cut's status, so it survives colour-vision loss and greyscale print; the legend shows it.
 STATUS_SYMBOL = {True: "circle", False: "x", None: "diamond"}
@@ -46,6 +46,7 @@ def forest_figure(rows: list[dict], run, unit: str = "kcal/mol"):
     n = len(rows)
     y = list(range(n))
     fig = go.Figure()
+    word = member_word(run)
     # The per-pose values first, so the summary marker sits on top of them.
     pose_x = [v for r in rows for v in (r.get("per_pose") or [])]
     pose_y = [y[i] for i, r in enumerate(rows) for _ in (r.get("per_pose") or [])]
@@ -56,12 +57,12 @@ def forest_figure(rows: list[dict], run, unit: str = "kcal/mol"):
                 x=pose_x,
                 y=pose_y,
                 mode="markers",
-                name="one pose",
+                name=f"one {word}",
                 # As dark as the summary and a little taller: a pose that contradicts the mean must not be the
                 # faintest thing on its row. Open ticks, so a cluster still reads as a cluster.
                 marker={"size": 11, "color": INK, "opacity": 0.75, "symbol": "line-ns-open", "line": {"width": 2}},
                 customdata=pose_i,
-                hovertemplate="pose %{customdata}: %{x:.3f} " + unit + "<extra></extra>",
+                hovertemplate=word + " %{customdata}: %{x:.3f} " + unit + "<extra></extra>",
             )
         )
     # colour is never the only channel: each status also has its own marker shape (see STATUS_SYMBOL)
@@ -199,10 +200,11 @@ def forest_figure(rows: list[dict], run, unit: str = "kcal/mol"):
             showarrow=False,
             font={"color": INK, "size": 11},
         )
-    floor_txt = f"floor {run.floor:g} {unit}" if run.floor > 0 else "floor 0"
+    floor_txt = f"floor {run.floor:.4g} {unit}" if run.floor > 0 else "floor 0"
+    what = "Paired ddE" if word == "pose" else f"\u0394 {run.quantity}"
     layout(
         fig,
-        title=f"Paired ddE vs {run.parent}: mean -/+ {run.z:g}*SEM, {floor_txt}",
+        title=f"{what} vs {run.parent}: mean -/+ {run.z:g}*SEM, {floor_txt}",
         height=max(260, 70 * n + 140),
     )
     # The shared legend sits at a fixed y of -0.18, which on this plot's variable height lands on top of the
@@ -211,7 +213,9 @@ def forest_figure(rows: list[dict], run, unit: str = "kcal/mol"):
     # of plot height, so no single y clears it at every height). Put the legend first and stand the title off
     # below it, with bottom margin for both.
     fig.update_layout(
-        margin={"r": 170, "t": 90 if run.unranked else 60, "b": 120},
+        # the UNRANKED banner sits on top of the plot, so the title goes to the top of the figure, above it
+        margin={"r": 170, "t": 130 if run.unranked else 60, "b": 120},
+        title={"yref": "container", "y": 1, "yanchor": "top", "pad": {"t": 12}},
         legend={"orientation": "h", "yref": "paper", "y": -0.12, "yanchor": "top", "x": 0},
     )
     fig.update_yaxes(
@@ -223,8 +227,9 @@ def forest_figure(rows: list[dict], run, unit: str = "kcal/mol"):
         zeroline=False,
         title=None,
     )
+    axis = what.lower() if word == "pose" else what
     fig.update_xaxes(
-        title={"text": f"paired ddE ({unit}), lower is better; ticks are single poses", "standoff": 45},
+        title={"text": f"{axis} ({unit}), lower is better; ticks are single {word}s", "standoff": 45},
         zeroline=False,
     )
     return fig

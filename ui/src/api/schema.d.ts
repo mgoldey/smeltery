@@ -1607,6 +1607,67 @@ export interface components {
             /** Pose */
             pose: number;
         };
+        /**
+         * Calibration
+         * @description A `[calibration]` step's result (smeltery.excited_calibration): the shift every band was moved by, the floor it
+         *     measured, and the methodology checks.
+         */
+        Calibration: {
+            /** Checks */
+            checks: components["schemas"]["CalibrationCheck"][];
+            /** Classes */
+            classes: components["schemas"]["CalibrationClass"][];
+            /** Loo Mae Nm */
+            loo_mae_nm: number;
+            /** Mae After Nm */
+            mae_after_nm: number;
+            /** Mae Before Nm */
+            mae_before_nm: number;
+            /** N */
+            n: number;
+            /**
+             * Outside
+             * @description candidates whose nearest reference dye is under 0.3 Tanimoto: unrepresented
+             */
+            outside?: string[];
+            /** Passed */
+            passed: boolean;
+            /** Shift Nm */
+            shift_nm: number;
+            /**
+             * Skipped
+             * @description reference dyes left out of the fit, and why (no band in the window)
+             */
+            skipped?: {
+                [key: string]: string;
+            };
+        };
+        /** CalibrationCheck */
+        CalibrationCheck: {
+            /** Limit */
+            limit: number | null;
+            /** Name */
+            name: string;
+            /** Passed */
+            passed: boolean;
+            /** Says */
+            says: string;
+            /** Value */
+            value: number | null;
+        };
+        /** CalibrationClass */
+        CalibrationClass: {
+            /** Checked */
+            checked: boolean;
+            /** Flagged */
+            flagged: boolean;
+            /** Mean Residual Nm */
+            mean_residual_nm: number;
+            /** N */
+            n: number;
+            /** Name */
+            name: string;
+        };
         /** CampaignIn */
         CampaignIn: {
             /**
@@ -1808,6 +1869,11 @@ export interface components {
             floor_source: string;
             /** Keep */
             keep: number;
+            /**
+             * Quantity
+             * @default dE_int
+             */
+            quantity: string;
             /** Rows */
             rows: components["schemas"]["DdeRow"][];
             /** Unit */
@@ -2052,7 +2118,7 @@ export interface components {
              * Poses From
              * @enum {string}
              */
-            poses_from: "computed" | "source run" | "none";
+            poses_from: "computed" | "source run" | "none" | "molecules";
             /** Preview Task */
             preview_task: string | null;
             seconds: components["schemas"]["ImpactSeconds"];
@@ -3008,6 +3074,7 @@ export interface components {
         RunDetail: {
             /** Analogues */
             analogues: string[];
+            calibration?: components["schemas"]["Calibration"] | null;
             /** Campaign */
             campaign: string;
             /** Candidates */
@@ -3035,6 +3102,11 @@ export interface components {
             id: string;
             /** Keep */
             keep: number;
+            /**
+             * Makes Poses
+             * @default true
+             */
+            makes_poses: boolean;
             /** N Poses */
             n_poses: {
                 [key: string]: number;
@@ -3045,6 +3117,11 @@ export interface components {
             parent: string;
             /** Path */
             path: string;
+            /**
+             * Quantity
+             * @default dE_int
+             */
+            quantity: string;
             /** Survivors */
             survivors: string[] | null;
             /** Unit */
@@ -3185,7 +3262,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "ready" | "needs_input" | "off" | "changed" | "stale";
+            state: "ready" | "needs_input" | "off" | "changed" | "stale" | "unused";
             /** Summary */
             summary: string;
         };
@@ -6222,7 +6299,7 @@ export interface operations {
     run_per_pose_api_runs__run_id__per_pose_get: {
         parameters: {
             query?: {
-                quantity?: string;
+                quantity?: string | null;
             };
             header?: never;
             path: {

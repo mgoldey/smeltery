@@ -30,7 +30,6 @@ from importlib import metadata
 from pathlib import Path
 
 from smeltery.record import utc_now
-from smeltery.run_view import QUANTITY
 
 from .limits import floor_statement, load_limits
 
@@ -153,7 +152,7 @@ def report_data(
 
     notes: list[str] = []
     try:
-        per_pose = results.per_pose_table(run, QUANTITY)
+        per_pose = results.per_pose_table(run, run.quantity)
     except KeyError as e:
         per_pose = []
         notes.append(f"Per-pose values were not recorded ({e.args[0] if e.args else e}); paired lines omitted.")
@@ -196,6 +195,7 @@ def report_data(
         "z": run.z,
         "keep": run.keep,
         "unit": unit,
+        "quantity": run.quantity,
         "groups": run.groups,
         "survivors": run.survivors,
         "unranked": run.unranked,
@@ -777,7 +777,7 @@ def render_html(
     notes = "".join(f'<p class="note">{_e(n)}</p>' for n in d["notes"])
     pp = perpose_svgs(d)
     pp_section = (
-        f"<section><h2>Per-pose paired lines ({_e(QUANTITY)}, {_e(d['unit'])})</h2>"
+        f"<section><h2>Per-pose paired lines ({_e(d['quantity'])}, {_e(d['unit'])})</h2>"
         "<p class=\"note\">Each line joins the parent's pose <i>i</i> to the analogue's pose <i>i</i>, which is built "
         "on it. Parallel lines are why pairing cancels pose noise: compare the paired and unpaired SEM under each "
         f'panel.</p><div class="pps">{pp}</div></section>'

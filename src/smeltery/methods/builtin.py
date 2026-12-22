@@ -16,6 +16,53 @@ from . import MethodSpec, register
 from .catalog import Param, params_from_dataclass
 
 
+def _excited_params() -> tuple:
+    """The `[excited_states]` knobs a pipeline editor offers: the objective and the tier settings a config sets
+    (smeltery.excited_run.TIER_KEYS); the defaults are `ExcitedStates`' own."""
+    from smeltery.excited import ABSORPTION_MAX_RULES, GEOMETRY_OPTIMIZATIONS, PRESETS, SOLVENT_RESPONSES
+
+    return (
+        Param("target_nm", "float", required=True, help="rank by |lambda_max - target_nm|: closest is best"),
+        Param("preset", "choice", optional=True, choices=tuple(PRESETS), help="method, functional and basis"),
+        Param("solvent", "str", optional=True, help="IEF-PCM solvent name (ferric's); unset: vacuum"),
+        Param(
+            "solvent_response",
+            "choice",
+            "nonequilibrium",
+            choices=SOLVENT_RESPONSES,
+            help="optical (vertical absorption) or static dielectric in the response",
+        ),
+        Param("n_roots", "int", 6, help="excited states per conformer; 12 for the calibrated azo tier"),
+        Param("n_conformers", "int", 3, help="conformers per molecule"),
+        Param("seed", "int", 0xF00D, help="the conformer embedding seed"),
+        Param(
+            "geometry_optimization",
+            "choice",
+            "none",
+            choices=GEOMETRY_OPTIMIZATIONS,
+            help="pbe-svp relaxes each conformer first; the calibrated azo tier needs it",
+        ),
+        Param("band", "choice", "brightest", choices=tuple(ABSORPTION_MAX_RULES), help="which root is the band"),
+        Param("f_bright", "float", 0.01, help="oscillator strength a root needs to count as bright"),
+        Param("method", "str", optional=True, help="overrides the preset's method"),
+        Param("functional", "str", optional=True, help="overrides the preset's functional"),
+        Param("basis", "str", optional=True, help="overrides the preset's basis"),
+    )
+
+
+def _excited_check(cfg: dict) -> None:
+    from smeltery.excited_run import validate  # late: excited_run imports smeltery.config
+
+    validate(cfg)
+
+
+def _calibration_check(cfg: dict) -> None:
+    from smeltery.config import ConfigError
+
+    if "calibration" in cfg and "excited_states" not in cfg:
+        raise ConfigError("[calibration] corrects an absorption band: it needs [excited_states]")
+
+
 def _config_check(name: str) -> Callable[[dict], None]:
     """A config validator from `smeltery.config`, looked up by name when called, so a patched one is the one run."""
 
@@ -450,15 +497,49 @@ def builtin_specs() -> list[MethodSpec]:
             "ab_initio",
             "measure",
             tier="excited_states",
-            wired=False,
-            needs=("poses",),
-            quantity="excitation",
-            why_unwired="scored by `smeltery al run --excited PRESET` (excited_screen.ExcitedScreen), "
-            "not by a `smeltery run` funnel stage",
+            section="excited_states",
+            step="measure",
+            order=95,
+            exclusive=("field_interaction", "field_dft_interaction"),
+            quantity="target_offset_nm",
+            provides=("target_offset_nm",),
+            validate=_excited_check,
+            params=_excited_params(),
             summary=(
                 "Singlet excitation energies, oscillator strengths and an absorption maximum per conformer, via "
-                "ferric run_tddft (TDDFT, RPA/TDHF, CIS) / run_bse_tda (G0W0-BSE), or S1 alone by ΔSCF. For dye and "
-                "quencher campaigns; to be validated against lab spectra."
+                "ferric run_tddft (TDDFT, RPA/TDHF, CIS) / run_bse_tda (G0W0-BSE), or S1 alone by ΔSCF. In a "
+                "pipeline it replaces the pocket: candidates are ranked by |lambda_max - target_nm| "
+                "(smeltery.excited_run), which needs a floor: the tier's measured one (docs/tiers/excited_states.md), "
+                "one a [calibration] step measures against lab bands, or an explicit [cut] floor."
+            ),
+        ),
+        MethodSpec(
+            "calibration",
+            "Calibration against lab bands (delta shift)",
+            "decision",
+            "measure",
+            section="calibration",
+            step="measure",
+            order=96,
+            file_knobs=("reference",),
+            needs=("target_offset_nm",),
+            validate=_calibration_check,
+            params=(
+                Param(
+                    "reference",
+                    "path",
+                    required=True,
+                    help="CSV of lab bands: name,smiles,lambda_max_nm[,class][,source]; dyes that are not candidates",
+                ),
+                Param("max_loo_spread_nm", "float", 5.0, help="how far leaving one dye out may move the shift"),
+                Param("min_references", "int", 5, help="fewer reference dyes than this fails the coverage check"),
+            ),
+            summary=(
+                "Computes reference dyes with the excited-state method, adds the mean lab-minus-computed shift to "
+                "every band, and replaces the floor by the leave-one-out error. Records four pass/fail checks "
+                "(constant shift, leave-one-out stability, per-class residuals, coverage); a class the shift does "
+                "not fit adds its residual to the uncertainty of the candidates nearest it "
+                "(smeltery.excited_calibration)."
             ),
         ),
         MethodSpec(

@@ -514,7 +514,7 @@ def run_loop(
         arm = f"iter-{n:03d}"
         if screener is not None:
             cost_h = screener.predicted_cpu_h(ligand_set)
-            cost_basis = "an excited-state screen is not priced"
+            cost_basis = getattr(screener, "price_basis", "this screen states no price")
         else:
             try:
                 _cfg, built = screening.plan(
@@ -535,7 +535,8 @@ def run_loop(
                 return stop(
                     "over_budget",
                     f"iteration {n}: a budget of {budget_cpu_h:g} CPU-hours is set but this screen cannot be priced "
-                    f"({cost_basis}), so it cannot be shown to be under it",
+                    f"({cost_basis}), so it cannot be shown to be under it"
+                    + (" (state a price with --cpu-h-per-molecule)" if screener is not None else ""),
                 )
             if spent + cost_h > budget_cpu_h:
                 return stop(
@@ -560,7 +561,14 @@ def run_loop(
         if screener is not None:
             try:
                 outcome = screener.run(
-                    ligand_set, iter_dir, campaign=f"al:{loop}", arm=arm, ext={EXT_NAMESPACE: al_ext}
+                    ligand_set,
+                    iter_dir,
+                    campaign=f"al:{loop}",
+                    arm=arm,
+                    ext={EXT_NAMESPACE: al_ext},
+                    arm_quantity=objective.quantity,
+                    # "best" of a target-value objective is a distance, not a min or a max of the label
+                    arm_direction=objective.direction if objective.direction in ("min", "max") else None,
                 )
             except Exception as e:  # noqa: BLE001 - a screener's refusal is this iteration's failure, named
                 return stop("failed", f"iteration {n}: {e}")
@@ -652,6 +660,63 @@ def _bool(text: str) -> bool:
     raise argparse.ArgumentTypeError(f"expected true or false, got {text!r}")
 
 
+def _config_plan(args):
+    """Fill the excited-state loop's arguments from a pipeline config (`--config`); return its `ExcitedPlan`."""
+    from .config import load_config
+    from .excited_run import BAND, build
+
+    cfg = load_config(Path(args.config))
+    if "excited_states" not in cfg:
+        raise AlError(f"--config {args.config}: an active-learning loop takes an excited-state pipeline")
+    clash = [
+        f
+        for f, v in (
+            ("--excited", args.excited),
+            ("--reference-smiles", args.reference_smiles),
+            ("--target-value", args.target_value),
+        )
+        if v is not None
+    ]
+    if clash:
+        raise AlError(f"--config sets the method, the reference and the target; drop {', '.join(clash)}")
+    plan = build(cfg)
+    args.excited = plan.tier.method_tier()["id"]
+    args.reference_name = cfg["parent"]
+    args.reference_smiles = cfg["candidates"][cfg["parent"]]
+    args.quantity = BAND
+    args.target_value = plan.target_nm
+    return plan
+
+
+def _calibrate_target(plan, screener, out_dir: Path) -> float:
+    """Label the pipeline's reference dyes with the loop's own screen (stage store first), fit the calibration
+    (`excited_calibration.fit`) and write it to OUT/calibration.json. The loop then approaches target - shift on the
+    computed band, which is |band + shift - target| on the calibrated one."""
+    from . import excited_calibration as ec
+
+    computed, skipped = {}, {}
+    for r in plan.references:
+        rec = screener._label(f"ref:{r.name}", r.smiles)
+        if rec.get("error"):  # the tier failed on it (memory, a killed worker): a calibration missing a dye is wrong
+            raise AlError(f"calibration: reference dye {r.name} could not be computed: {rec['error']}")
+        mean = ((rec.get("labels") or {}).get("lambda_max_nm") or {}).get("mean")
+        if mean is None:
+            skipped[r.name] = "no bright band in the absorption window"
+        else:
+            computed[r.name] = float(mean)
+    used = [r for r in plan.references if r.name in computed]
+    if len(used) < 2:
+        raise AlError(f"calibration: only {len(used)} reference dyes have a band; a shift needs at least 2")
+    cal = {**ec.fit(used, computed, ec.settings(plan.cfg)).to_dict(), "skipped": skipped}
+    target = plan.target_nm - cal["shift_nm"]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    doc = {"target_nm": plan.target_nm, "computed_target_nm": target, **cal}
+    (out_dir / "calibration.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+    print(ec.describe(cal))
+    print(f"the loop approaches {target:.1f} nm computed = {plan.target_nm:g} nm calibrated")
+    return target
+
+
 def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) -> int:
     """`smeltery al run ...`: drive the active-learning loop. 0 ran, 2 a bad argument or a refusal."""
     from .settings import SettingsError, resolve
@@ -665,8 +730,13 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
         default=None,
         help="a .pdb/.pqr pocket or a .toml target definition (required unless --excited, which takes no target)",
     )
+    run.add_argument("--reference-smiles", default=None, help="the reference molecule every analogue is scored against")
     run.add_argument(
-        "--reference-smiles", required=True, help="the reference molecule every analogue is scored against"
+        "--config",
+        default=None,
+        help="an excited-state pipeline (pipeline.toml, e.g. from `smeltery new`): its [excited_states] method and "
+        "target_nm, its parent as the reference, and its [calibration] (the shift moves the target, the reference "
+        "dyes leave the pool). Replaces --excited, --reference-*, --quantity, --target-value and the tier flags",
     )
     run.add_argument("--reference-name", default="reference")
     run.add_argument("--proposer", default=None, help="module:object of a Proposer (propose(history, n) -> [SMILES])")
@@ -705,7 +775,8 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     exc = run.add_argument_group(
         "excited-state screen",
         "score each batch with the ExcitedStates tier instead of the pocket funnel (docs/active-learning.md): no "
-        "target, runs in this process, unpriced (so no --budget), writes no attestation core record",
+        "target, runs in this process (not as a campaign job), prices from measured CPU time, writes its own "
+        "attestation core record",
     )
     exc.add_argument("--excited", metavar="PRESET", default=None, help="an excited.PRESETS tier, e.g. tda-b3lyp-svp")
     exc.add_argument(
@@ -725,15 +796,73 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
     run.add_argument("--target-class", default=None, help="docs/mcp.md target class (default protein-pocket-rhf)")
     run.add_argument("--keep", type=int, default=None, help="cut survivors per screen (scoring is independent of it)")
     run.add_argument("--relax-unmapped", type=_bool, default=None)
+    exc.add_argument(
+        "--conformer-weighting",
+        choices=("uniform", "mmff-boltzmann"),
+        default=None,
+        help="combine a molecule's conformers uniformly (the default) or by Boltzmann weights of their MMFF94 energies",
+    )
+    exc.add_argument("--temperature-K", type=float, default=None, help="for --conformer-weighting mmff-boltzmann")
+    exc.add_argument(
+        "--band",
+        choices=("brightest", "first"),
+        default=None,
+        help="how lambda_max_nm is read: the brightest root (default) or the first, lowest-energy bright root",
+    )
+    exc.add_argument("--f-bright", type=float, default=None, help="oscillator strength a root needs to count as bright")
+    exc.add_argument(
+        "--conformer-seed",
+        type=int,
+        default=None,
+        help="the tier's conformer-embedding seed (default the tier's own); the azo calibration and prebuilt use 7",
+    )
+    exc.add_argument(
+        "--stage-cache",
+        dest="stage_cache",
+        type=Path,
+        default=None,
+        help="a stage store (smeltery.reuse) to share with other runs, e.g. the one smeltery run --stage-cache "
+        "wrote: a molecule computed there with the same parent and tier is read back (default OUT/stages; env "
+        "SMELTERY_STAGE_CACHE)",
+    )
+    exc.add_argument(
+        "--geometry-optimization",
+        choices=("none", "pbe-svp"),
+        default=None,
+        help="relax each conformer at PBE/def2-SVP in vacuum before its spectrum (default none: MMFF94 geometries; "
+        "costs minutes per molecule)",
+    )
+    exc.add_argument(
+        "--cpu-h-per-molecule",
+        type=float,
+        default=None,
+        help="the CPU-hours one molecule costs, so --budget can price the first iteration (later ones use the CPU "
+        "time measured so far unless this is given)",
+    )
     run.add_argument("--confirm", action="store_true", help="submit even over a configured SMELTERY_MAX_* ceiling")
     args = ap.parse_args(argv)
     env = os.environ if env is None else env
+    plan = None
+    if args.config is not None:
+        from .config import ConfigError
+
+        try:
+            plan = _config_plan(args)
+        except (AlError, ConfigError) as e:
+            print(f"smeltery al: {e}", file=sys.stderr)
+            return 2
+    if args.reference_smiles is None:
+        print("smeltery al: --reference-smiles is required (or --config PIPELINE)", file=sys.stderr)
+        return 2
 
     if args.excited is None and args.target is None:
         print("smeltery al: --target is required (or --excited PRESET for the excited-state screen)", file=sys.stderr)
         return 2
-    if args.excited is not None and (args.target is not None or args.budget is not None):
-        print("smeltery al: --excited takes no --target and is unpriced, so no --budget", file=sys.stderr)
+    if args.excited is not None and args.target is not None:
+        print("smeltery al: --excited takes no --target", file=sys.stderr)
+        return 2
+    if args.excited is None and args.cpu_h_per_molecule is not None:
+        print("smeltery al: --cpu-h-per-molecule prices the excited-state screen (--excited PRESET)", file=sys.stderr)
         return 2
     if args.excited is not None and args.quantity == "paired_ddE":
         print("smeltery al: --excited writes no paired_ddE; pass --quantity (e.g. lambda_max_nm)", file=sys.stderr)
@@ -758,7 +887,9 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
                     seed=args.seed,
                     acquisition=args.acquisition,
                     kappa=args.kappa,
-                    exclude=[args.reference_smiles],
+                    exclude=[args.reference_smiles, *(r.smiles for r in (plan.references or []))]
+                    if plan
+                    else [args.reference_smiles],
                 )
                 proposer_ref = "smeltery.al_proposers:UncertaintyProposer"
             else:
@@ -774,7 +905,18 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
             from .excited_screen import ExcitedScreen
 
             tier_kw = {
-                k: v for k, v in (("n_conformers", args.n_conformers), ("n_roots", args.n_roots)) if v is not None
+                k: v
+                for k, v in (
+                    ("n_conformers", args.n_conformers),
+                    ("n_roots", args.n_roots),
+                    ("conformer_weighting", args.conformer_weighting),
+                    ("temperature_K", args.temperature_K),
+                    ("geometry_optimization", args.geometry_optimization),
+                    ("band", args.band),
+                    ("f_bright", args.f_bright),
+                    ("seed", args.conformer_seed),
+                )
+                if v is not None
             }
             if args.solvent is not None:
                 try:
@@ -787,12 +929,24 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
                     solvent_optical_epsilon=args.solvent_optical_epsilon,
                 )
             try:
-                tier = ExcitedStates(preset=args.excited, **tier_kw)
+                tier = plan.tier if plan is not None else ExcitedStates(preset=args.excited, **tier_kw)
             except ValueError as e:
                 raise AlError(str(e)) from None
-            screener = ExcitedScreen(
-                tier, cache_dir=Path(args.out) / "excited-cache", parent_smiles=args.reference_smiles
-            )
+            try:
+                from .reuse import StageStore, store_for
+
+                # the loop's own store by default, so it resumes; --stage-cache shares one with other runs
+                store = store_for(args.stage_cache) or StageStore(Path(args.out) / "stages")
+                screener = ExcitedScreen(
+                    tier,
+                    store=store,
+                    parent_smiles=args.reference_smiles,
+                    cpu_h_per_molecule=args.cpu_h_per_molecule,
+                )
+            except ValueError as e:
+                raise AlError(str(e)) from None
+            if plan is not None and plan.references:
+                args.target_value = _calibrate_target(plan, screener, Path(args.out))
         manifest = run_loop(
             loop=args.loop,
             target=args.target,

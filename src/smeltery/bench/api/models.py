@@ -38,6 +38,42 @@ class DecisionsIn(BaseModel):
     excluded: list[str] = Field(description="candidates rejected before the run; empty when the file rejected none")
 
 
+class CalibrationCheck(BaseModel):
+    name: str
+    passed: bool
+    value: float | None
+    limit: float | None
+    says: str
+
+
+class CalibrationClass(BaseModel):
+    name: str
+    n: int
+    mean_residual_nm: float
+    checked: bool
+    flagged: bool
+
+
+class Calibration(BaseModel):
+    """A `[calibration]` step's result (smeltery.excited_calibration): the shift every band was moved by, the floor it
+    measured, and the methodology checks."""
+
+    shift_nm: float
+    n: int
+    mae_before_nm: float
+    mae_after_nm: float
+    loo_mae_nm: float
+    passed: bool
+    checks: list[CalibrationCheck]
+    classes: list[CalibrationClass]
+    skipped: dict[str, str] = Field(
+        default_factory=dict, description="reference dyes left out of the fit, and why (no band in the window)"
+    )
+    outside: list[str] = Field(
+        default_factory=list, description="candidates whose nearest reference dye is under 0.3 Tanimoto: unrepresented"
+    )
+
+
 class RunDetail(BaseModel):
     id: str
     path: str
@@ -56,8 +92,13 @@ class RunDetail(BaseModel):
     keep: int
     unranked: bool
     has_pose_output: bool
+    # False for a run whose method has no poses at all (an [excited_states] screen ranks molecules by their absorption
+    # band: no pocket, poses or receptor), so an empty pose view is what the run is, not an old record to re-run.
+    makes_poses: bool = True
+    calibration: Calibration | None = None
     n_poses: dict[str, int]
     unit: str
+    quantity: str = "dE_int"  # what the cut ranks on: dE_int, or another per-pose quantity (target_offset_nm)
     verdict: Verdict
     decisions_in: DecisionsIn | None = Field(
         default=None, description="the decisions this round carried in; None when the config had no [decisions]"
@@ -85,6 +126,7 @@ class DdeTable(BaseModel):
     z: float
     keep: int
     unit: str
+    quantity: str = "dE_int"  # what the cut ranks on: dE_int, or another per-pose quantity (target_offset_nm)
     verdict: Verdict
 
 

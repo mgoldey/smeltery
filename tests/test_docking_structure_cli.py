@@ -51,7 +51,7 @@ relax_unmapped = true
 
 [docking]
 box_size = [22.0, 16.0, 16.0]
-seeds = [7]
+seeds = [6]  # see SEED in test_docking_golden_path.py
 exhaustiveness = 4
 n_poses = 3
 
@@ -157,7 +157,7 @@ KNOBS = [
     ('spec = "{pep5}"', 'spec = "{pep5}"\nchains = ["A"]'),  # same atoms, but the selection is a knob
     ("[structure]", "[structure]\nallow_network = true"),
     ("box_size = [22.0, 16.0, 16.0]", "box_size = [22.0, 16.0, 15.0]"),
-    ("seeds = [7]", "seeds = [8]"),
+    ("seeds = [6]", "seeds = [8]"),
     ("exhaustiveness = 4", "exhaustiveness = 8"),
 ]
 

@@ -1,0 +1,1818 @@
+{
+  "campaign": "azo-dyes",
+  "ferric": {
+    "commit": "4df075fe9c7e2bd4784c7833f5bb3be7a5aa53de",
+    "dirty": false,
+    "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+    "source": "ferric.__build__",
+    "version": "0.1.0rc14"
+  },
+  "host": {
+    "node": "blacktea",
+    "python": "3.12.12"
+  },
+  "input_digest": "2061e556bebbd2b6af5151cb0fc2c4e5b10f792c0332308ec6313c8212184881",
+  "inputs": {
+    "calibration": {
+      "max_loo_spread_nm": 5.0,
+      "min_references": 5,
+      "reference": [
+        {
+          "class": "aminoazobenzene",
+          "lambda_max_nm": 513.0,
+          "measured_in": "ethyl acetate",
+          "name": "jul-azo-nitro",
+          "smiles": "O=[N+]([O-])c1ccc(N=Nc2cc3c4c(c2)CCCN4CCC3)cc1"
+        },
+        {
+          "class": "aminoazobenzene",
+          "lambda_max_nm": 487.0,
+          "measured_in": "ethyl acetate",
+          "name": "jul-azo-cyano",
+          "smiles": "N#Cc1ccc(N=Nc2cc3c4c(c2)CCCN4CCC3)cc1"
+        },
+        {
+          "class": "aminoazobenzene",
+          "lambda_max_nm": 466.0,
+          "measured_in": "ethyl acetate",
+          "name": "jul-azo-cf3",
+          "smiles": "FC(F)(F)c1ccc(N=Nc2cc3c4c(c2)CCCN4CCC3)cc1"
+        },
+        {
+          "class": "aminoazobenzene",
+          "lambda_max_nm": 474.0,
+          "measured_in": "ethyl acetate",
+          "name": "jul-azo-ester",
+          "smiles": "COC(=O)c1ccc(N=Nc2cc3c4c(c2)CCCN4CCC3)cc1"
+        },
+        {
+          "class": "aminoazobenzene",
+          "lambda_max_nm": 448.0,
+          "measured_in": "ethyl acetate",
+          "name": "pip-azo-nitro",
+          "smiles": "CCN1CCN(c2ccc(N=Nc3ccc([N+](=O)[O-])cc3)cc2)CC1"
+        },
+        {
+          "class": "aminoazobenzene",
+          "lambda_max_nm": 428.0,
+          "measured_in": "ethyl acetate",
+          "name": "pip-azo-cyano",
+          "smiles": "CCN1CCN(c2ccc(N=Nc3ccc(C#N)cc3)cc2)CC1"
+        },
+        {
+          "class": "aminoazobenzene",
+          "lambda_max_nm": 414.0,
+          "measured_in": "ethyl acetate",
+          "name": "pip-azo-cf3",
+          "smiles": "CCN1CCN(c2ccc(N=Nc3ccc(C(F)(F)F)cc3)cc2)CC1"
+        },
+        {
+          "class": "aminoazobenzene",
+          "lambda_max_nm": 419.0,
+          "measured_in": "ethyl acetate",
+          "name": "pip-azo-ester",
+          "smiles": "CCN1CCN(c2ccc(N=Nc3ccc(C(=O)OC)cc3)cc2)CC1"
+        },
+        {
+          "class": "azo-quinolone",
+          "lambda_max_nm": 415.0,
+          "measured_in": "dichloromethane",
+          "name": "azoq-disulfo",
+          "smiles": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2S(=O)(=O)O)c(O)c2ccccc21"
+        },
+        {
+          "class": "azo-quinolone",
+          "lambda_max_nm": 435.0,
+          "measured_in": "dichloromethane",
+          "name": "azoq-acetamido",
+          "smiles": "CC(=O)Nc1ccc(S(=O)(=O)O)c(N=Nc2c(O)c3ccccc3n(C)c2=O)c1"
+        },
+        {
+          "class": "azo-quinolone",
+          "lambda_max_nm": 467.0,
+          "measured_in": "dichloromethane",
+          "name": "azoq-naphthyl",
+          "smiles": "Cn1c(=O)c(N=Nc2ccc(S(=O)(=O)O)c3ccccc23)c(O)c2ccccc21"
+        },
+        {
+          "class": "charged-styryl",
+          "lambda_max_nm": 513.0,
+          "measured_in": "dichloromethane",
+          "name": "styryl-pyridinium",
+          "smiles": "CCC[n+]1ccc(C=Cc2ccc(N(C)C)cc2)cc1"
+        },
+        {
+          "class": "charged-styryl",
+          "lambda_max_nm": 556.0,
+          "measured_in": "dichloromethane",
+          "name": "styryl-quinolinium",
+          "smiles": "CN(C)c1ccc(C=Cc2ccc3ccccc3[n+]2C)cc1"
+        },
+        {
+          "class": "charged-styryl",
+          "lambda_max_nm": 595.0,
+          "measured_in": "dichloromethane",
+          "name": "pyridinium-phenolate",
+          "smiles": "C[n+]1ccc(C=Cc2ccc([O-])cc2)cc1"
+        },
+        {
+          "class": "neutral-styryl",
+          "lambda_max_nm": 472.0,
+          "measured_in": "dichloromethane",
+          "name": "oxazolone-styryl",
+          "smiles": "CN(C)c1ccc(C=C2N=C(c3ccccc3)OC2=O)cc1"
+        },
+        {
+          "class": "neutral-styryl",
+          "lambda_max_nm": 428.0,
+          "measured_in": "dichloromethane",
+          "name": "imidazolone-styryl",
+          "smiles": "CC1=NC(=Cc2ccc(N(C)C)cc2)C(=O)N1C"
+        },
+        {
+          "class": "neutral-styryl",
+          "lambda_max_nm": 383.0,
+          "measured_in": "dichloromethane",
+          "name": "cyclopentanone-styryl",
+          "smiles": "CN(C)c1ccc(/C=C2\\CCCC2=O)cc1"
+        },
+        {
+          "class": "neutral-styryl",
+          "lambda_max_nm": 396.0,
+          "measured_in": "dichloromethane",
+          "name": "oxazole-styryl",
+          "smiles": "CN(C)c1ccc(C=Cc2cnc(-c3ccncc3)o2)cc1"
+        },
+        {
+          "class": "neutral-styryl",
+          "lambda_max_nm": 395.0,
+          "measured_in": "dichloromethane",
+          "name": "quinazoline-styryl",
+          "smiles": "CN(C)c1ccc(C=Cc2ncc3ccccc3n2)cc1"
+        },
+        {
+          "class": "neutral-styryl",
+          "lambda_max_nm": 415.0,
+          "measured_in": "dichloromethane",
+          "name": "benzoxazole-dienyl",
+          "smiles": "CN(C)c1ccc(C=CC=Cc2nc3ccccc3o2)cc1"
+        },
+        {
+          "class": "neutral-styryl",
+          "lambda_max_nm": 389.0,
+          "measured_in": "dichloromethane",
+          "name": "pyrazine-styryl",
+          "smiles": "CN(C)c1ccc(C=Cc2cnccn2)cc1"
+        },
+        {
+          "class": "neutral-styryl",
+          "lambda_max_nm": 337.0,
+          "measured_in": "dichloromethane",
+          "name": "pyrimidine-styryl",
+          "smiles": "C(=Cc1ccncn1)c1ccc(-c2ccco2)cc1"
+        },
+        {
+          "class": "bodipy",
+          "lambda_max_nm": 515.0,
+          "measured_in": "dichloromethane",
+          "name": "bodipy",
+          "smiles": "COC1=[N+]2C(=C(c3ccccc3)c3ccc(OC)n3[B-]2(F)F)C=C1"
+        },
+        {
+          "class": "other",
+          "lambda_max_nm": 385.0,
+          "measured_in": "dichloromethane",
+          "name": "imidazopyridine",
+          "smiles": "c1ccc(-c2nc(-c3ccccc3)n3ccccc23)cc1"
+        },
+        {
+          "class": "other",
+          "lambda_max_nm": 348.0,
+          "measured_in": "dichloromethane",
+          "name": "purine-nitrile",
+          "smiles": "CN(C)c1nc(N(C)C)c2nc(C#N)n(Cc3ccccc3)c2n1"
+        },
+        {
+          "class": "other",
+          "lambda_max_nm": 373.0,
+          "measured_in": "dichloromethane",
+          "name": "aminoflavonol",
+          "smiles": "CN(C)c1ccc(-c2ccc3c(=O)c(O)coc3c2)cc1"
+        },
+        {
+          "class": "other",
+          "lambda_max_nm": 332.0,
+          "measured_in": "dichloromethane",
+          "name": "oxazole-trimethoxy",
+          "smiles": "COc1cc(-c2cnc(-c3ccncc3)o2)cc(OC)c1OC"
+        }
+      ]
+    },
+    "candidates": {
+      "acetyl-anilino": "CC(=O)c1ccc(N=Nc2ccc(Nc3ccccc3)cc2)cc1",
+      "br-btz": "CCN(CC)c1ccc(N=Nc2nc3ccc(Br)cc3s2)cc1",
+      "ester-btz": "CCOC(=O)c1ccc2nc(N=Nc3ccc(N(CC)CC)cc3)sc2c1",
+      "meo-btz-net2": "CCN(CC)c1ccc(N=Nc2nc3ccc(OC)cc3s2)cc1",
+      "meo-btz-nme2": "COc1ccc2nc(N=Nc3ccc(N(C)C)cc3)sc2c1",
+      "no2-btz": "CCN(CC)c1ccc(N=Nc2nc3ccc([N+](=O)[O-])cc3s2)cc1",
+      "sulfo-quin-cooh": "Cn1c(=O)c(N=Nc2cc(S(=O)(=O)O)ccc2C(=O)O)c(O)c2ccccc21",
+      "sulfo-quin-meo": "COc1ccc(N=Nc2c(O)c3ccccc3n(C)c2=O)c(S(=O)(=O)O)c1"
+    },
+    "cut": {
+      "keep": 5,
+      "z": 2.0
+    },
+    "excited_states": {
+      "band": "lambda_max_nm",
+      "quantity": "target_offset_nm",
+      "target_nm": 520.0
+    },
+    "floor": {
+      "source": "calibration: leave-one-out mean absolute error of the shifted bands of the reference dyes",
+      "value": 49.12944837709955
+    },
+    "parent": "meo-btz-nme2"
+  },
+  "record_sha256": "3fce753768a995218e143c469040dce4a87cc6775bbaf5bb7b529174d674e484",
+  "results": {
+    "calibration": {
+      "checks": [
+        {
+          "limit": 1.0,
+          "name": "constant_shift",
+          "passed": true,
+          "says": "slope of lab vs computed; a constant shift fits only if its 95 % interval includes 1 (0.15 to 1.04)",
+          "value": 0.5957072577535596
+        },
+        {
+          "limit": 5.0,
+          "name": "loo_stability",
+          "passed": false,
+          "says": "the most one dye moves the shift when it is left out (nm)",
+          "value": 6.774914612695443
+        },
+        {
+          "limit": 0.0,
+          "name": "per_class",
+          "passed": false,
+          "says": "classes whose mean residual after the shift is beyond two standard errors: aminoazobenzene, charged-styryl",
+          "value": 2.0
+        },
+        {
+          "limit": 5.0,
+          "name": "coverage",
+          "passed": true,
+          "says": "reference dyes",
+          "value": 27.0
+        }
+      ],
+      "classes": {
+        "aminoazobenzene": {
+          "checked": true,
+          "mean_residual_nm": -37.191009755869175,
+          "n": 8,
+          "two_se_nm": 30.404246211378805
+        },
+        "azo-quinolone": {
+          "checked": true,
+          "mean_residual_nm": 16.58225874141422,
+          "n": 3,
+          "two_se_nm": 49.64992615455113
+        },
+        "bodipy": {
+          "checked": false,
+          "mean_residual_nm": 125.19971391649167,
+          "n": 1,
+          "two_se_nm": 85.9961946917254
+        },
+        "charged-styryl": {
+          "checked": true,
+          "mean_residual_nm": 95.70581344393015,
+          "n": 3,
+          "two_se_nm": 49.64992615455113
+        },
+        "neutral-styryl": {
+          "checked": true,
+          "mean_residual_nm": -15.507063108712543,
+          "n": 8,
+          "two_se_nm": 30.404246211378805
+        },
+        "other": {
+          "checked": true,
+          "mean_residual_nm": -10.119836888967756,
+          "n": 4,
+          "two_se_nm": 42.9980973458627
+        }
+      },
+      "extra_sem_nm": {
+        "acetyl-anilino": 37.191009755869175,
+        "br-btz": 37.191009755869175,
+        "ester-btz": 37.191009755869175,
+        "meo-btz-net2": 37.191009755869175,
+        "no2-btz": 37.191009755869175
+      },
+      "flagged": {
+        "aminoazobenzene": 37.191009755869175,
+        "charged-styryl": 95.70581344393015
+      },
+      "floor_nm": 49.12944837709955,
+      "loo_mae_nm": 49.12944837709955,
+      "mae_after_nm": 47.309839177947715,
+      "mae_before_nm": 47.31428431944324,
+      "n": 27,
+      "nearest": {
+        "acetyl-anilino": {
+          "class": "aminoazobenzene",
+          "reference": "pip-azo-ester",
+          "similarity": 0.3137254901960784
+        },
+        "br-btz": {
+          "class": "aminoazobenzene",
+          "reference": "pip-azo-cyano",
+          "similarity": 0.1935483870967742
+        },
+        "ester-btz": {
+          "class": "aminoazobenzene",
+          "reference": "pip-azo-ester",
+          "similarity": 0.27941176470588236
+        },
+        "meo-btz-net2": {
+          "class": "aminoazobenzene",
+          "reference": "pip-azo-ester",
+          "similarity": 0.208955223880597
+        },
+        "meo-btz-nme2": {
+          "class": "neutral-styryl",
+          "reference": "quinazoline-styryl",
+          "similarity": 0.23333333333333334
+        },
+        "no2-btz": {
+          "class": "aminoazobenzene",
+          "reference": "pip-azo-nitro",
+          "similarity": 0.35
+        },
+        "sulfo-quin-cooh": {
+          "class": "azo-quinolone",
+          "reference": "azoq-disulfo",
+          "similarity": 0.7735849056603774
+        },
+        "sulfo-quin-meo": {
+          "class": "azo-quinolone",
+          "reference": "azoq-naphthyl",
+          "similarity": 0.6981132075471698
+        }
+      },
+      "passed": false,
+      "residuals": {
+        "aminoflavonol": {
+          "after_shift_nm": -39.58331896644572,
+          "class": "other",
+          "computed_nm": 412.62332523990545,
+          "lab_nm": 373.0
+        },
+        "azoq-acetamido": {
+          "after_shift_nm": 50.45522748713003,
+          "class": "azo-quinolone",
+          "computed_nm": 384.5847787863297,
+          "lab_nm": 435.0
+        },
+        "azoq-disulfo": {
+          "after_shift_nm": -24.6159195095041,
+          "class": "azo-quinolone",
+          "computed_nm": 439.65592578296383,
+          "lab_nm": 415.0
+        },
+        "azoq-naphthyl": {
+          "after_shift_nm": 23.907468246616727,
+          "class": "azo-quinolone",
+          "computed_nm": 443.132538026843,
+          "lab_nm": 467.0
+        },
+        "benzoxazole-dienyl": {
+          "after_shift_nm": -30.91627047371279,
+          "class": "neutral-styryl",
+          "computed_nm": 445.9562767471725,
+          "lab_nm": 415.0
+        },
+        "bodipy": {
+          "after_shift_nm": 125.19971391649167,
+          "class": "bodipy",
+          "computed_nm": 389.84029235696806,
+          "lab_nm": 515.0
+        },
+        "cyclopentanone-styryl": {
+          "after_shift_nm": 8.35844221556263,
+          "class": "neutral-styryl",
+          "computed_nm": 374.6815640578971,
+          "lab_nm": 383.0
+        },
+        "imidazolone-styryl": {
+          "after_shift_nm": 39.80010752100057,
+          "class": "neutral-styryl",
+          "computed_nm": 388.23989875245917,
+          "lab_nm": 428.0
+        },
+        "imidazopyridine": {
+          "after_shift_nm": 17.33118148839591,
+          "class": "other",
+          "computed_nm": 367.7088247850638,
+          "lab_nm": 385.0
+        },
+        "jul-azo-cf3": {
+          "after_shift_nm": 37.340975031566046,
+          "class": "aminoazobenzene",
+          "computed_nm": 428.6990312418937,
+          "lab_nm": 466.0
+        },
+        "jul-azo-cyano": {
+          "after_shift_nm": -7.430411591093307,
+          "class": "aminoazobenzene",
+          "computed_nm": 494.47041786455304,
+          "lab_nm": 487.0
+        },
+        "jul-azo-ester": {
+          "after_shift_nm": -21.083192686215032,
+          "class": "aminoazobenzene",
+          "computed_nm": 495.12319895967477,
+          "lab_nm": 474.0
+        },
+        "jul-azo-nitro": {
+          "after_shift_nm": -12.027873748101715,
+          "class": "aminoazobenzene",
+          "computed_nm": 525.0678800215615,
+          "lab_nm": 513.0
+        },
+        "oxazole-styryl": {
+          "after_shift_nm": -57.27918354597327,
+          "class": "neutral-styryl",
+          "computed_nm": 453.319189819433,
+          "lab_nm": 396.0
+        },
+        "oxazole-trimethoxy": {
+          "after_shift_nm": -34.66879373670869,
+          "class": "other",
+          "computed_nm": 366.70880001016843,
+          "lab_nm": 332.0
+        },
+        "oxazolone-styryl": {
+          "after_shift_nm": 32.730689004852564,
+          "class": "neutral-styryl",
+          "computed_nm": 439.3093172686072,
+          "lab_nm": 472.0
+        },
+        "pip-azo-cf3": {
+          "after_shift_nm": -63.463898991602804,
+          "class": "aminoazobenzene",
+          "computed_nm": 477.50390526506254,
+          "lab_nm": 414.0
+        },
+        "pip-azo-cyano": {
+          "after_shift_nm": -65.1415784358372,
+          "class": "aminoazobenzene",
+          "computed_nm": 493.18158470929694,
+          "lab_nm": 428.0
+        },
+        "pip-azo-ester": {
+          "after_shift_nm": -83.50306596946476,
+          "class": "aminoazobenzene",
+          "computed_nm": 502.5430722429245,
+          "lab_nm": 419.0
+        },
+        "pip-azo-nitro": {
+          "after_shift_nm": -82.21903165620463,
+          "class": "aminoazobenzene",
+          "computed_nm": 530.2590379296644,
+          "lab_nm": 448.0
+        },
+        "purine-nitrile": {
+          "after_shift_nm": 16.441583658887478,
+          "class": "other",
+          "computed_nm": 331.59842261457226,
+          "lab_nm": 348.0
+        },
+        "pyrazine-styryl": {
+          "after_shift_nm": -19.515446057370614,
+          "class": "neutral-styryl",
+          "computed_nm": 408.55545233083035,
+          "lab_nm": 389.0
+        },
+        "pyridinium-phenolate": {
+          "after_shift_nm": 176.1477799300815,
+          "class": "charged-styryl",
+          "computed_nm": 418.89222634337824,
+          "lab_nm": 595.0
+        },
+        "pyrimidine-styryl": {
+          "after_shift_nm": -57.71994625999659,
+          "class": "neutral-styryl",
+          "computed_nm": 394.7599525334563,
+          "lab_nm": 337.0
+        },
+        "quinazoline-styryl": {
+          "after_shift_nm": -39.51489727406286,
+          "class": "neutral-styryl",
+          "computed_nm": 434.5549035475226,
+          "lab_nm": 395.0
+        },
+        "styryl-pyridinium": {
+          "after_shift_nm": 54.530184955265526,
+          "class": "charged-styryl",
+          "computed_nm": 458.5098213181942,
+          "lab_nm": 513.0
+        },
+        "styryl-quinolinium": {
+          "after_shift_nm": 56.43947544644348,
+          "class": "charged-styryl",
+          "computed_nm": 499.60053082701626,
+          "lab_nm": 556.0
+        }
+      },
+      "shift_nm": -0.04000627345973524,
+      "skipped": {},
+      "slope": 0.5957072577535596,
+      "slope_ci": [
+        0.1519303900709822,
+        1.0394841254361369
+      ]
+    },
+    "candidate_order": [
+      "meo-btz-nme2",
+      "br-btz",
+      "acetyl-anilino",
+      "meo-btz-net2",
+      "no2-btz",
+      "ester-btz",
+      "sulfo-quin-meo",
+      "sulfo-quin-cooh"
+    ],
+    "config": {
+      "file": "config.toml",
+      "inputs": {
+        "calibration.reference": {
+          "copy": "inputs/aff64701f31444058bb9517c3ed9736ec2041543eaf6a2d0c1424785b51a242a/reference.csv",
+          "sha256": "aff64701f31444058bb9517c3ed9736ec2041543eaf6a2d0c1424785b51a242a",
+          "source": "reference.csv"
+        }
+      },
+      "sha256": "3b442f805d2ad429358596cd62364648bd7a73d2abed4fde4e8467f92f26a810"
+    },
+    "cut": {
+      "groups": [
+        [
+          "meo-btz-net2",
+          "no2-btz",
+          "acetyl-anilino",
+          "br-btz",
+          "ester-btz",
+          "sulfo-quin-meo"
+        ],
+        [
+          "sulfo-quin-cooh"
+        ]
+      ],
+      "notes": [
+        "keep=5 falls inside the unresolved group ['meo-btz-net2', 'no2-btz', 'acetyl-anilino', 'br-btz', 'ester-btz', 'sulfo-quin-meo']; refusing to cut it"
+      ],
+      "survivors": null,
+      "unranked": true
+    },
+    "excited_records": {
+      "file": "excited.jsonl",
+      "n": 8
+    },
+    "funnel": [
+      {
+        "candidates_in": 8,
+        "candidates_out": 8,
+        "kind": "measure",
+        "seconds": 4.0387972260359675,
+        "stage": "excited_states"
+      },
+      {
+        "candidates_in": 7,
+        "candidates_out": 7,
+        "kind": "rank",
+        "stage": "cut",
+        "unranked": true
+      }
+    ],
+    "paired_ddE": {
+      "acetyl-anilino": {
+        "mean": -1.986802633878142,
+        "n": 1,
+        "per_pose": [
+          -1.986802633878142
+        ],
+        "sem": 37.191009755869175
+      },
+      "br-btz": {
+        "mean": -1.6582082913539011,
+        "n": 1,
+        "per_pose": [
+          -1.6582082913539011
+        ],
+        "sem": 37.191009755869175
+      },
+      "ester-btz": {
+        "mean": 4.066664932006006,
+        "n": 1,
+        "per_pose": [
+          4.066664932006006
+        ],
+        "sem": 37.191009755869175
+      },
+      "meo-btz-net2": {
+        "mean": -13.962158686509042,
+        "n": 1,
+        "per_pose": [
+          -13.962158686509042
+        ],
+        "sem": 37.191009755869175
+      },
+      "no2-btz": {
+        "mean": -12.950516619638051,
+        "n": 1,
+        "per_pose": [
+          -12.950516619638051
+        ],
+        "sem": 37.191009755869175
+      },
+      "sulfo-quin-cooh": {
+        "mean": 123.03959405217074,
+        "n": 1,
+        "per_pose": [
+          123.03959405217074
+        ],
+        "sem": 0.0
+      },
+      "sulfo-quin-meo": {
+        "mean": 44.059641918362956,
+        "n": 1,
+        "per_pose": [
+          44.059641918362956
+        ],
+        "sem": 0.0
+      }
+    },
+    "per_pose": {
+      "acetyl-anilino": {
+        "E_max_eV": [
+          2.470648677579073
+        ],
+        "S1_eV": [
+          2.470648677579073
+        ],
+        "f_S1": [
+          0.6768928278459824
+        ],
+        "f_max": [
+          0.6768928278459824
+        ],
+        "lambda_calibrated_nm": [
+          501.78851967256435
+        ],
+        "lambda_max_nm": [
+          501.82852594602406
+        ],
+        "target_offset_nm": [
+          18.211480327435652
+        ]
+      },
+      "br-btz": {
+        "E_max_eV": [
+          2.472267503677856
+        ],
+        "S1_eV": [
+          2.472267503677856
+        ],
+        "f_S1": [
+          0.49464572455490774
+        ],
+        "f_max": [
+          0.49464572455490774
+        ],
+        "lambda_calibrated_nm": [
+          501.4599253300401
+        ],
+        "lambda_max_nm": [
+          501.4999316034998
+        ],
+        "target_offset_nm": [
+          18.540074669959893
+        ]
+      },
+      "ester-btz": {
+        "E_max_eV": [
+          2.500815567549871
+        ],
+        "S1_eV": [
+          2.500815567549871
+        ],
+        "f_S1": [
+          0.622071553978126
+        ],
+        "f_max": [
+          0.622071553978126
+        ],
+        "lambda_calibrated_nm": [
+          495.7350521066802
+        ],
+        "lambda_max_nm": [
+          495.7750583801399
+        ],
+        "target_offset_nm": [
+          24.2649478933198
+        ]
+      },
+      "meo-btz-net2": {
+        "E_max_eV": [
+          2.413064648669286
+        ],
+        "S1_eV": [
+          2.413064648669286
+        ],
+        "f_S1": [
+          0.839358217976532
+        ],
+        "f_max": [
+          0.839358217976532
+        ],
+        "lambda_calibrated_nm": [
+          513.7638757251952
+        ],
+        "lambda_max_nm": [
+          513.803881998655
+        ],
+        "target_offset_nm": [
+          6.236124274804752
+        ]
+      },
+      "meo-btz-nme2": {
+        "E_max_eV": [
+          2.4804691688887517
+        ],
+        "S1_eV": [
+          2.4804691688887517
+        ],
+        "f_S1": [
+          0.7878239498228476
+        ],
+        "f_max": [
+          0.7878239498228476
+        ],
+        "lambda_calibrated_nm": [
+          499.8017170386862
+        ],
+        "lambda_max_nm": [
+          499.8417233121459
+        ],
+        "target_offset_nm": [
+          20.198282961313794
+        ]
+      },
+      "no2-btz": {
+        "E_max_eV": [
+          2.35135735814787
+        ],
+        "S1_eV": [
+          2.35135735814787
+        ],
+        "f_S1": [
+          0.7680895445576345
+        ],
+        "f_max": [
+          0.7680895445576345
+        ],
+        "lambda_calibrated_nm": [
+          527.2477663416757
+        ],
+        "lambda_max_nm": [
+          527.2877726151355
+        ],
+        "target_offset_nm": [
+          7.247766341675742
+        ]
+      },
+      "sulfo-quin-cooh": {
+        "E_max_eV": [
+          3.2904325313527334
+        ],
+        "S1_eV": [
+          2.7031222587389854
+        ],
+        "f_S1": [
+          0.034623010413179695
+        ],
+        "f_max": [
+          1.1477221482127078
+        ],
+        "lambda_calibrated_nm": [
+          376.76212298651546
+        ],
+        "lambda_max_nm": [
+          376.8021292599752
+        ],
+        "target_offset_nm": [
+          143.23787701348454
+        ]
+      },
+      "sulfo-quin-meo": {
+        "E_max_eV": [
+          2.7202517049563673
+        ],
+        "S1_eV": [
+          2.7202517049563673
+        ],
+        "f_S1": [
+          0.5150250481045959
+        ],
+        "f_max": [
+          0.5150250481045959
+        ],
+        "lambda_calibrated_nm": [
+          455.74207512032325
+        ],
+        "lambda_max_nm": [
+          455.78208139378296
+        ],
+        "target_offset_nm": [
+          64.25792487967675
+        ]
+      }
+    },
+    "quantity": "target_offset_nm",
+    "reuse": {
+      "enabled": true,
+      "identity": {
+        "ferric": {
+          "commit": "4df075fe9c7e2bd4784c7833f5bb3be7a5aa53de",
+          "dirty": false,
+          "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+          "version": "0.1.0rc14"
+        },
+        "numpy": "2.5.3",
+        "python": "3.12.12",
+        "smeltery_source_sha256": "0bc2e9acfccfcb1e2ca4a5065092c98b597f65b21043f061dbf16140789692ad"
+      },
+      "plan_digest": null,
+      "reusable": 35,
+      "reused": 35,
+      "schema": "smeltery.reuse/1",
+      "stages": [
+        {
+          "cacheable": true,
+          "digest": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f",
+          "item": "meo-btz-nme2",
+          "kind": "measure",
+          "output_digest": "3271fd082d2b4906f06f957e4885379887987c21d98ef3a746e85302756a1fd8",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:14Z",
+              "changed": [
+                "al.py",
+                "excited_calibration.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-19T17:33:42Z",
+            "digest": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f",
+            "run_dir": "/tmp/claude-1000/s/864525758243/scratchpad/cal/b3lyp",
+            "run_id": "119789d8a99c"
+          },
+          "stage": "excited_states",
+          "upstream": "1291cbeb1695196772fc94a2db408fa041599f1b8ebba77c513cbb508ceed53b",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "d52d99dbc5cf240c42352d498a6b8dc20e2874e838ef15c5e036bb6a2987c412",
+          "item": "br-btz",
+          "kind": "measure",
+          "output_digest": "00e723e22e428bf896fce742443783b2ea420ffc610e3e1e0a2c50b3d86dca49",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:14Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "d52d99dbc5cf240c42352d498a6b8dc20e2874e838ef15c5e036bb6a2987c412.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T22:05:00Z",
+            "digest": "d52d99dbc5cf240c42352d498a6b8dc20e2874e838ef15c5e036bb6a2987c412",
+            "run_dir": "/home/matt/qc/smeltery-dye/src/smeltery/prebuilt/azo-dyes/run.new",
+            "run_id": "2a5bc3b15078"
+          },
+          "stage": "excited_states",
+          "upstream": "9e78fe360c9066b6bdc30acc2d6671a5d6451e8cbd6a27a486784b6fce954e2c",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "e20cc3b419986a904d0d960d5cb5ea1b38006f72a45c8ba0be1dec3a230d8514",
+          "item": "acetyl-anilino",
+          "kind": "measure",
+          "output_digest": "012b3eb582a34757381fc42a43a91c4ce92703921945b7b9d112f791cc6933c8",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:14Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "e20cc3b419986a904d0d960d5cb5ea1b38006f72a45c8ba0be1dec3a230d8514.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-19T00:39:11Z",
+            "digest": "e20cc3b419986a904d0d960d5cb5ea1b38006f72a45c8ba0be1dec3a230d8514",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "8f11bf8b745019e7dc94b2914eb85ed002b7f30a05fc362d2a60dcbf0e5b56fc",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "9d24b53b3147e6ab88c09753814e7a7dc2011a861d204b448ef141054ac1c84a",
+          "item": "meo-btz-net2",
+          "kind": "measure",
+          "output_digest": "fee33f93e386595d4582684515e910e607a29b2d89131c941bae3c1aad449d49",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:14Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "9d24b53b3147e6ab88c09753814e7a7dc2011a861d204b448ef141054ac1c84a.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T23:12:06Z",
+            "digest": "9d24b53b3147e6ab88c09753814e7a7dc2011a861d204b448ef141054ac1c84a",
+            "run_dir": "/home/matt/qc/smeltery-dye/src/smeltery/prebuilt/azo-dyes/run.new",
+            "run_id": "2a5bc3b15078"
+          },
+          "stage": "excited_states",
+          "upstream": "1080916d5dc8e611b1609370846fdb0cb1505c9963b2cfd2774e53d55ff327cf",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "d3690facbca1032811b87ba9f2281af3bdaeaee93cd13c902be5cce92e211cd3",
+          "item": "no2-btz",
+          "kind": "measure",
+          "output_digest": "99c997883d59fa6678bd1bef99610a3c3199d217fe0e8597f2f0c54cc1f022f8",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:17Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "d3690facbca1032811b87ba9f2281af3bdaeaee93cd13c902be5cce92e211cd3.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T23:37:47Z",
+            "digest": "d3690facbca1032811b87ba9f2281af3bdaeaee93cd13c902be5cce92e211cd3",
+            "run_dir": "/home/matt/qc/smeltery-dye/src/smeltery/prebuilt/azo-dyes/run.new",
+            "run_id": "2a5bc3b15078"
+          },
+          "stage": "excited_states",
+          "upstream": "2f9abb9fbbccdef5c76b15ba8293ecfe03118d77c263e8784c85ad5771d5dde8",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "b310c605e50d5bea54603c2c93177ac19f998a1bca567ab32572ee5b09447d15",
+          "item": "ester-btz",
+          "kind": "measure",
+          "output_digest": "c4ce71f6ee760ca0cbde26ab1e475c2c88b8a13d348725bc5ffed61d9f0a7e2e",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:14Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "b310c605e50d5bea54603c2c93177ac19f998a1bca567ab32572ee5b09447d15.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-19T01:46:35Z",
+            "digest": "b310c605e50d5bea54603c2c93177ac19f998a1bca567ab32572ee5b09447d15",
+            "run_dir": "/home/matt/qc/smeltery-dye/src/smeltery/prebuilt/azo-dyes/run.new",
+            "run_id": "2a5bc3b15078"
+          },
+          "stage": "excited_states",
+          "upstream": "235578cde1fe8ad4b0ef2fb8bb91ee9123b78ca6c5d80fd985a4395434eabcf3",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "e98d76dda9b99d0f94744596f3da4f4b95697362580b71c37cdfe0e61e264eec",
+          "item": "sulfo-quin-meo",
+          "kind": "measure",
+          "output_digest": "d71eca7311d3542d0f9cfea4b540bae9700d0dba70b182ea3a21921fa768d285",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:13Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "e98d76dda9b99d0f94744596f3da4f4b95697362580b71c37cdfe0e61e264eec.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-19T02:12:46Z",
+            "digest": "e98d76dda9b99d0f94744596f3da4f4b95697362580b71c37cdfe0e61e264eec",
+            "run_dir": "/home/matt/qc/smeltery-dye/src/smeltery/prebuilt/azo-dyes/run.new",
+            "run_id": "2a5bc3b15078"
+          },
+          "stage": "excited_states",
+          "upstream": "5566c7709a510ef29e9717058820e284f6dfed0abb1cdf254a1afb80604bffad",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "ed323652605c97c19a729899ba32782a5eec1fe3b4448a54f698c6f347bb7209",
+          "item": "sulfo-quin-cooh",
+          "kind": "measure",
+          "output_digest": "14dac88e32bbfc02e6040f240714627028ab6ffed29c1aa610fddf07ee19f04e",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:13Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "ed323652605c97c19a729899ba32782a5eec1fe3b4448a54f698c6f347bb7209.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-19T02:40:17Z",
+            "digest": "ed323652605c97c19a729899ba32782a5eec1fe3b4448a54f698c6f347bb7209",
+            "run_dir": "/home/matt/qc/smeltery-dye/src/smeltery/prebuilt/azo-dyes/run.new",
+            "run_id": "2a5bc3b15078"
+          },
+          "stage": "excited_states",
+          "upstream": "7644100746014d1f403803f9bfc4639b78a54680f1ebe1fb1e05dc9582f6e3ee",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "145b42e5bf0dd40ff10ba9faa458cbfc201a0cc0f1cb6f4bd5f4968b1668a508",
+          "item": "ref:jul-azo-nitro",
+          "kind": "measure",
+          "output_digest": "924f984a254eadc0ceb5128b363b2fb7e2eea80f2c02521cdba778edbeae6b25",
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-19T19:15:31Z",
+            "digest": "145b42e5bf0dd40ff10ba9faa458cbfc201a0cc0f1cb6f4bd5f4968b1668a508",
+            "run_dir": "/tmp/claude-1000/s/864525758243/scratchpad/cal/b3lyp",
+            "run_id": "119789d8a99c"
+          },
+          "stage": "excited_states",
+          "upstream": "09d6b026af1dc9976846d8b961e16475a725c586cd43c02ec558fd8f7b4777a2",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "4cd7cccc349b4b4ede97df8b6435c823bd445dc584d8ee48ac69722225f4cf8a",
+          "item": "ref:jul-azo-cyano",
+          "kind": "measure",
+          "output_digest": "1c1d26318f50853df2087309f0553f31f708c2bee2dbd7d1c8c6a6778bcfaf9a",
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-19T20:23:24Z",
+            "digest": "4cd7cccc349b4b4ede97df8b6435c823bd445dc584d8ee48ac69722225f4cf8a",
+            "run_dir": "/tmp/claude-1000/s/864525758243/scratchpad/cal/b3lyp",
+            "run_id": "119789d8a99c"
+          },
+          "stage": "excited_states",
+          "upstream": "ed5eca8d916c616fd0e7fd9689ca09c8d6b7f49c30624921b911745349da6260",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "7db2d68beadb722c5906762bd88bfd84d3786989821b778ade74c6f7c28a64fa",
+          "item": "ref:jul-azo-cf3",
+          "kind": "measure",
+          "output_digest": "f7f180653bf866ad9d4066a12fe285e72091b87731eb20357b6c2c534e96419e",
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-19T21:53:50Z",
+            "digest": "7db2d68beadb722c5906762bd88bfd84d3786989821b778ade74c6f7c28a64fa",
+            "run_dir": "/tmp/claude-1000/s/864525758243/scratchpad/cal/b3lyp",
+            "run_id": "119789d8a99c"
+          },
+          "stage": "excited_states",
+          "upstream": "5d295f6c43fe1ef77ab8f3b9b3b0453cd5db1f7863fcc72266e45945678cee3a",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "c76c34a68cfc58753a839bb3d89376762f225d100a2feaf24ccb89af1c239607",
+          "item": "ref:jul-azo-ester",
+          "kind": "measure",
+          "output_digest": "49c9c8271b0228a38df1484624a7e0d3366e3d54b3936d8378d773fd93018e0a",
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-19T22:52:06Z",
+            "digest": "c76c34a68cfc58753a839bb3d89376762f225d100a2feaf24ccb89af1c239607",
+            "run_dir": "/tmp/claude-1000/s/864525758243/scratchpad/cal/b3lyp",
+            "run_id": "119789d8a99c"
+          },
+          "stage": "excited_states",
+          "upstream": "5f850f818d6b1652648eca5891ea0110b51d3f65f284c7ca6f7012a9abd96e1e",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "4f8be5676bae04b81030a35505ac5567cf936221c5012fce2c1d66178aa36bf3",
+          "item": "ref:pip-azo-nitro",
+          "kind": "measure",
+          "output_digest": "9999b50c9ba9227db028a13032debdadd0075cc62b7d73489341849de3591b99",
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-19T23:36:01Z",
+            "digest": "4f8be5676bae04b81030a35505ac5567cf936221c5012fce2c1d66178aa36bf3",
+            "run_dir": "/tmp/claude-1000/s/864525758243/scratchpad/cal/b3lyp",
+            "run_id": "119789d8a99c"
+          },
+          "stage": "excited_states",
+          "upstream": "90aab862b6ad3d783b7743ead39ff3072278abf1f7128afd11fa0e284accdb97",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "0096e17dc4d7a768cc68766ab5e319073c598677f01ac54c8e678b4128c0b12d",
+          "item": "ref:pip-azo-cyano",
+          "kind": "measure",
+          "output_digest": "8c221e456c7be226d8ff29141986f3dba4ec59918f5f59b4df34bc19a88a13a8",
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-20T00:40:38Z",
+            "digest": "0096e17dc4d7a768cc68766ab5e319073c598677f01ac54c8e678b4128c0b12d",
+            "run_dir": "/tmp/claude-1000/s/864525758243/scratchpad/cal/b3lyp",
+            "run_id": "119789d8a99c"
+          },
+          "stage": "excited_states",
+          "upstream": "6121c0f73dfe31c29afc6c24c6d78426ca9b8863cc10b96c7e1e8c02bb359cdf",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "8f8d41f0813801ef4aa6775be3533570a26aad4a3291a71de7fb2e070c65b998",
+          "item": "ref:pip-azo-cf3",
+          "kind": "measure",
+          "output_digest": "e27c5e5177d5b3611db7c676cd7ad1dacd970c14ff67e67300bdc1962bf4e701",
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-20T02:12:37Z",
+            "digest": "8f8d41f0813801ef4aa6775be3533570a26aad4a3291a71de7fb2e070c65b998",
+            "run_dir": "/tmp/claude-1000/s/864525758243/scratchpad/cal/b3lyp",
+            "run_id": "119789d8a99c"
+          },
+          "stage": "excited_states",
+          "upstream": "5d8a7c9b4d5168b6ac527a51bb27003e166d751466726afbe0fac5bcc1b3e8a1",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "45c5df3e55919df257a726e02bbf8064b4b70b1f9d9b099bc4a61c6a7bda312d",
+          "item": "ref:pip-azo-ester",
+          "kind": "measure",
+          "output_digest": "0e54350748b5bd3708f4808679815755afce59f371950fdb81f4da8451132c29",
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-20T03:58:50Z",
+            "digest": "45c5df3e55919df257a726e02bbf8064b4b70b1f9d9b099bc4a61c6a7bda312d",
+            "run_dir": "/tmp/claude-1000/s/864525758243/scratchpad/cal/b3lyp",
+            "run_id": "119789d8a99c"
+          },
+          "stage": "excited_states",
+          "upstream": "c94817c3391395860dfed90894c11abccbb9d2904c566233ed8df0bc11b2f507",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "448b2e72e1bff6e412d49f703a37bb1bf3568e7e6c549b506eefb9e2e01800ed",
+          "item": "ref:azoq-disulfo",
+          "kind": "measure",
+          "output_digest": "f182ef83fa1d091820dc7de456257cdf4f82fc734385eee7bf87bc4945f87c86",
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-20T04:38:28Z",
+            "digest": "448b2e72e1bff6e412d49f703a37bb1bf3568e7e6c549b506eefb9e2e01800ed",
+            "run_dir": "/tmp/claude-1000/s/864525758243/scratchpad/cal/b3lyp",
+            "run_id": "119789d8a99c"
+          },
+          "stage": "excited_states",
+          "upstream": "6e6ed2adfcbd6472affb489ed3f8019866946a1cd6edf448f4aeab595309ec00",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "bd08f68e945a2f7b956923a5be724f13a5bae767c7708638c32d832073568491",
+          "item": "ref:azoq-acetamido",
+          "kind": "measure",
+          "output_digest": "3c4b8b7745485239fcfc2d20ca5a019da4a7e843606ea2f5bb3f87b25c80bbc4",
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-20T06:02:23Z",
+            "digest": "bd08f68e945a2f7b956923a5be724f13a5bae767c7708638c32d832073568491",
+            "run_dir": "/tmp/claude-1000/s/864525758243/scratchpad/cal/b3lyp",
+            "run_id": "119789d8a99c"
+          },
+          "stage": "excited_states",
+          "upstream": "e9fef5e3d9eb5f50d730be1366de5bc195646b3efdde60434574dede70d8c180",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "593ad138d9686db8f0bc8bb5fc59c0c6e9f79f6278aff66775409a6b913541d5",
+          "item": "ref:azoq-naphthyl",
+          "kind": "measure",
+          "output_digest": "aea7829b3609722d87d7eb5ee916f9345f2b95bf8f2318f56014bf71688e3963",
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-20T07:10:42Z",
+            "digest": "593ad138d9686db8f0bc8bb5fc59c0c6e9f79f6278aff66775409a6b913541d5",
+            "run_dir": "/tmp/claude-1000/s/864525758243/scratchpad/cal/b3lyp",
+            "run_id": "119789d8a99c"
+          },
+          "stage": "excited_states",
+          "upstream": "98d68fb5beb4dc704c9b9c69b512932cae3f209e20ea6f13f1f60eb33b2a13f8",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "bdc3adf53576321acce4a6b1ea84135faaf1ff764fdffed060cb58edb3f1a1a4",
+          "item": "ref:styryl-pyridinium",
+          "kind": "measure",
+          "output_digest": "e6320ce04e3a82553f6a67b851800762b9f05fddfd281f1adb7316b7a93c20ad",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:13Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "bdc3adf53576321acce4a6b1ea84135faaf1ff764fdffed060cb58edb3f1a1a4.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T19:50:14Z",
+            "digest": "bdc3adf53576321acce4a6b1ea84135faaf1ff764fdffed060cb58edb3f1a1a4",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "4782846ef9b4e3857aefb0c6e4e74701d917e643889e6255e454a88d9d65900a",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "2abf0c716fbb35f7c2321a24d0f8bc959aa851ec798802620904a47cb88b3cd1",
+          "item": "ref:styryl-quinolinium",
+          "kind": "measure",
+          "output_digest": "488b1bbaa7ca65c5c99eea8c2dd2634ce15988e57d2b491c1d242a480264a0b8",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:13Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "2abf0c716fbb35f7c2321a24d0f8bc959aa851ec798802620904a47cb88b3cd1.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T21:09:16Z",
+            "digest": "2abf0c716fbb35f7c2321a24d0f8bc959aa851ec798802620904a47cb88b3cd1",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "35f60b3ecba20aadf474e5ef92fa84a4b60588ef7c0358c01b9877413d50dc2c",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "b41a10ca639d299fe9e78bcc74b7803034b80f5658ca15b42663f0892eb62961",
+          "item": "ref:pyridinium-phenolate",
+          "kind": "measure",
+          "output_digest": "7d87cad1584140fee1a065b04a01373890bdb8a1e4bcadce00440132233b3487",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:15Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "b41a10ca639d299fe9e78bcc74b7803034b80f5658ca15b42663f0892eb62961.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T16:55:40Z",
+            "digest": "b41a10ca639d299fe9e78bcc74b7803034b80f5658ca15b42663f0892eb62961",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "cbde6b2afca7791c6eb778075e76ca157f10cb7a28fb31743b1d2863e0106bce",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "360e0fed1ca09c27d324972f3b21eb720024ecbf715b65dc967e5bcd4a1a872b",
+          "item": "ref:oxazolone-styryl",
+          "kind": "measure",
+          "output_digest": "0c71788b716d820b133255677cabbafc0715ecd400546e5b52427e2a8f76f816",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:14Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "360e0fed1ca09c27d324972f3b21eb720024ecbf715b65dc967e5bcd4a1a872b.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T09:36:48Z",
+            "digest": "360e0fed1ca09c27d324972f3b21eb720024ecbf715b65dc967e5bcd4a1a872b",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "8b54c9542406e01572e0787f4f3ca506c5c5877d9b8187a1b2cafb24c2a5127d",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "117917b3d32cbc7a28cd4f36ea4b45c6ef044cdc8fed36287934dc8723062724",
+          "item": "ref:imidazolone-styryl",
+          "kind": "measure",
+          "output_digest": "aba94ec213e570e8b71dc56bd8588cef16c58c0d43c1a4a5e46319fa206cd902",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:13Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "117917b3d32cbc7a28cd4f36ea4b45c6ef044cdc8fed36287934dc8723062724.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T14:28:16Z",
+            "digest": "117917b3d32cbc7a28cd4f36ea4b45c6ef044cdc8fed36287934dc8723062724",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "02322f65feca947ba302265cb63f593e066eb5996672c318b3f47b2daf657bde",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "a8ff2481806a5dc98ae227ed120de58494b0f042715a200736f1a17133f4a42a",
+          "item": "ref:cyclopentanone-styryl",
+          "kind": "measure",
+          "output_digest": "dcabbae2c3e378b51d0885dfef7ee51e62cc9ee22d28d7dc3960312b8cf7d45a",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:15Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "a8ff2481806a5dc98ae227ed120de58494b0f042715a200736f1a17133f4a42a.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T11:26:03Z",
+            "digest": "a8ff2481806a5dc98ae227ed120de58494b0f042715a200736f1a17133f4a42a",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "2fa901803358f1f2dc0d282037384d6b4846471c6c247988eb99210d23ab480d",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "8221a9b87e0246557596395c0f18c417306a6ad9819d00ab25679833f0a0d05f",
+          "item": "ref:oxazole-styryl",
+          "kind": "measure",
+          "output_digest": "85af7108a8aee6cf4f70a2820ceaa9a2df8ded5d25de7ed899422fe69f1db416",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:14Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "8221a9b87e0246557596395c0f18c417306a6ad9819d00ab25679833f0a0d05f.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T12:16:04Z",
+            "digest": "8221a9b87e0246557596395c0f18c417306a6ad9819d00ab25679833f0a0d05f",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "c108650ffae54d795cc07615cafce7dfd02ded308dc1a49dc0cd4a77f9896c90",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "4733ba3e1b153534e154f347f43669fab6087b3ca9e16eb8f1407a094ee41056",
+          "item": "ref:quinazoline-styryl",
+          "kind": "measure",
+          "output_digest": "4ff66c4351b13d4c575c05fca32198afa25f4c99ee08648b9051892bd82bcba5",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:13Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "4733ba3e1b153534e154f347f43669fab6087b3ca9e16eb8f1407a094ee41056.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T18:40:12Z",
+            "digest": "4733ba3e1b153534e154f347f43669fab6087b3ca9e16eb8f1407a094ee41056",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "8876bd0b4edd90e4cae8aa60b1fa882c16020bc5838746da2bbe0512a3983fc0",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "ddb1e16506e09fcbda353a1d14d16fe5e2801e584223f7ffe143c6a5f6cac9e0",
+          "item": "ref:benzoxazole-dienyl",
+          "kind": "measure",
+          "output_digest": "774a7146a5a3725b44f12f9bf516a5d78894c3d801bfb5e091f4f9e74cdcdce6",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:16Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "ddb1e16506e09fcbda353a1d14d16fe5e2801e584223f7ffe143c6a5f6cac9e0.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T20:21:19Z",
+            "digest": "ddb1e16506e09fcbda353a1d14d16fe5e2801e584223f7ffe143c6a5f6cac9e0",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "64a36aab141f99d09850ed7465a817d49a6c4a29968dfecb7fa67e9a9160f926",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "91ee3368dbdf84d24c8c50f816430cb53311a3492da8b58286f32da785995180",
+          "item": "ref:pyrazine-styryl",
+          "kind": "measure",
+          "output_digest": "b07738236a62aa242574d57e497b56c8cf5a207d692ed445274af565ed1ef581",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:14Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "91ee3368dbdf84d24c8c50f816430cb53311a3492da8b58286f32da785995180.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T21:26:17Z",
+            "digest": "91ee3368dbdf84d24c8c50f816430cb53311a3492da8b58286f32da785995180",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "d491278a6a7cead8db743ee0bebd26456232d41178b34cf9f1898b7d874b577a",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "587d0227ccab965ffb056b3ff14ed6ac082cbd8c189242d566d802c50123ba21",
+          "item": "ref:pyrimidine-styryl",
+          "kind": "measure",
+          "output_digest": "a1acc73f5100d0ae2f45df5073ecce0cd6d5e0202895f4fb05de0f2dbaa567b1",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:17Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "587d0227ccab965ffb056b3ff14ed6ac082cbd8c189242d566d802c50123ba21.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T16:11:29Z",
+            "digest": "587d0227ccab965ffb056b3ff14ed6ac082cbd8c189242d566d802c50123ba21",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "ed20395d6d17bfecb0e8dc2737f87e6112837fd983a60ff743db7710aa2aec93",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "cd072d358ff18d53b770c5af5268dd8e4b8c043d0e1e8a93c54c64d38d8fe2e5",
+          "item": "ref:bodipy",
+          "kind": "measure",
+          "output_digest": "c95df66ebc3da4f71f8ed71e12cc23305739127e650583c0c95f4ba399ea1897",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:14Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "cd072d358ff18d53b770c5af5268dd8e4b8c043d0e1e8a93c54c64d38d8fe2e5.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T08:30:22Z",
+            "digest": "cd072d358ff18d53b770c5af5268dd8e4b8c043d0e1e8a93c54c64d38d8fe2e5",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "7c6f4a830f993f345415ec5790c866c4886f8cbb806ade7534b88f9020a97a56",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "3484f2e4da4e0a20d95eb41d8b885e903fab8ccf31ce9e8d9801a77cf7cde8bd",
+          "item": "ref:imidazopyridine",
+          "kind": "measure",
+          "output_digest": "f8190edf8ade57cc9075006ac43f15e21dbc44154caa7bb0495f1ff4349f7190",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:15Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "3484f2e4da4e0a20d95eb41d8b885e903fab8ccf31ce9e8d9801a77cf7cde8bd.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T06:46:04Z",
+            "digest": "3484f2e4da4e0a20d95eb41d8b885e903fab8ccf31ce9e8d9801a77cf7cde8bd",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "44a5ff19f72b8733fc85a264d1097b3f3a025f484c5a68e04708f786c1b71f1a",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "3b638a1549750b02c4eec0915381faae86a849ca65f7f9719d1e01ecdb248bcb",
+          "item": "ref:purine-nitrile",
+          "kind": "measure",
+          "output_digest": "aee148bf68893b18f31a75630de95d8fb1d57b49a4a736ed95524effd09ec8e1",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:16Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "3b638a1549750b02c4eec0915381faae86a849ca65f7f9719d1e01ecdb248bcb.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T10:57:21Z",
+            "digest": "3b638a1549750b02c4eec0915381faae86a849ca65f7f9719d1e01ecdb248bcb",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "442ef678e4c974f01377961ce03a133d958aa4ba6801b2af206367a6f0294d97",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "a24a9db3167cbe11dbe189435637825a09d893191da12a40d730d08399666509",
+          "item": "ref:aminoflavonol",
+          "kind": "measure",
+          "output_digest": "99cdc9e3d8f372948559b83ba6b88b2188e86f62b705d78aa84a0dc7e2d508ef",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:16Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "a24a9db3167cbe11dbe189435637825a09d893191da12a40d730d08399666509.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T13:24:04Z",
+            "digest": "a24a9db3167cbe11dbe189435637825a09d893191da12a40d730d08399666509",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "506ea74d85ef8be9a9db272887cd534c81326c4e2b70ec69d301273606b161b7",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "61a6848ff519776530798d8b98958fb2984866d6300e1e735ae826226a8e2eca",
+          "item": "ref:oxazole-trimethoxy",
+          "kind": "measure",
+          "output_digest": "9e66b311352353699266564c4a423f316ce53569f19a820dc39b98aed5f10d4a",
+          "reused": true,
+          "reused_from": {
+            "adopted": {
+              "at": "2026-12-19T18:00:18Z",
+              "changed": [
+                "al.py",
+                "excited_run.py",
+                "methods/__init__.py"
+              ],
+              "checked": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.b1cdf12c3f78360e.json",
+              "from": "61a6848ff519776530798d8b98958fb2984866d6300e1e735ae826226a8e2eca.b1cdf12c3f78360e.json",
+              "verified_by": "cbae54e6399dbca120b5b7d132c072845bf644ee43e05858d96b53e7ffdc7e0f.48463bc8453053f7.json"
+            },
+            "at": "2026-12-18T19:03:54Z",
+            "digest": "61a6848ff519776530798d8b98958fb2984866d6300e1e735ae826226a8e2eca",
+            "run_dir": null,
+            "run_id": null
+          },
+          "stage": "excited_states",
+          "upstream": "11f1c25b1057e559d73ba434829fbbe47aa15af8e53f34f491d9097ce72b359d",
+          "why": null
+        },
+        {
+          "cacheable": false,
+          "digest": "32a3754a88dd7ffee70b0d7277122ef2a3ec41fd354e66b05ee7dc18f6331fae",
+          "kind": "rank",
+          "output_digest": "3edf00982ab47db54f4833a0ab5ad97f3f51ed6d6e359f0a447ee4d48dd5777f",
+          "reused": false,
+          "reused_from": null,
+          "stage": "cut",
+          "upstream": "",
+          "why": "recomputed every run: arithmetic on the measurement, cheaper than a lookup"
+        }
+      ],
+      "why_not": null
+    },
+    "units": {
+      "E_max_eV": "eV",
+      "S1_eV": "eV",
+      "f_S1": "dimensionless",
+      "f_max": "dimensionless",
+      "lambda_calibrated_nm": "nm",
+      "lambda_max_nm": "nm",
+      "target_offset_nm": "nm"
+    },
+    "unpaired_sem": {
+      "acetyl-anilino": 37.191009755869175,
+      "br-btz": 37.191009755869175,
+      "ester-btz": 37.191009755869175,
+      "meo-btz-net2": 37.191009755869175,
+      "no2-btz": 37.191009755869175,
+      "sulfo-quin-cooh": 0.0,
+      "sulfo-quin-meo": 0.0
+    }
+  },
+  "schema_version": 1,
+  "smeltery": {
+    "commit": "ba7d2831d2e92d7b7abd9df9a1c30d432a320fb2",
+    "dirty": false,
+    "git_branch": "dye-calib-handoff",
+    "git_remote": "git@github.com:mgoldey/smeltery.git",
+    "provenance": "INFERRED from the local source directory's current git state",
+    "source": "file:///home/matt/qc/smeltery-dye",
+    "version": "0.1.1.dev175+g0373b4de0"
+  },
+  "smeltery_version": "0.1.1.dev175+g0373b4de0",
+  "started_utc": "2026-12-20T07:12:09Z",
+  "tiers": [
+    {
+      "auxbasis": "def2-universal-jkfit",
+      "band": "first",
+      "basis": "def2-svp",
+      "delta_scf_collapse_eV": 0.05,
+      "delta_scf_transition": [
+        0,
+        0
+      ],
+      "f_bright": 0.1,
+      "functional": "b3lyp",
+      "geometry_optimization": "pbe-svp",
+      "method": "tda",
+      "method_tier": {
+        "auxbasis": "def2-universal-jkfit",
+        "basis": "def2-svp",
+        "family": "tddft",
+        "functional": "b3lyp",
+        "geometry_optimization": "pbe-svp",
+        "id": "tda-b3lyp/def2-svp+pcm[dichloromethane,nonequilibrium]+opt[pbe-svp]+band[first]",
+        "method": "tda",
+        "n_roots": 12,
+        "preset": "tda-b3lyp-svp",
+        "solvent": {
+          "model": "IEF-PCM",
+          "optical_epsilon": null,
+          "response": "nonequilibrium",
+          "solvent": "dichloromethane"
+        },
+        "spin": "singlet",
+        "transition": null
+      },
+      "n_conformers": 1,
+      "n_roots": 12,
+      "name": "excited_states",
+      "preset": "tda-b3lyp-svp",
+      "seed": 7,
+      "solvent": {
+        "model": "IEF-PCM",
+        "optical_epsilon": null,
+        "response": "nonequilibrium",
+        "solvent": "dichloromethane"
+      },
+      "spin": "singlet",
+      "window_nm": [
+        250.0,
+        1000.0
+      ]
+    }
+  ]
+}
