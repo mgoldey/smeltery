@@ -4,6 +4,10 @@
 
 It is the alternative to [`paired_poses`](paired_poses.md). `paired_poses` copies the maximum common substructure's coordinates from the parent's pose, which needs a common core and so cannot pair a **topology change** — an analogue that deletes or inserts a linker atom. This tier copies no atom between molecules, so any topology pairs; in exchange it gives up the by-construction zero self-pair and takes the supplied geometry on trust.
 
+Where the SDF comes from is not this tier's business, but one source is worth naming: `smeltery avogadro import`
+writes exactly this file from a molecule a chemist edited in Avogadro 2, in this atom order and with provenance
+saying which records were drawn by hand and which were embedded ([golden-path.md](../golden-path.md) step 5).
+
 ## Computes
 
 - **Quantity:** none. It writes `Candidate.poses`, not a `per_pose` quantity (`produces()` is empty).

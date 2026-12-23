@@ -8,6 +8,23 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
+- **The way back from Avogadro 2.** `smeltery avogadro import FILE... --into PIPELINE` turns a molecule edited in
+  Avogadro into a candidate of a pipeline **with the geometry that was drawn**, which the integration could not do
+  before: it exported poses and nothing read an edit back. New `smeltery.avogadro_edits` reads `.sdf`, `.mol` and
+  the `.cjson` Avogadro saves by default, adds any hydrogen the editor left implicit, takes stereochemistry from the
+  3-D coordinates, and maps the editor's atom order onto smeltery's own (`AddHs(MolFromSmiles(smiles))`) by matching
+  the SMILES back onto the molecule -- then checks the mapped element sequence, the same check
+  [`given_poses`](docs/tiers/given_poses.md) makes, so a mapping that went wrong is refused at import rather than
+  six hours into a run. Each record carries its provenance (`smeltery_geometry_source`, `smeltery_edited_by_hand`,
+  the source file and its sha256, and the candidate it was edited from when the exported pose still says), so a
+  reader of a geometry file can always tell a drawn conformer from a computed one. `--given-poses` switches the
+  pipeline to `[given_poses]` so the run actually uses the drawn conformer, filling the other candidates from
+  `--poses-from RUN` (pose 0) or a seeded embedding; without it the candidate is added by SMILES and the pipeline's
+  own pose stage still runs. The switch is never silent, because a shared-rigid-motion ddE is not comparable with a
+  core-copied one. A **2-D depiction is refused**: it round-trips as a conformer with every z = 0, which
+  `[given_poses]` would take on trust and put into an SCF, and nothing downstream could tell it from a pose.
+  `smeltery avogadro OUT` now also writes `smeltery-avogadro.json`, the manifest the import reads, and its
+  `README.txt` says how to bring an edit back.
 - **G10, the field-clash gate, on by default.** `smeltery run` now measures, before any SCF, the closest approach of
   every pose atom to the pocket charges and refuses (or, with `[field_clash] on_clash = "drop"`, drops the pose index
   from every candidate) any pose under `min_distance_ang` (default 1.0 A, the library's "inside a charge" line). A point-charge field has no repulsion, so a

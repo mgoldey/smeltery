@@ -53,14 +53,41 @@ smeltery avogadro out/myrun
 smeltery report out/myrun -o out/myrun/report.html
 ```
 
-## 5. Decide
+## 5. Edit a molecule and screen it
+
+Avogadro is an editor, not only a viewer. Change a molecule there -- add a substituent, delete a linker atom,
+drag a torsion -- save it beside the export (cjson or SDF, hydrogens included), and bring it back:
+
+```sh
+smeltery avogadro import out/myrun/avogadro/4-Br.sdf --into pipelines/mine --given-poses --poses-from out/myrun
+```
+
+That adds it to `[candidates]` and writes its geometry into a geometry SDF in smeltery's own atom order
+(`AddHs(MolFromSmiles(smiles))`), with provenance saying it was drawn by hand, in which file, and which candidate
+it was edited from.
+
+`--given-poses` is what makes the run use the drawn conformer: it switches the pipeline to
+[`given_poses`](tiers/given_poses.md), the one pose stage that takes a supplied geometry. Two consequences, both
+deliberate:
+
+* every candidate then needs a conformer, so `--poses-from RUN` fills the rest from that run's pose 0 (without it,
+  a seeded ETKDG embedding, which no run measured -- the record says which each one is);
+* the quantity changes. A shared-rigid-motion ddE is **not** comparable with a core-copied one, so a run after this
+  switch cannot be put beside the run you exported.
+
+Without `--given-poses` the candidate is added by SMILES and the pipeline's own pose stage runs as before: the
+geometry file is still written, as the record of what was drawn, but the run does not use it.
+
+A 2-D drawing is refused. It would otherwise reach an SCF as a flat molecule and come back with a number.
+
+## 6. Decide
 
 In Bench, the run's **Decisions** tab (or "Decide on these candidates" at the foot of **Results**): set
 `keep`/`reject`/`hold` with a reason and **Record**. Each row shows its own mean +/- SEM and whether the cut kept
 it, so the judgement is made beside the number. This writes `out/myrun/decisions-<digest>.json`, separate from the
 run record.
 
-## 6. Iterate
+## 7. Iterate
 
 **Start the next round**, at the foot of Decisions (or of **Proposals**, to take proposed candidates with you).
 Bench creates a new pipeline from this run's config, copies the decisions file into it, writes the `[decisions]`
@@ -76,7 +103,7 @@ file = "decisions-<digest>.json"
 Either way, rejected candidates are dropped before posing and the new record lists them under
 `results.decisions_in.excluded`.
 
-## 7. Share / ELN
+## 8. Share / ELN
 
 ```sh
 smeltery golden bundle out/myrun -o myrun-bundle.zip

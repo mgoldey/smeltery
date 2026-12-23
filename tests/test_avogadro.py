@@ -7,7 +7,7 @@ import json
 import pytest
 from gui_fixture import CANDIDATES, make_run_dir
 
-from smeltery.avogadro import export_run
+from smeltery.avogadro import MANIFEST, export_run
 from smeltery.cli import pose_file_name
 from smeltery.run_view import load_run, pose_sdf
 
@@ -44,6 +44,24 @@ def test_export_run_refuses_a_pose_file_changed_since_the_run(tmp_path):
     (out / "poses" / pose_file_name("4-F")).write_text("tampered\n")
     with pytest.raises(ValueError, match="sha256"):
         export_run(load_run(out), tmp_path / "avo")
+
+
+def test_export_run_writes_a_manifest_naming_each_candidate(tmp_path):
+    """`smeltery avogadro import` reads this to know which candidate a saved file was edited from."""
+    run = load_run(make_run_dir(tmp_path))
+    dest = export_run(run, tmp_path / "avo")
+    manifest = json.loads((dest / MANIFEST).read_text())
+    assert manifest["parent"] == run.parent
+    assert manifest["candidates"] == dict(run.candidates)
+    for name in CANDIDATES:
+        assert manifest["poses"][name] == {"file": pose_file_name(name), "smiles": run.candidates[name]}
+    assert manifest["receptor"] is None  # the fixture run has no receptor
+
+
+def test_export_run_tells_the_reader_how_to_bring_an_edit_back(tmp_path):
+    run = load_run(make_run_dir(tmp_path))
+    dest = export_run(run, tmp_path / "avo")
+    assert "smeltery avogadro import" in (dest / "README.txt").read_text()
 
 
 def test_export_run_names_files_by_the_cli_rule(tmp_path):

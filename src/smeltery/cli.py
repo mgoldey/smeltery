@@ -509,7 +509,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("report", help="write a self-contained HTML report of a run (smeltery report OUT --help)")
     sub.add_parser("dashboard", help="centralized dashboard for runs and tasks (smeltery dashboard ROOT --help)")
     sub.add_parser("central", help="alias for dashboard")
-    sub.add_parser("avogadro", help="export a run and open it in Avogadro 2 (smeltery avogadro OUT --help)")
+    sub.add_parser(
+        "avogadro",
+        help="export a run to Avogadro 2, and import a molecule edited there "
+        "(smeltery avogadro OUT --help; smeltery avogadro import --help)",
+    )
     sub.add_parser("golden", help="golden-path helpers: init | open | bundle")
     sub.add_parser(
         "new", help="start a pipeline from a prebuilt or another pipeline, and change it (smeltery new --help)"

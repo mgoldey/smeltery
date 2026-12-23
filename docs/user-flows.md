@@ -124,7 +124,7 @@ of them is a place the flow can be lost.
 | `smeltery temporal-worker`, `task-worker` | A durable run needs both workers started by hand ([temporal-runs.md](temporal-runs.md)) | The Work panel, once they are up |
 | `smeltery run` again | Resuming an interrupted run; the UI's **Run pipeline** starts a new directory | The Runs table |
 | `smeltery golden bundle` | There is no run bundle in the UI | A file on disk |
-| `smeltery avogadro` | External 3D inspection | Nothing |
+| `smeltery avogadro` | External 3D inspection and editing | `smeltery avogadro import`, which turns a molecule edited there into a candidate of a pipeline, with the geometry that was drawn ([golden-path.md](golden-path.md) step 5) |
 
 ## The colleague's flow
 
