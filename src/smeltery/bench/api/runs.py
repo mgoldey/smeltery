@@ -76,6 +76,7 @@ def list_runs(request: Request) -> list[M.RunSummary]:
                 n_candidates=len(cands) if isinstance(cands, list) else None,
                 verdict=verdict,
                 error=None if r.get("incomplete") else r.get("error"),
+                has_spectra=raw is not None and R.has_spectra(raw),
             )
         )
     return out

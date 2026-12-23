@@ -37,6 +37,9 @@ const Poses = lazy(() =>
 const Results = lazy(() =>
   import("./pages/run/Results").then((m) => ({ default: m.Results })),
 );
+const Spectra = lazy(() =>
+  import("./pages/run/Spectra").then((m) => ({ default: m.Spectra })),
+);
 const Structure = lazy(() =>
   import("./pages/run/Structure").then((m) => ({ default: m.Structure })),
 );
@@ -81,6 +84,7 @@ export function App() {
           <Route path="/run/:runId" element={<RunLayout />}>
             <Route index element={<Navigate to="results" replace />} />
             <Route path="results" element={<Results />} />
+            <Route path="spectra" element={<Spectra />} />
             <Route path="poses" element={<Poses />} />
             <Route
               path="decisions"

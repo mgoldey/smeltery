@@ -27,7 +27,7 @@ export function NoPoseOutput({ makesPoses = true }: { makesPoses?: boolean }) {
       <p className="lede" data-testid="no-poses-by-design">
         This run has no poses: it ranks whole molecules by a computed property (here, how far each one&apos;s absorption
         band lies from the target), on one optimised geometry per molecule, with no pocket or receptor. Its ranking is on
-        the Results tab.
+        the Results tab and its spectra on the Spectra tab.
       </p>
     );
   return (

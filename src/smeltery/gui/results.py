@@ -23,6 +23,7 @@ from smeltery.run_view import (
     ddE_table,
     dropped_poses,
     funnel_rows,
+    has_spectra,
     load_run,
     paired_poses,
     per_pose_table,
@@ -32,6 +33,7 @@ from smeltery.run_view import (
     receptor_pdb,
     resolved,
     resolved_matrix,
+    spectra,
 )
 
 __all__ = [
@@ -50,6 +52,7 @@ __all__ = [
     "ddE_table",
     "dropped_poses",
     "funnel_rows",
+    "has_spectra",
     "load_run",
     "paired_poses",
     "per_pose_table",
@@ -59,4 +62,5 @@ __all__ = [
     "receptor_pdb",
     "resolved",
     "resolved_matrix",
+    "spectra",
 ]

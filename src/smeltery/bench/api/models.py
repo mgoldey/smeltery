@@ -23,6 +23,9 @@ class RunSummary(BaseModel):
     n_candidates: int | None = None
     verdict: Verdict | None = None
     error: str | None = None
+    has_spectra: bool = Field(
+        default=False, description="the run has an [excited_states] step, so `spectra` and `spectrum` have an answer"
+    )
 
 
 class DecisionsIn(BaseModel):

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { NavLink, Outlet, useParams } from "react-router-dom";
 import { useCapabilities } from "../../api/capabilities";
 import { Shell } from "../../components/Shell";
-import { commentsQuery, proposalsQuery, useRunDigest } from "../../api/queries";
+import { commentsQuery, proposalsQuery, useHasSpectra, useRunDigest } from "../../api/queries";
 
 /**
  * The Run area's tabs: views OF this run, in the order you read them.
@@ -15,6 +15,7 @@ import { commentsQuery, proposalsQuery, useRunDigest } from "../../api/queries";
  */
 export const RUN_TABS: { to: string; label: string }[] = [
   { to: "results", label: "Results" },
+  { to: "spectra", label: "Spectra" },
   { to: "poses", label: "Poses" },
   { to: "decisions", label: "Decisions" },
   { to: "proposals", label: "Proposals" },
@@ -23,6 +24,9 @@ export const RUN_TABS: { to: string; label: string }[] = [
 
 /** Tabs whose page only writes (or reads through a POST): not offered when the server is read-only. */
 const WRITE_TABS = new Set(["decisions"]);
+
+/** Tabs for what only an `[excited_states]` run records: every other run's tabs are what they were. */
+const SPECTRA_TABS = new Set(["spectra"]);
 
 /** The run this page is about: the stable id from the URL (`/run/:runId`). An old all-digits link is passed through
  * unchanged -- the API still resolves it positionally and says so with a Deprecation header. */
@@ -56,9 +60,12 @@ export function RunLayout() {
   const { runId } = useParams();
   const { readOnly } = useCapabilities();
   const waiting = useWaiting(runId);
+  const hasSpectra = useHasSpectra(runId);
   const tabs = (
     <nav className="tabs" aria-label="Run views">
-      {RUN_TABS.filter((t) => !(readOnly && WRITE_TABS.has(t.to))).map((t) => {
+      {RUN_TABS.filter(
+        (t) => !(readOnly && WRITE_TABS.has(t.to)) && (hasSpectra || !SPECTRA_TABS.has(t.to)),
+      ).map((t) => {
         const n = t.to === "proposals" && waiting ? waiting : undefined;
         return (
           <NavLink

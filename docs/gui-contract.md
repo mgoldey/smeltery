@@ -28,6 +28,7 @@ Added under `record.results`. None of these feed `input_digest`, which hashes in
 | `pose_index` | `{candidate: [original_pose, ...]}` or absent | Only after a pairwise pose drop (`--temporal`). Every candidate, parent included, lists the ORIGINAL index of each pose it kept, in order: `per_pose[c][q][k]` and SDF record `k` are original pose `pose_index[c][k]`. Absent means identity (record `k` is pose `k`). |
 | `dropped_poses` | `[{"candidate", "pose", "leg", "field_model", "reason", "outcome", "rungs_tried", "dropped_with"?}, ...]` or absent | Only when a `--temporal` leg failed every rung. `pose` is the original index; `leg` is `"vacuum"` or `"field"`; `field_model` is `null` for a vacuum leg (shared by every model); `reason` is the last error text, `outcome` e.g. `"not_converged"`, `rungs_tried` the remedy rungs run (`[0, 1]`). `dropped_with` (the candidates whose ddE lost the pose: every candidate for a parent pose, else `[parent, candidate]`) is present for a primary-model or vacuum drop only; a drop under an extra charge model is that model's alone (`charge_sensitivity`). |
 | `charge_sensitivity` | `{model: {...}}` or absent | Only with `[charge_sensitivity]`: per extra charge model, `primary_model`, `paired_ddE` (`{analogue: {"primary", "model", "delta", "n"}}`), `sign_flips`, `spearman`, `floor`, `n`, `n_dropped`, `dropped_poses` (`{analogue: [original_pose, ...]}`), `parent_dropped_poses` (`[original_pose, ...]`), `excluded`, `failures` (`{candidate: {pose: error}}`), `field` (the model's pocket provenance), `note`, and `calcs` (`{"n": int}`: its SCF lines are in `calcs.jsonl` under `field_model = <model>`). A model that could not be measured is `{"error": str, "stage": "field" \| "measure" \| "summary"}`. |
+| `excited_records` | `{"file": "excited.jsonl", "n": int}` or absent | Only in an `[excited_states]` run, which has no poses, field or receptor. The file, beside the record, holds one `smeltery.excited/1` record per candidate (`smeltery.excited_record`): every root's energy (eV) and oscillator strength, per conformer. The record keeps no digest of it, so `spectra` (section 2) checks its roots against `per_pose`. |
 | `config` | `{"file": "config.toml", "sha256": hex, "inputs": {...}}` or absent | The config as staged into `OUT` with an explicit `--out`, its digest, and the input files copied under `OUT/inputs/`. |
 | `imported` | `{"importer": str, "original": "original/<file>", "sha256": hex, "input_digest": str, "derived": {...}}` or absent | Only in a record brought in by `smeltery.bench.importers` (section 1.1). |
 | `not_recorded` | `[key, ...]` or absent | Only in an imported record: the contract keys the original lacks, `results` keys bare (`"per_pose"`) and `inputs` keys prefixed (`"inputs.cut"`). |
@@ -120,6 +121,13 @@ def per_pose_table(run: Run, quantity: str = "dE_int") -> list[dict]: ...
 def dropped_poses(run: Run) -> list[dict]: ...  # results.dropped_poses, unchanged ([] when none)
 
 def funnel_rows(run: Run) -> list[dict]: ...  # results.funnel, unchanged
+
+def spectra(run: Run) -> list[dict]: ...
+# One row per candidate of an [excited_states] run, config order: candidate, method_tier (its id), window_nm, f_bright
+# and rule (how the band was read), weights (None: each conformer counts once), conformers, each {energies_eV,
+# oscillator_strengths, band_root}: band_root indexes the root whose energy is the recorded E_max_eV, None without one.
+# ValueError when the run has no such step (run.has_spectra is False) or results.excited_records' file is missing,
+# outside OUT, or holds other molecules or roots than the record's per_pose.
 
 def pose_sdf(run: Run, candidate: str) -> str: ...  # the SDF text; checks its sha256 against the record
 

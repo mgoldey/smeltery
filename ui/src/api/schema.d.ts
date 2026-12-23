@@ -1270,6 +1270,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/spectra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run Spectra */
+        get: operations["run_spectra_api_runs__run_id__spectra_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/spectrum": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Spectrum
+         * @description One molecule's spectrum as Plotly JSON, coloured for `theme`: the recorded roots as sticks and the band they
+         *     broaden into with Gaussian lines `fwhm_eV` wide. The browser draws it and never re-derives it.
+         */
+        get: operations["run_spectrum_api_runs__run_id__spectrum_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/verdict": {
         parameters: {
             query?: never;
@@ -2387,6 +2425,18 @@ export interface components {
             unmeasured: components["schemas"]["UnmeasuredLimit"][];
         };
         /**
+         * LineWidth
+         * @description The Gaussian width (full width at half maximum, eV) a spectrum may be drawn with.
+         */
+        LineWidth: {
+            /** Default */
+            default: number;
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+        };
+        /**
          * Lineage
          * @description What made one candidate's paired ΔΔE: its poses, the steps that ran, and what the run recorded about itself.
          */
@@ -2699,6 +2749,28 @@ export interface components {
             spearman?: number | null;
             /** Stage */
             stage?: string | null;
+        };
+        /** MoleculeSpectrum */
+        MoleculeSpectrum: {
+            /**
+             * Band Nm
+             * @description the band the cut ranked: calibrated when the run was, else as computed
+             */
+            band_nm: number | null;
+            /** Candidate */
+            candidate: string;
+            /** Conformers */
+            conformers: components["schemas"]["Root"][][];
+            /**
+             * Lambda Max Nm
+             * @description the band as computed, the mean over conformers
+             */
+            lambda_max_nm: number | null;
+            /**
+             * Target Offset Nm
+             * @description its distance from the target, the mean over conformers
+             */
+            target_offset_nm: number | null;
         };
         /** NewName */
         NewName: {
@@ -3048,6 +3120,25 @@ export interface components {
              */
             out: string;
         };
+        /** Root */
+        Root: {
+            /** Energy Ev */
+            energy_eV: number;
+            /**
+             * Is Band
+             * @description the root the run read as this conformer's absorption band
+             */
+            is_band: boolean;
+            /**
+             * Oscillator Strength
+             * @description None where the method gives none (delta-SCF)
+             */
+            oscillator_strength: number | null;
+            /** Root */
+            root: number;
+            /** Wavelength Nm */
+            wavelength_nm: number;
+        };
         /**
          * RunConfig
          * @description The config file a run was executed from, as text.
@@ -3141,6 +3232,12 @@ export interface components {
             /** Error */
             error?: string | null;
             /**
+             * Has Spectra
+             * @description the run has an [excited_states] step, so `spectra` and `spectrum` have an answer
+             * @default false
+             */
+            has_spectra: boolean;
+            /**
              * Id
              * @description the run's stable id; what every /api/runs/{run_id} route takes
              */
@@ -3211,6 +3308,38 @@ export interface components {
             path: string;
             /** Sha256 */
             sha256: string;
+        };
+        /**
+         * Spectra
+         * @description `results.excited_records` of a run, in config order. Only the widths are not from the run.
+         */
+        Spectra: {
+            /** F Bright */
+            f_bright: number | null;
+            /** Floor Nm */
+            floor_nm: number;
+            line_width_eV: components["schemas"]["LineWidth"];
+            /**
+             * Method
+             * @description the level of theory's id
+             */
+            method: string | null;
+            /** Molecules */
+            molecules: components["schemas"]["MoleculeSpectrum"][];
+            /** Parent */
+            parent: string;
+            /**
+             * Rule
+             * @description how the band was read off the roots, in the record's words
+             */
+            rule: string | null;
+            /**
+             * Shift Nm
+             * @description what [calibration] moved every band by; None for an uncalibrated run
+             */
+            shift_nm: number | null;
+            /** Target Nm */
+            target_nm: number | null;
         };
         /** StepEdit */
         StepEdit: {
@@ -6648,6 +6777,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Snapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    run_spectra_api_runs__run_id__spectra_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Spectra"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    run_spectrum_api_runs__run_id__spectrum_get: {
+        parameters: {
+            query: {
+                candidate: string;
+                fwhm_eV?: number;
+                theme?: "light" | "dark";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
