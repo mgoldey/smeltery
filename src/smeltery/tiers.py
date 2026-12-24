@@ -26,7 +26,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Protocol
+from typing import Any, ClassVar, Protocol
 
 import numpy as np
 from rdkit import Chem
@@ -57,6 +57,13 @@ GIVEN_POSE_CORE_TOL_ANG = 0.5
 
 class Tier(Protocol):
     name: str
+    #: The engines this tier drives, by name in `smeltery.engines.ENGINES`. A tuple, or a method where it depends on
+    #: how the tier was built (a force field's backend, a docking provider). Their builds are part of the block's
+    #: identity, so a result computed under one xtb is not served under another (`smeltery.reuse`).
+    engines: ClassVar[tuple[str, ...]] = ()
+    #: What the tier asks its engines for, from `smeltery.engines.TASKS`. A single point, a geometry optimization
+    #: and a frequency are different tasks of one engine, not one tier with a hidden switch.
+    task: ClassVar[str | None] = None
 
     def run(self, candidates: list[Candidate], ctx: dict) -> None: ...
 
@@ -283,6 +290,8 @@ class PairedPoses:
     #: `_extend_core_to_hydrogens`, so pass heavy atoms only.
     known_cores: dict[str, list[tuple[int, int]]] | None = field(default=None, repr=False, compare=False)
     name: str = "paired_poses"
+    engines: ClassVar[tuple[str, ...]] = ("rdkit",)
+    task: ClassVar[str] = "conformer_search"
     #: Per analogue name: (analogue atom, parent atom) pairs copied exactly. Read
     #: by `smeltery.generate.pairs_from_candidates`; reset on every `run`. OUTPUT ONLY:
     #: a known core goes in through `known_cores`, never through this field.
@@ -795,6 +804,8 @@ class FieldInteraction:
     #: lower solution, reuse keeps the old one. `refuse_false_convergence` still compares rungs.
     guess_from: str = "off"
     name: str = "field_interaction"
+    engines: ClassVar[tuple[str, ...]] = ("ferric",)
+    task: ClassVar[str] = "single_point"
     field_provenance: dict | None = None  # set from a `PocketField` in `run`: file digest, pdb2pqr30 version, cutoff
     #: One dict per SCF of the last `run` (candidate, pose, leg, converged, iterations, energy_hartree, seconds).
     calc_log: list[dict] = field(default_factory=list, init=False, repr=False, compare=False)
@@ -1094,6 +1105,8 @@ class FieldDftInteraction:
     #: `memory_budget_gb`, which is a fixed prediction and cannot see a loaded box). None disables it.
     require_free_gb: float | None = None
     name: str = "field_dft_interaction"
+    engines: ClassVar[tuple[str, ...]] = ("ferric",)
+    task: ClassVar[str] = "single_point"
     field_provenance: dict | None = None  # set from a `PocketField` in `run`: file digest, pdb2pqr30 version, cutoff
     #: One dict per SCF of the last `run` (candidate, pose, leg, converged, iterations, energy_hartree, seconds).
     calc_log: list[dict] = field(default_factory=list, init=False, repr=False, compare=False)
@@ -1339,6 +1352,8 @@ class SurfaceEsp:
     energy_conv: float = 1e-10
     density_conv: float = 1e-8
     name: str = "surface_esp"
+    engines: ClassVar[tuple[str, ...]] = ("ferric",)
+    task: ClassVar[str] = "single_point"
     surfaces: dict[tuple[str, int], SurfaceEspResult] = field(default_factory=dict)
 
     def settings(self) -> dict:
@@ -1571,6 +1586,8 @@ class Gfn2:
     """
 
     name: str = "gfn2"
+    engines: ClassVar[tuple[str, ...]] = ("xtb",)
+    task: ClassVar[str] = "single_point"
     field_provenance: dict | None = None
 
     def settings(self) -> dict:
@@ -1671,6 +1688,8 @@ class Designability:
     """
 
     name: str = "designability"
+    engines: ClassVar[tuple[str, ...]] = ("rdkit",)
+    task: ClassVar[str] = "descriptors"
     #: Reported alongside each drift so a reader sees what regime the parent itself sits in.
     parent_properties: dict | None = None
 
@@ -1829,7 +1848,13 @@ class ForceField:
     ligand_ff: str = "openff_unconstrained-2.2.1.offxml"
     force_tolerance_kj_mol_nm: float = 0.1
     name: str = "forcefield"
+    task: ClassVar[str] = "geometry_optimization"  # it minimizes to measure strain against the free minimum
     _cache: dict = field(default_factory=dict, repr=False, compare=False)
+
+    def engines(self) -> tuple[str, ...]:
+        """The backend this instance was built with: MMFF94 is RDKit's, the OpenMM path is OpenMM's. A method and
+        not a tuple, because a block's engine is not a property of the class here."""
+        return ("rdkit",) if self.path == "mmff" else ("openmm", "rdkit")
 
     def __post_init__(self) -> None:
         if self.path not in ("mmff", "openmm"):
@@ -2144,6 +2169,8 @@ class Qmmm:
     energy_conv: float = 1e-10
     density_conv: float = 1e-8
     name: str = "qmmm"
+    engines: ClassVar[tuple[str, ...]] = ("ferric",)
+    task: ClassVar[str] = "single_point"
     diagnostics: dict[tuple[str, int], dict] = field(default_factory=dict)
 
     def __post_init__(self) -> None:

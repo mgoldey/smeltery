@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 import numpy as np
 
@@ -296,6 +297,10 @@ class ExcitedStates:
     window_nm: tuple[float, float] = (250.0, 1000.0)
     f_bright: float = 0.01
     name: str = "excited_states"
+    engines: ClassVar[tuple[str, ...]] = ("ferric", "rdkit")  # ferric for the states, RDKit for conformers
+    #: Vertical excitations. The geometry optimization this tier may run first is an item of its own
+    #: (`excited_run.geometry_reuse`), keyed as `geometry_optimization`, so the two never share an entry.
+    task: ClassVar[str] = "excited_states"
     #: Implicit solvent for `tda`/`casida`: a ferric solvent name or a dielectric constant (None = vacuum).
     solvent: str | float | None = None
     #: "nonequilibrium" (optical epsilon, vertical absorption), "equilibrium" (static).

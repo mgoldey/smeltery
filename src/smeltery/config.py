@@ -24,7 +24,7 @@ from .tiers import FieldDftInteraction, FieldInteraction, check_remedies
 #: Top-level keys that are inputs of the pipeline, not a method's section (the Ligands step, and the gate switches).
 OWN_TOP_KEYS = {"campaign", "parent", "candidates", "gates", "decisions", "generation", "run"}
 #: `[run]`: how the run executes, not what it measures (not an input: it never moves the digest).
-RUN_KEYS = {"scf_timeout_s", "allow_mixed_builds"}
+RUN_KEYS = {"scf_timeout_s", "allow_mixed_builds", "require_engines"}
 #: `[run] scf_timeout_s` default: one SCF leg (vacuum or field, one rung) is ended after this long under `--temporal`.
 SCF_TIMEOUT_S = 14400
 DECISIONS_KEYS = {"file"}
@@ -168,7 +168,10 @@ def validate_config(cfg: dict) -> dict:
 
 def _validate_run(cfg: dict) -> None:
     """[run]: execution settings. `scf_timeout_s` (seconds, > 0) bounds one SCF leg (one rung) under `--temporal`;
-    `allow_mixed_builds` (bool) lets a --temporal run whose SCFs ran under different builds be finalized."""
+    `allow_mixed_builds` (bool) lets a --temporal run whose SCFs ran under different builds be finalized;
+    `require_engines` (a table, engine name = version or `sha256:<hex>`) refuses the run unless the installed engine
+    is that build (`smeltery.engines.enforce`). It lives here, in `[run]`, and not in a method's own section,
+    because which build answers is not part of what the run was asked to compute: it never moves the digest."""
     if "run" not in cfg:
         return
     r = cfg["run"]
@@ -180,12 +183,27 @@ def _validate_run(cfg: dict) -> None:
         raise ConfigError(f"[run] scf_timeout_s must be a positive number of seconds, got {t!r}")
     if not isinstance(r.get("allow_mixed_builds", False), bool):
         raise ConfigError(f"[run] allow_mixed_builds must be true or false, got {r['allow_mixed_builds']!r}")
+    pins = r.get("require_engines", {})
+    if not isinstance(pins, dict):
+        raise ConfigError("[run] require_engines must be a table of engine = version (or 'sha256:<hex>')")
+    from .engines import known
+
+    for name, want in pins.items():
+        if name not in known():
+            raise ConfigError(f"[run] require_engines names {name!r}, which smeltery does not drive; one of {known()}")
+        if not isinstance(want, str) or not want:
+            raise ConfigError(f"[run] require_engines {name} must be a version or 'sha256:<hex>', got {want!r}")
 
 
 def allow_mixed_builds(cfg: dict) -> bool:
     """`[run] allow_mixed_builds`: a --temporal run whose calcs.jsonl rows name more than one (ferric, smeltery) build
     is finalized (recorded as mixed in results.builds) instead of refused."""
     return bool((cfg.get("run") or {}).get("allow_mixed_builds", False))
+
+
+def require_engines(cfg: dict) -> dict[str, str]:
+    """`[run] require_engines`: the builds this pipeline declares, `{engine: version or 'sha256:<hex>'}`."""
+    return dict((cfg.get("run") or {}).get("require_engines") or {})
 
 
 def scf_timeout_s(cfg: dict) -> float:

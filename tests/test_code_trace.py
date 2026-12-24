@@ -168,8 +168,8 @@ def test_without_a_store_every_geometry_is_optimized(monkeypatch):
 
 
 def _legacy(store, stages, upstream, output):
-    """An entry as the whole-package identity stored it before traced keys."""
-    key, doc = stages._key("s", "measure", upstream, {"k": 1})
+    """An entry as the whole-package identity stored it before traced keys (`reuse.RunStages._whole_package_key`)."""
+    key, doc = stages._whole_package_key("s", "measure", upstream, {"k": 1})
     store.put(key, doc, "s", output, {"run_id": "old"})
     return key
 

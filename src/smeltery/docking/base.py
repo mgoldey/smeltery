@@ -62,6 +62,9 @@ class DockResult:
 @runtime_checkable
 class DockingProvider(Protocol):
     name: str
+    #: The engines this provider drives, by name in `smeltery.engines.ENGINES`. The tier folds them into a block's
+    #: identity, so a pose searched by one Vina build is not served as one searched by another.
+    engines: tuple[str, ...] = ()
 
     def dock(
         self,

@@ -18,6 +18,12 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass, field
 
+#: What a block asks its engines for: the third part of its identity (engine, engine version, task, parameters).
+#: Declared on the tier and read back here (`_tier_facts`, `Method.task`), so the palette can draw it and the stage
+#: cache can key on it. Re-exported for a GUI that reads the catalog alone.
+from ..engines import TASK_KEYS as TASK_KEYS
+from ..engines import TASKS as TASKS
+
 #: Rungs of the method hierarchy, cheapest and least physical first. A pipeline climbs them; it never descends
 #: to rank on a cheaper method than one it already ran, because nothing cheaper is wired as a ranker.
 RUNGS: tuple[tuple[str, str], ...] = (
@@ -241,6 +247,18 @@ class Method:
         spec = registry().get(self.key)
         return spec.quantity if spec is not None else None
 
+    @property
+    def task(self) -> str | None:
+        """What this block asks its engines for (`smeltery.engines.TASKS`), declared on its tier. A single point, a
+        geometry optimization and a frequency are different blocks, not one block with a hidden switch."""
+        return _tier_facts(self.tier)["task"]
+
+    @property
+    def engines(self) -> tuple[str, ...]:
+        """The engines this block drives, declared on its tier. With their builds and the task, this is the identity
+        the stage cache keys on: `(engine, engine version, task, parameters)`."""
+        return tuple(_tier_facts(self.tier)["engines"])
+
     def comparable_rigour(self, other: Method) -> bool:
         """Can these two be ordered by rigour at all?
 
@@ -306,25 +324,46 @@ def params_from_dataclass(cls: type, helps: dict[str, str] | None = None) -> tup
 
 
 def _tier_facts(tier: str | None) -> dict:
-    """What the tier itself declares, read from the code: produced quantities, units, floors, is_delta_g.
+    """What the tier itself declares, read from the code: produced quantities, units, floors, is_delta_g, and the
+    two halves of a block's identity that are not its parameters -- the `engines` it drives and the `task` it asks
+    them for.
 
     A tier that cannot be built without inputs (docking needs a provider, qmmm a partition) reports only what its
-    class states. Floors are 'measured' / 'UNMEASURED' exactly as `docs/tiers/index.md` derives them.
+    class states, and `engines` is empty where it follows from the provider or backend an instance was built with.
+    Floors are 'measured' / 'UNMEASURED' exactly as `docs/tiers/index.md` derives them.
     """
     if tier is None:
-        return {"produces": {}, "floors": {}, "is_delta_g": None}
+        return {"produces": {}, "floors": {}, "is_delta_g": None, "engines": [], "task": None}
+    from ..reuse import declared_engines, declared_task
     from ..tier_registry import registered_tiers
 
     cls = registered_tiers()[tier]
     flag = getattr(cls, "is_delta_g", True)  # a property on some tiers: then only an instance can say
-    facts: dict = {"produces": {}, "floors": {}, "is_delta_g": flag if isinstance(flag, bool) else None}
+    facts: dict = {
+        "produces": {},
+        "floors": {},
+        "is_delta_g": flag if isinstance(flag, bool) else None,
+        "engines": list(declared_engines(cls)),
+        "task": declared_task(cls),
+    }
     try:
         inst = cls()
     except Exception:  # needs constructor inputs (or an optional backend); the class attributes are all we know
         return facts
     facts["produces"] = dict(inst.produces())
     facts["floors"] = {q: inst.systematic_floor(q) for q in facts["produces"]}
+    facts["engines"] = list(declared_engines(inst))  # an instance can say what its backend or provider drives
     return facts
+
+
+def engine_builds(keys=None) -> dict[str, dict]:
+    """`{engine: what names its build}` for the engines the given methods declare (every method by default), so a
+    palette can say which blocks this install can key -- and which cannot be reused because their engine is absent
+    or only inferred. Read at call time: an upgrade changes it."""
+    from .. import engines as engine_module
+
+    names = {e for k in (keys if keys is not None else catalog()) for e in _tier_facts(catalog()[k].tier)["engines"]}
+    return {n: engine_module.identity(n) for n in sorted(names)}
 
 
 def floor_status(method: Method) -> str:

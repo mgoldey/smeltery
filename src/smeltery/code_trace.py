@@ -190,6 +190,25 @@ def manifest(files: set[str]) -> dict[str, str]:
     return out
 
 
+def whole_package() -> dict[str, str]:
+    """`manifest` of every source file of the package: the whole-package identity, under which an entry is reusable
+    exactly while nothing in smeltery changes. What an entry adopted from the old key gets (`reuse.adopt_stages`):
+    as strong as the entry it came from, and no stronger."""
+    return manifest(_all_files())
+
+
+def manifest_or_whole(files: set[str] | None) -> dict[str, str]:
+    """`manifest(files)`, or the whole package when nothing of smeltery was recorded.
+
+    An EMPTY manifest constrains nothing -- `matches({})` is true however the package changes -- so an entry stored
+    with one would be served forever. That cannot happen for a real measurement, which runs smeltery code by
+    definition, and it must not be a silent hole for anything that does not: the same rule as a missing tool slot,
+    the whole-package identity rather than a partial one.
+    """
+    got = manifest(files) if files else {}
+    return got or whole_package()
+
+
 def matches(stored: dict[str, str]) -> bool:
     """True when every file of a stored manifest is on disk with the same bytes."""
     return all(file_sha(str(ROOT / rel)) == digest for rel, digest in stored.items())

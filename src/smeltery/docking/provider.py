@@ -28,6 +28,9 @@ class VinaProvider:
     """
 
     name = "vina"
+    #: Vina searches; Meeko prepares both ligand and receptor, and `vina_dock` notes that its receptor preparation
+    #: is version-sensitive, so both builds belong in the block's identity.
+    engines = ("vina", "meeko")
     license_id = "MIT OR Apache-2.0"  # this code: smeltery's own (pyproject.toml)
     # Engines (fetched 2026-10-10): AutoDock Vina is Apache-2.0 (https://github.com/ccsb-scripps/AutoDock-Vina);
     # Meeko is LGPL-2.1 per its repository page (https://github.com/forlilab/Meeko). Whether that is SPDX
@@ -45,6 +48,9 @@ class VinaProvider:
         self.cpu = cpu
 
     def settings(self) -> dict:
+        """The knobs of the search. WHICH BUILD ran is not here and must not be: a version string in the settings
+        would move the run record's `input_digest` on every upgrade. The builds are declared through `engines` and
+        read by `smeltery.engines.identity`, which the cache key and the run record carry."""
         return {
             "engine": "vina",
             "scoring": "vina",

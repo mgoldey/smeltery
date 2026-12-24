@@ -127,6 +127,9 @@ class SharedMotionPoses(PairedPoses):
     #: test_tier_registry.py` scans the source for it), so an instance-only name would both
     #: collide with `paired_poses` in the registry and hide this tier from the source scan.
     name = "given_poses"
+    #: The geometry is read from an SDF, not searched; RDKit parses it and applies the shared rigid motion.
+    engines = ("rdkit",)
+    task = "prepare"
 
     def __init__(self, given: dict[str, Pose], pivot: str = "parent_centroid", **kw):
         super().__init__(**kw)

@@ -14,9 +14,22 @@ another. This module narrows the key to the unit that is actually computed: one 
     rung           the rung of the remedy ladder (0 without one)
     method         the tier's name and `settings()` (basis, thresholds, the whole remedy ladder, functional, ...),
                    without the field's provenance: the charges themselves are in the key
-    identity       the code that computes it, `reuse.identity()`: smeltery's source digest, Python, numpy and ferric's
-                   build. Its refusal is the stage store's (`reuse.refusal`): a dirty or unverified ferric build is
-                   never reused and never stored.
+    engines, task  the engines the tier declares it drives, each by what names its build (a binary by its sha256, a
+                   package by its verified version or commit), and the task it asks them for. A leg computed under
+                   one xtb is not served under another.
+    identity       what the leg runs on besides smeltery's own code, `reuse.base_identity()`: Python, numpy, RDKit
+                   and ferric's build. Its refusal is the stage store's (`reuse.refusal`), now asked of every
+                   declared engine: a dirty or unverified build is never reused and never stored.
+
+**Smeltery's own code is not hashed into the key.** It was, through `reuse.identity()`, so every edit anywhere in the
+package -- a CLI flag, a Bench view -- emptied the per-SCF store. The key carries `code: TRACED` and the entry keeps
+the sha256 of the files that ran (`smeltery.code_trace`), taken from the measurement's own open trace
+(`RunStages.traced_files`): everything that ran before a leg finished is a SUPERSET of what that leg depended on, and
+nothing that runs after it can have influenced it, so the manifest is honest without tracing each leg on its own.
+
+**A leg that did not converge is kept and never served.** It is stored with its outcome (`reuse.OK` or why not), so
+the remedy ladder still replays it inside the run it belongs to (the run's own checkpoint), while a later run
+recomputes it rather than inheriting one bad afternoon forever.
 
 Not in the key: the other candidates, the run, its OUT, its config file. So a run with one candidate more, a
 resubmission into a new run directory, and an active-learning iteration all reuse every leg they share with any
@@ -46,7 +59,8 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from .reuse import CACHEABLE_TIERS, StageStore, _plain, now, sha
+from . import code_trace, engines
+from .reuse import CACHEABLE_TIERS, OK, TRACED, StageStore, _plain, declared_engines, declared_task, now, sha
 
 LEG_SCHEMA = "smeltery.scf-leg/1"
 SUMMARY_SCHEMA = "smeltery.scf-reuse/1"
@@ -61,6 +75,14 @@ _WHO = ("candidate", "pose")
 def leg_store(stage_store: StageStore) -> StageStore:
     """The leg store inside a stage store."""
     return StageStore(Path(stage_store.root) / SCF_DIR)
+
+
+def leg_outcome(row: dict) -> str:
+    """What kind of result one calc-log line is: `reuse.OK` only when the SCF converged. A non-converged rung and a
+    leg the clock ended are kept with their class and never served (`reuse.StageStore.get_traced`)."""
+    if row.get("outcome") and str(row["outcome"]) != OK:
+        return str(row["outcome"])  # the Temporal path already classes a leg ("timeout", "not_converged")
+    return OK if row.get("converged") else "not_converged"
 
 
 def _default_label(candidate: str, pose: int) -> str:
@@ -99,10 +121,17 @@ class ScfReuse:
         self.candidates = {c.name: c for c in plan.candidates}
         if cacheable is None:
             cacheable = self.tier.name in CACHEABLE_TIERS and type(self.tier).__module__ == "smeltery.tiers"
+        self.engines = declared_engines(self.tier)
+        self.task = declared_task(self.tier)
+        engine_why = engines.refusal(self.engines)
+        if engine_why:
+            cacheable = False
         self.store = None if stages.store is None else leg_store(stages.store)
         self.enabled = bool(stages.enabled and cacheable and self.store is not None)
-        self.why_not = stages.why_not or (
-            None if cacheable else f"{self.tier.name} does not log its SCFs leg by leg, so none is reused"
+        self.why_not = (
+            stages.why_not
+            or engine_why
+            or (None if cacheable else f"{self.tier.name} does not log its SCFs leg by leg, so none is reused")
         )
         self._label = label_of or _default_label
         self._charge = charge_of or _default_charge
@@ -110,6 +139,8 @@ class ScfReuse:
         self.reused: list[dict] = []
         self.computed = 0
         self.stored = 0
+        #: The manifest the last leg was stored with: every leg of one run shares it, so a lookup is a stat.
+        self._code_sig: dict | None = None
 
     # -- the key
 
@@ -133,9 +164,18 @@ class ScfReuse:
             "point_charges": None if leg == "vacuum" else self._point_charges(),
             "rung": int(rung),
             "method": self._method(),
-            "identity": self.stages.identity,
+            "engines": engines.key_identities(self.engines),
+            "task": self.task,
+            "identity": self.stages.base,
+            "code": TRACED,
         }
         return sha(doc), doc
+
+    def _code(self) -> dict:
+        """The manifest a leg is stored with: the files the measurement has run so far, or -- with no open trace
+        (a caller that runs a leg outside `RunStages.measure`) -- the whole package, never a partial set."""
+        ran = self.stages.traced_files
+        return code_trace.manifest_or_whole(set(ran) if ran is not None else None)
 
     def _keyable(self, candidate: str, leg: str) -> bool:
         return self.enabled and leg in LEGS and candidate in self.candidates
@@ -152,7 +192,7 @@ class ScfReuse:
         if not self._keyable(candidate, leg):
             return None
         key, _doc = self.key(candidate, pose, leg, rung)
-        hit = self.store.get(key) if self.store is not None else None
+        hit = self.store.get_traced(key, self._code_sig) if self.store is not None else None
         if hit is None or not isinstance(hit.output.get("row"), dict):
             return None
         row = {"candidate": candidate, "pose": int(pose), **hit.output["row"]}
@@ -185,8 +225,9 @@ class ScfReuse:
             "run_dir": None if self.stages.out_dir is None else str(self.stages.out_dir),
             "at": now(),
         }
+        self._code_sig = code = self._code()
         try:
-            if self.store.put(key, doc, "scf-leg", output, origin):
+            if self.store.put(key, doc, "scf-leg", output, origin, code, leg_outcome(row)):
                 self.stored += 1
         except OSError as e:  # a full disk must not cost the run its SCF: it only loses the reuse
             print(f"warning: SCF {candidate} pose {row.get('pose')} {leg} not stored for reuse: {e}", file=sys.stderr)

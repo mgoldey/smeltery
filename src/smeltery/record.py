@@ -232,6 +232,13 @@ class RunRecord:
     smeltery: dict | None = field(default_factory=smeltery_identity)
     host: dict = field(default_factory=lambda: {"node": platform.node(), "python": platform.python_version()})
     started_utc: str = field(default_factory=utc_now)
+    #: One row per stage: `{stage, task, engines}` -- what each block asked which engines for. With `tiers` (the
+    #: parameters), `inputs` and `results` (the outputs) this is the whole of a block's identity in the record.
+    blocks: list[dict] | None = None
+    #: `{engine: what names its build}` for every engine the run's blocks declared: a binary by the sha256 of its
+    #: file, a package by its verified version or commit. NOT part of `input_digest`, which hashes what the run was
+    #: asked to compute; which build answered is a fact about this run, and a new build is not a new question.
+    engines: dict | None = None
 
     @property
     def input_digest(self) -> str:
@@ -247,5 +254,7 @@ class RunRecord:
     def from_json(cls, s: str) -> RunRecord:
         d = json.loads(s)
         d.setdefault("smeltery", None)  # old records: never invent today's identity
+        d.setdefault("blocks", None)  # likewise: a record written before blocks declared their engines has none
+        d.setdefault("engines", None)
         known = {f.name for f in fields(cls)}
         return cls(**{k: v for k, v in d.items() if k in known})  # input_digest, schema_version etc. are derived
