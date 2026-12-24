@@ -479,7 +479,14 @@ class StageStore:
                 # First writer wins -- unless what is there is not a measurement. A leg that did not converge used
                 # to hold the key's one file, so the run that finally converged could never store its result.
                 standing = self._read(final, key, traced=code is not None)
-                if outcome != OK or standing is None or standing.terminal:
+                if standing is None:
+                    # `_read` set a corrupt entry aside, so the name is free again: one retry, then give up.
+                    try:
+                        os.link(tmp, final)
+                        return True
+                    except OSError:
+                        return False
+                if outcome != OK or standing.terminal:
                     return False
                 os.replace(tmp, final)
             return True

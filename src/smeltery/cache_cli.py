@@ -24,6 +24,10 @@ from pathlib import Path
 from .reuse import OK, STORE_DIR, StageStore, adopt_stages, store_for
 
 
+def _n(count: int, one: str, many: str) -> str:
+    return f"{count} {one if count == 1 else many}"
+
+
 def _store(where: str | None) -> StageStore:
     """The store named on the command line, else `$SMELTERY_STAGE_CACHE`, else a workspace's own `.smeltery/stages`."""
     if where is not None:
@@ -55,8 +59,13 @@ def status(store: StageStore) -> int:
         for e in rows:
             by_stage[e.stage][e.outcome] += 1
             traced += e.code is not None
-        print(f"{store.root}: {len(rows)} entries, {traced} keyed by the code that ran, {len(rows) - traced} by the")
-        print("whole package (`smeltery cache adopt` carries those over; they are reused until smeltery changes)")
+        print(
+            f"{store.root}: {_n(len(rows), 'entry', 'entries')}, {traced} keyed by the code that ran, "
+            f"{len(rows) - traced} by the whole package"
+        )
+        if len(rows) - traced:
+            print("(`smeltery cache adopt` carries those over; until then they are reused only while smeltery is")
+            print("unchanged, which is as strong as they have ever been)")
         for stage, counts in sorted(by_stage.items()):
             served = counts[OK]
             other = ", ".join(f"{n} {k}" for k, n in sorted(counts.items()) if k != OK)
@@ -72,10 +81,10 @@ def status(store: StageStore) -> int:
 def adopt(store: StageStore, dry_run: bool) -> int:
     rep = adopt_stages(store, dry_run=dry_run)
     verb = "would be adopted" if dry_run else "adopted"
-    print(f"{len(rep['adopted'])} entries {verb} ({rep['stages']} stages, {rep['legs']} SCF legs)")
+    print(f"{_n(len(rep['adopted']), 'entry', 'entries')} {verb} ({rep['stages']} stages, {rep['legs']} SCF legs)")
     print(f"{rep['already']} already keyed by the code that ran")
     if rep["skipped"]:
-        print(f"{len(rep['skipped'])} not adopted:")
+        print(f"{_n(len(rep['skipped']), 'entry', 'entries')} not adopted:")
         for row in rep["skipped"][:20]:
             print(f"  {row['key'][:12]}: {row['why']}")
     return 0
@@ -96,7 +105,7 @@ def prune(store: StageStore) -> int:
                 gone += 1
             except OSError as err:
                 print(f"warning: {path} not removed: {err}", file=sys.stderr)
-    print(f"{gone} non-terminal entries removed")
+    print(f"{_n(gone, 'non-terminal entry', 'non-terminal entries')} removed")
     return 0
 
 
@@ -114,7 +123,7 @@ def drop(store: StageStore, key: str | None, stage: str | None) -> int:
                 gone += 1
             except OSError as err:
                 print(f"warning: {path} not removed: {err}", file=sys.stderr)
-    print(f"{gone} entries removed")
+    print(f"{_n(gone, 'entry', 'entries')} removed")
     return 0
 
 

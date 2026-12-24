@@ -8,6 +8,23 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
+- **A block's identity is `(engine, engine version, task, parameters)`, and that identity is the cache key.** Every
+  tier now declares the `engines` it drives (`smeltery.engines.ENGINES`) and the `task` it asks them for
+  (`smeltery.engines.TASKS`: a single point, a geometry optimization and a frequency are different blocks of one
+  engine, not one block with a hidden switch), and both go into the stage, analysis and per-SCF keys. A binary engine
+  is keyed by the **sha256 of its file**, not the version string it prints -- `xtb 6.7.1` from conda, from apt and
+  from source are three programs under one string -- so a stage computed under one xtb is no longer served under
+  another. `refusal()` now asks of every declared engine the question it asked of ferric alone, so a declared engine
+  that is absent, unreadable, or installed by a channel that rebuilds one version refuses reuse for the stages that
+  declare it and only those. The run record carries `blocks` (stage, task, engines) and `engines` (each build),
+  outside `input_digest`: which build answered is a fact about the run, not a change to the question.
+- `smeltery cache status | adopt | prune | drop`: the stage store was invisible from the command line -- no way to
+  ask how large it is, what is in it, or to throw an entry away. `status` also prints this install's engine builds.
+- `[run] require_engines = { xtb = "6.7.1" }` and `smeltery run --require-engine NAME=VERSION|NAME=sha256:HEX`: read
+  the installed engine and refuse the run, before any work, when it is not the build the pipeline declares. A version
+  pin cannot refuse a rebuild of that version, which is what `sha256:` is for; a build whose `--version` names no
+  version is refused as unreadable rather than passed, and an absent engine is told apart from one that answers
+  nothing. In `[run]`, so it never moves `input_digest`.
 - **G10, the field-clash gate, on by default.** `smeltery run` now measures, before any SCF, the closest approach of
   every pose atom to the pocket charges and refuses (or, with `[field_clash] on_clash = "drop"`, drops the pose index
   from every candidate) any pose under `min_distance_ang` (default 1.0 A, the library's "inside a charge" line). A point-charge field has no repulsion, so a
@@ -79,6 +96,21 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   now supplies only the field and receptor instead of docking the parent.
 
 ### Changed
+- **A stored stage is keyed by the code that ran, not by smeltery's whole source.** The stage and per-SCF keys hashed
+  every `.py` of the package -- 239 files, `bench/` and `gui/` among them -- so a release that changed only a Bench
+  view emptied every user's store. They now carry `code: TRACED`, and each entry keeps the sha256 of the smeltery
+  files the stage actually ran (`smeltery.code_trace`, the mechanism `measure_item` already used), so an edit to code
+  a computation never touched leaves it reusable. **Existing entries are not lost:** one whose stored identity is
+  exactly this process's was computed by the package on disk now, and is adopted into its new key with no
+  recomputation, on a lookup and in bulk with `smeltery cache adopt`. It is carried over under the whole-package
+  manifest, as strong as the entry it came from and no stronger; new entries are traced, so a store narrows as it is
+  used. A store whose smeltery has already changed cannot be adopted (the old bytes are gone) and is reported as
+  skipped.
+- **A result that is not a measurement is kept and never served.** `checkpoint.put` runs before the convergence
+  check, so the store took every failed rung and handed it back to every later run: one bad afternoon became the
+  permanent answer. Entries now carry an outcome class; a leg that did not converge and one the clock ended are
+  stored, reported, and recomputed, while the run's own `calcs.partial.jsonl` still replays them so the remedy ladder
+  is unchanged. A non-terminal entry no longer holds a key's one file against the run that finally converges.
 - `docs/tiers/paired_poses.md` records a constraint that was undocumented: when the parent is **docked**, prefer the
   **largest** member of the series as the parent, because an analogue's substituent must fit the room the parent's
   pose left. Measured on PLB cdk8: with a 26-heavy-atom parent the 30-heavy-atom analogues failed 6 of 6 and 5 of 6
@@ -91,6 +123,12 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   the stack's attestation moves to the 0.5.1 release commit (3a554f5).
 
 ### Fixed
+- `smeltery.code_trace`: two traces open at once shared one list, so each recorded what the other ran. Temporal runs
+  stage activities concurrently (`asyncio.to_thread`), so every stored manifest named code the computation never
+  touched and an unrelated edit invalidated it. Traces are now per thread; a thread holding no trace of its own (a
+  worker pool a traced computation started) still feeds every open trace, because over-recording costs a reuse while
+  under-recording would serve a stale entry. An empty trace now means the whole package rather than no constraint at
+  all.
 - `PairedPoses`'s default MCS search now runs on **heavy-atom** graphs and extends the core to hydrogens, as the
   known-core branch already did (#161). The exact MCS is exponential in graph size, so the explicit hydrogens roughly
   doubled the node count: PLB cdk8 `lig_39` vs `lig_30` (30 heavy atoms each, 53 with H) refused at
