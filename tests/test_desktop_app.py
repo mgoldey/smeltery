@@ -1,0 +1,108 @@
+"""The desktop app's Python half: what its server runs, and how its runtime is described.
+
+The whole app, built, installed and used, is the `desktop` workflow's job (app-tauri/bundle/smoke.py)."""
+
+import importlib.util
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+import tomllib
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+SERVE = ROOT / "app-tauri" / "server" / "serve.py"
+BUNDLE = ROOT / "app-tauri" / "bundle"
+
+
+def _load(path: Path):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+build_runtime = _load(BUNDLE / "build_runtime.py")
+ENGINES = tomllib.loads((BUNDLE / "engines.toml").read_text(encoding="utf-8"))
+TARGETS = sorted(k for k in ENGINES["extras"] if k != "all")
+
+
+@pytest.mark.parametrize(
+    ("package", "app"),
+    [("0.2.0", "0.2.0"), ("0.1.1.dev178+g88cdbac84.d20261224", "0.1.1-178"), ("1.0.0rc2", "1.0.0-2")],
+)
+def test_the_app_has_the_packages_version_in_a_form_installers_accept(package, app):
+    assert build_runtime.semver(package) == app
+
+
+def test_every_target_has_each_engine_or_a_reason_the_person_reads():
+    assert TARGETS == ["linux-x86_64", "macos-arm64", "windows-x86_64"]
+    for where in TARGETS:
+        assert len(ENGINES["xtb"][where]["sha256"]) == 64 and ENGINES["xtb"][where]["url"].startswith("https://")
+        assert "docking" in ENGINES["extras"][where] or ENGINES["absent"][f"vina-{where}"]
+
+
+def test_the_extras_the_app_installs_exist():
+    declared = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]
+    for where in TARGETS:
+        assert set(build_runtime.extras_for(ENGINES, where)) <= set(declared)
+    with pytest.raises(SystemExit, match="ferric publishes no wheel"):
+        build_runtime.extras_for(ENGINES, "macos-x86_64")
+
+
+def test_files_naming_the_build_machine_are_found(tmp_path):
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "tool").write_text("#!/home/builder/work/python\n")
+    (tmp_path / "fine.txt").write_text("nothing here")
+    assert build_runtime.leaks(tmp_path, Path("/home/builder/work")) == ["bin/tool"]
+
+
+def test_the_engine_list_says_what_is_missing_and_why(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"absent": {"vina": "no build for this system"}}))
+    # An empty PATH: xtb is a separate program, and here it is not installed.
+    env = {**os.environ, "PATH": str(tmp_path)}
+    out = subprocess.run(
+        [sys.executable, SERVE, "engines", manifest], capture_output=True, text=True, env=env, check=True
+    )
+    items = {i["name"]: i for i in json.loads(out.stdout)}
+    assert items["Ferric"]["ready"] and items["MMFF94"]["ready"]
+    assert not items["GFN2-xTB"]["ready"] and "xtb" in items["GFN2-xTB"]["detail"]
+    if not items["Vina"]["ready"]:
+        assert items["Vina"]["detail"] == "no build for this system"
+
+
+def test_the_server_stops_when_the_app_goes_away(tmp_path):
+    """The app holds the server's standard input open and closes it to stop the server; a killed app closes it too."""
+    pytest.importorskip("fastapi")
+    from smeltery.bench.app import WEB_DIR
+
+    if not (WEB_DIR / "index.html").is_file():
+        pytest.skip("the Bench UI is not built")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    p = subprocess.Popen([sys.executable, SERVE, "serve", str(tmp_path), str(port)], stdin=subprocess.PIPE)
+    try:
+        deadline = time.monotonic() + 60
+        while True:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=2) as r:
+                    assert r.status == 200
+                break
+            except OSError:
+                assert p.poll() is None and time.monotonic() < deadline, "the server never came up"
+                time.sleep(0.2)
+        assert p.stdin is not None
+        p.stdin.close()
+        assert p.wait(20) == 0
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
