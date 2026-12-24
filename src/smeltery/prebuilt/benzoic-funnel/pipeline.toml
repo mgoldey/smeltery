@@ -6,7 +6,7 @@
 #   40 pocket       the same peptide, as point charges (pdb2pqr30)
 #   50 parity       electron count against formal charge
 #   55 field_clash  a pose that sits on top of a point charge is refused
-#   60 posebusters  pose validity
+#   60 posebusters  pose validity (ligand-only: bonds, clashes, planarity, internal energy)
 #   70 forcefield   MMFF94 strain
 #   80 gfn2         GFN2-xTB total energy in the field
 #   100 field_dft_interaction   dE_int at PBE -- the only tier that RANKS
@@ -21,6 +21,13 @@
 # Receptor and pocket are the same pentapeptide, so they share a frame. That is required: the
 # charges are placed in the receptor's coordinates and the docked poses must be in them too.
 #
+# The ligands are the neutral acid and the gate list is complete. Both were briefly otherwise:
+# until the atom-order fix in this branch, a docked pose came back in meeko's SMILES order rather
+# than the candidate's, which on benzoic acid swapped the two carboxyl oxygens and left the
+# hydroxyl hydrogen 2.21 A from the oxygen the topology bonds it to. PoseBusters then rejected
+# every docked pose on internal_energy. Both were that one relabelling; see
+# tests/test_docking_caller_atom_order.py.
+#
 # What this example is NOT: a binding prediction. Vina's scoring function has no electrostatic
 # term, so the search places the ligand by sterics and shape and cannot see the charges that the
 # ranking tier then uses. MMFF and xTB are gates here, not rankers -- xTB's measured xtb-vs-DFT
@@ -30,15 +37,10 @@
 campaign = "benzoic-funnel"
 parent = "benzoic"
 
-# The benzoATE anion, not the neutral acid, and that is forced rather than chosen. Vina's round trip
-# loses the carboxylic hydrogen: Meeko strips it and `restore_hydrogens` puts it back 2.21 A from its
-# own oxygen, which the geometry gate then refuses ("bonded atoms too far apart: O0-H9 2.21 A"). The
-# anion has no acidic hydrogen to lose, so it survives the round trip untouched. It is also the right
-# species for a charged site. benzoic-2tier keeps the neutral acid, since nothing docks there.
 [candidates]
-benzoic = "[O-]C(=O)c1ccccc1"
-4-F = "[O-]C(=O)c1ccc(F)cc1"
-4-Cl = "[O-]C(=O)c1ccc(Cl)cc1"
+benzoic = "OC(=O)c1ccccc1"
+4-F = "OC(=O)c1ccc(F)cc1"
+4-Cl = "OC(=O)c1ccc(Cl)cc1"
 
 [docking]
 receptor = "pocket_pep5.pdbqt"
@@ -57,16 +59,7 @@ relax_unmapped = true
 file = "pocket_pep5.pdb"
 
 [gates]
-# posebusters = true
-#   OFF, and this is a finding rather than a convenience. Every Vina pose of benzoic acid fails
-#   PoseBusters on `internal_energy`, the PARENT's own docked poses included, so the gate stops the
-#   run before any SCF. The same molecule's ETKDG poses pass that check cleanly (measured here,
-#   PoseBusters 0.6.5), so it is the docked-and-rehydrogenated geometry that is strained, not the
-#   molecule and not the check. Nothing in the pipeline repairs it: `[poses] relax_unmapped` only
-#   touches an analogue's unmapped atoms, and `[pocket_relax]` is paired-poses-only and holds the
-#   common core fixed, so neither can reach a docked parent pose. The ethanol example keeps the
-#   gate on because a floppy alcohol survives the round trip. Turn it back on here once a docked
-#   parent pose can be relaxed before the gate sees it.
+posebusters = true
 forcefield = true
 xtb = true
 
