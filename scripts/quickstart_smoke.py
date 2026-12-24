@@ -2,6 +2,7 @@
 """Run the README's quick start, as written, from a built wheel and nothing else.
 
     python scripts/quickstart_smoke.py dist/smeltery-*.whl
+    python scripts/quickstart_smoke.py --checkout            # "From a checkout" instead, in this one
 
 smeltery 0.1.0 reached PyPI without the commands its README opened with. This reads the commands from README.md ("Get
 it" and "Quickstart"), installs the wheel with the extra the README names into a fresh venv, and runs each one in an
@@ -16,6 +17,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import socket
 import subprocess
 import sys
@@ -40,6 +42,15 @@ def commands(readme: str) -> list[list[str]]:
             lines = block.replace("\\\n", " ").splitlines()
             out += [shlex.split(line, comments=True) for line in lines if line.strip()]
     return [c for c in out if c]
+
+
+def checkout(readme: str) -> tuple[list[str], list[str]]:
+    """ "From a checkout": the lines after `git clone` that prepare it, and the command that serves Bench."""
+    block = readme.split("\n### From a checkout\n", 1)[1].split("```bash\n", 1)[1].split("```", 1)[0]
+    clone, *prepare, last = block.strip().splitlines()
+    if not clone.startswith("git clone ") or not prepare or SERVED not in last:
+        raise SystemExit(f"README.md's checkout steps are not the ones this script knows:\n{block}")
+    return prepare, shlex.split(last)
 
 
 def serve(cmd: list[str], cwd: Path, env: dict[str, str]) -> None:
@@ -73,9 +84,22 @@ def serve(cmd: list[str], cwd: Path, env: dict[str, str]) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("wheel", type=Path)
-    wheel = ap.parse_args().wheel.resolve()
-    todo = commands((REPO / "README.md").read_text(encoding="utf-8"))
+    what = ap.add_mutually_exclusive_group(required=True)
+    what.add_argument("wheel", type=Path, nargs="?")
+    what.add_argument("--checkout", action="store_true")
+    args = ap.parse_args()
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    if args.checkout:
+        prepare, last = checkout(readme)
+        for line in prepare:
+            print("+", line, flush=True)
+            subprocess.run([shutil.which("bash") or "bash", "-c", line], cwd=REPO, check=True)
+        print("+", shlex.join(last), flush=True)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            serve(last, REPO, {**os.environ, "SMELTERY_BENCH_ROOT": tmp})
+        print("the README's checkout steps work here")
+        return 0
+    wheel, todo = args.wheel.resolve(), commands(readme)
     installs = [c for c in todo if c[:2] == ["pip", "install"]]
     if len(installs) != 1 or not re.fullmatch(r"smeltery\[[\w,-]+\]", installs[0][-1]):
         raise SystemExit(f"expected one `pip install 'smeltery[...]'` in the README, found {installs}")

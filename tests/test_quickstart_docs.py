@@ -2,12 +2,15 @@
 from passing on nothing, and the download links on the names release.yml gives the installers."""
 
 import re
+import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import pytest  # noqa: E402
 import quickstart_smoke  # noqa: E402
 
 README = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -39,3 +42,22 @@ def test_every_download_the_install_page_offers_is_one_the_release_uploads():
     assert len(offered) == 4
     for name in offered:
         assert name in release, f"docs/install.md links {name}, which release.yml never uploads"
+
+
+def test_the_checkout_steps_are_ones_the_script_can_run():
+    prepare, last = quickstart_smoke.checkout(README)
+    assert any("uv sync" in x for x in prepare) and any("npm run build" in x for x in prepare)
+    assert last[:4] == ["uv", "run", "smeltery", "bench"]
+
+
+def test_no_two_files_are_one_file_on_a_mac_or_windows():
+    """Their disks ignore case, and an import without its extension finds either: Markdown.tsx beside markdown.ts
+    stopped the interface from building there."""
+    try:
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("not a git checkout")
+    files = [f.lower() for f in out.split("\0") if f]
+    script = re.compile(r"\.(tsx?|jsx?|mjs)$")
+    for names in (files, [script.sub("", f) for f in files if script.search(f)]):
+        assert [f for f, n in Counter(names).items() if n > 1] == []
