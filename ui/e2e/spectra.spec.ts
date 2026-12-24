@@ -69,6 +69,20 @@ test("choosing a molecule and a line width redraws the spectrum and is kept in t
   await expect(page.getByLabel(/Line width/)).toHaveValue("0.6");
 });
 
+test("tracing a dye shows the value the run ranked and what made it", async ({ page }) => {
+  const run = id("f_spectra");
+  const table = await apiGet<{ rows: { candidate: string }[] }>(page, `/api/runs/${run}/ddE`);
+  const name = table.rows[0]!.candidate;
+  const want = await apiGet<{ poses: { value: number }[]; digest: string }>(page, `/api/runs/${run}/lineage?candidate=${name}`);
+  await page.goto(`/run/${run}/results`);
+  await page.getByRole("button", { name: `Trace ${name}`, exact: true }).click();
+  const panel = page.getByRole("complementary", { name: "Lineage" });
+  const rows = panel.getByRole("table", { name: "Per-conformer values" }).locator("tbody tr");
+  await expect(rows).toHaveCount(want.poses.length);
+  await expect(rows.first().locator("td").nth(1)).toHaveText(want.poses[0]!.value.toFixed(2));
+  await expect(panel.getByRole("region", { name: "Made by" })).toContainText("excited_states");
+});
+
 test("a run with no excited-state step has no spectra on its Results", async ({ page }) => {
   await page.goto(`/run/${id("a_resolved")}/results`);
   await expect(page.locator('[data-figure="matrix"] .main-svg').first()).toBeVisible(); // the run has loaded

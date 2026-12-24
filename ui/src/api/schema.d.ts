@@ -2451,7 +2451,8 @@ export interface components {
             engine: {
                 [key: string]: unknown;
             };
-            field: components["schemas"]["LineageField"];
+            /** @description None for a run whose method has no pocket field */
+            field: components["schemas"]["LineageField"] | null;
             /** Mean */
             mean: number;
             /**
@@ -2461,11 +2462,19 @@ export interface components {
             missing: string[];
             /** N */
             n: number;
+            /**
+             * Paired
+             * @description False for an excited-state run: each molecule's conformers are its own, so `mean` is a difference of means and a row's two values have nothing to do with each other
+             */
+            paired: boolean;
             /** Parent */
             parent: string;
             /** Poses */
             poses: components["schemas"]["LineagePose"][];
-            /** Quantity */
+            /**
+             * Quantity
+             * @description what the cut ranked on: dE_int, or an excited-state run's target_offset_nm
+             */
             quantity: string;
             /** Sem */
             sem: number;
@@ -2477,6 +2486,8 @@ export interface components {
             started_utc: string | null;
             /** Steps */
             steps: components["schemas"]["LineageStep"][];
+            /** Unit */
+            unit: string;
         };
         /** LineageCalcs */
         LineageCalcs: {
@@ -2505,14 +2516,23 @@ export interface components {
         };
         /** LineagePose */
         LineagePose: {
-            /** Difference */
-            difference: number;
-            /** Parent Value */
-            parent_value: number;
+            /**
+             * Difference
+             * @description None when the run's values are not paired
+             */
+            difference: number | null;
+            /**
+             * Parent Value
+             * @description None only when unpaired: the candidate has more conformers
+             */
+            parent_value: number | null;
             /** Pose */
             pose: number;
-            /** Value */
-            value: number;
+            /**
+             * Value
+             * @description None only when unpaired: the parent has more conformers
+             */
+            value: number | null;
         };
         /** LineageStep */
         LineageStep: {

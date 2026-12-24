@@ -527,9 +527,9 @@ class CatalogOut(BaseModel):
 
 class LineagePose(BaseModel):
     pose: int
-    value: float
-    parent_value: float
-    difference: float
+    value: float | None = Field(description="None only when unpaired: the parent has more conformers")
+    parent_value: float | None = Field(description="None only when unpaired: the candidate has more conformers")
+    difference: float | None = Field(description="None when the run's values are not paired")
 
 
 class LineageStep(BaseModel):
@@ -559,14 +559,19 @@ class Lineage(BaseModel):
     """What made one candidate's paired ΔΔE: its poses, the steps that ran, and what the run recorded about itself."""
 
     candidate: str
-    quantity: str
+    quantity: str = Field(description="what the cut ranked on: dE_int, or an excited-state run's target_offset_nm")
+    unit: str
     parent: str
     mean: float
     sem: float
     n: int
+    paired: bool = Field(
+        description="False for an excited-state run: each molecule's conformers are its own, so `mean` is a "
+        "difference of means and a row's two values have nothing to do with each other"
+    )
     poses: list[LineagePose]
     steps: list[LineageStep]
-    field: LineageField
+    field: LineageField | None = Field(description="None for a run whose method has no pocket field")
     engine: dict[str, Any]
     smeltery: dict[str, Any] | None
     digest: str

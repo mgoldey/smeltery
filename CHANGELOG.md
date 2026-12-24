@@ -97,6 +97,9 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   the stack's attestation moves to the 0.5.1 release commit (3a554f5).
 
 ### Fixed
+- **Tracing a dye on an excited-state run.** Clicking a name on Results asked every run for `dE_int`, which only a
+  pocket run records, so each dye of a spectra run answered 409. The trace now reads the quantity the run ranked on,
+  with its unit, and lists each molecule's own conformers instead of calling them paired poses.
 - `PairedPoses`'s default MCS search now runs on **heavy-atom** graphs and extends the core to hydrogens, as the
   known-core branch already did (#161). The exact MCS is exponential in graph size, so the explicit hydrogens roughly
   doubled the node count: PLB cdk8 `lig_39` vs `lig_30` (30 heavy atoms each, 53 with H) refused at

@@ -289,3 +289,37 @@ def test_only_an_excited_state_run_says_it_has_spectra(dyes, run_dir, client_for
     assert c.get(f"/api/runs/{run_id_of(c)}").json()["has_spectra"] is False
     r = c.get(f"/api/runs/{run_id_of(c)}/spectra")
     assert r.status_code == 409 and "no excited-state step" in r.json()["reason"]
+
+
+# ---------------------------------------------------------------------------------------------------- the trace
+
+
+def test_a_dye_traces_to_the_numbers_the_cut_ranked(dyes, client_for):
+    """The trace read `dE_int` whatever the run ranked on, so every dye of every excited-state run answered 409."""
+    c, _ = client_for(dyes)
+    rec = json.loads(record_path(dyes).read_text())
+    res = rec["results"]
+    for name, want in res["paired_ddE"].items():
+        r = c.get(f"/api/runs/{run_id_of(c)}/lineage", params={"candidate": name})
+        assert r.status_code == 200, r.text
+        j = r.json()
+        assert (j["quantity"], j["unit"], j["paired"]) == ("target_offset_nm", "nm", False)
+        assert (j["mean"], j["sem"], j["n"]) == (want["mean"], want["sem"], want["n"])
+        (row,) = j["poses"]
+        assert row["value"] == res["per_pose"][name]["target_offset_nm"][0]
+        assert row["parent_value"] == res["per_pose"][rec["inputs"]["parent"]]["target_offset_nm"][0]
+        assert row["difference"] is None
+        assert j["field"] is None and "field.provenance" not in j["missing"]  # it has no pocket to have one
+        (step,) = j["steps"]
+        assert step["stage"] == "excited_states" and step["settings"]["functional"] == "b3lyp"
+
+
+def test_a_dye_with_more_conformers_than_the_parent_still_traces(dyes, client_for):
+    _two_conformers(dyes, "br-btz")
+    c, _ = client_for(dyes)
+    r = c.get(f"/api/runs/{run_id_of(c)}/lineage", params={"candidate": "br-btz"})
+    assert r.status_code == 200, r.text
+    assert [(p["value"] is None, p["parent_value"] is None) for p in r.json()["poses"]] == [
+        (False, False),
+        (False, True),
+    ]
