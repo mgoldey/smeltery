@@ -23,106 +23,95 @@ checks what was run, reading the run record smeltery writes. See the [stack over
 *Bench's Results page on a small fixture run. The verdict is "Does not resolve": 4-Cl and 4-Br
 share a tie group, so the cut refuses to order them.*
 
-## 60-second demo
+## Get it
 
-No quantum chemistry runs. This seeds a Bench directory with finished example runs and opens one.
-From a source checkout, build the UI once first (needs Node); `pip install 'smeltery[bench]'`
-ships it prebuilt.
+**The app**, for Windows, Macs with Apple silicon, and Linux. Nothing to install first: it carries its own Python and
+engines, and opens on a finished example. [Download it here](docs/install.md#the-app).
+
+**With Python** 3.11 or 3.12, on the same three systems:
 
 ```bash
-(cd ui && npm ci && npm run build)
-uv run --extra bench smeltery bench --demo --open
+pip install 'smeltery[bench]'
+smeltery bench --demo --open
 ```
 
-`--demo` copies all six prebuilt pipelines, each with its inputs and a finished run, into your
-per-user Bench directory and opens on the `benzoic-rhf` run. It is idempotent: a second `--demo`
-never overwrites your edits. Add a `ROOT` argument to use another directory. Details in
-[docs/bench.md](docs/bench.md).
+Either way you get Bench on a workspace with finished runs in it; no quantum chemistry runs until you ask. A second
+`--demo` never overwrites your edits. [docs/install.md](docs/install.md) has the details, including what each system
+can and cannot run.
 
-No Node or Python setup: `docker compose up --build`, then read the sign-in URL from
+> The app and these commands need smeltery 0.2.0. PyPI's 0.1.0 has neither `--demo` nor `smeltery new`; until 0.2.0 is
+> released, use [a checkout](#from-a-checkout).
+
+With Docker instead: `docker compose up --build` in a checkout, then read the sign-in URL from
 `docker compose logs bench` ([Docker](docs/bench.md#docker)).
 
 ## Quickstart
 
-You need Linux x86_64, Python 3.11 or 3.12, and [uv](https://docs.astral.sh/uv/). ferric
-installs as a prebuilt wheel from PyPI, so you don't need a compiler. Which ferric versions each
-smeltery was tested against, and a pinned set of ferric, smeltery and attestation known to work
-together, are in [docs/compatibility.md](docs/compatibility.md).
+After the `pip install` above. A pipeline is one `pipeline.toml` plus the files it reads, and the quickest way to one
+is to copy an example that works and change it. Bench's **Start here** does the same with buttons.
+
+**1. Copy an example.** This one ranks analogues of benzoic acid in a two-charge, arginine-like pocket. Swap the chlorine
+for a methyl:
+
+```bash
+smeltery new my-acids --from benzoic-rhf --drop 4-Cl --add 4-Me="Cc1ccc(C(=O)O)cc1"
+```
+
+**2. Check it (about a second).** `--plan` builds the poses and the pocket and estimates the cost. It computes no
+energies, and should end with an `input_digest`.
+
+```bash
+smeltery run my-acids/pipeline.toml --plan
+```
+
+**3. Run it (about 15 s on four cores, 40 s on one).** 6 paired poses per candidate at RHF/STO-3G.
+
+```bash
+smeltery run my-acids/pipeline.toml --out my-acids/run
+```
+
+```
+candidate    formula         paired ddE (kcal/mol)  unpaired SEM
+4-F          C7H5FO2         +1.7913 ± 0.0628        1.1634
+4-Me         C8H8O2          -1.2896 ± 0.0342        1.1536
+
+survivors (keep=1): 4-Me
+```
+
+ΔΔE is each analogue's field interaction energy relative to the parent, on paired poses; lower binds better. Fluorine
+draws electrons away and weakens binding to the cationic pocket, methyl gives them and strengthens it, in line with
+their Hammett σp values. The paired error bars are 19 and 34 times smaller than the unpaired ones. `my-acids/run/` is a
+self-contained run directory: the config as it was run, copies of every input, the run record (`run-*.json`) and a
+per-SCF log.
+
+**4. Look at it.** Point Bench at the folder:
+
+```bash
+smeltery bench my-acids --open
+```
+
+From here: `smeltery new --list` shows every example and what it needs; `--set` changes any setting by its dotted name
+(`excited_states.preset=tda-camb3lyp-svp`); and `--candidates-from RUN --top N` takes the best N of a finished run or
+active-learning loop. To start from nothing, `smeltery golden init --out myrun.toml`;
+[docs/golden-path.md](docs/golden-path.md) goes from there to a shareable bundle, and
+[docs/pipelines.md](docs/pipelines.md) walks one pipeline from a calibrated screen through an active-learning loop to a
+rescore with a better method.
+
+### From a checkout
+
+You need [uv](https://docs.astral.sh/uv/), and Node for Bench's interface. ferric installs as a prebuilt wheel, so you
+don't need a compiler. Which ferric versions each smeltery was tested against, and a pinned set of ferric, smeltery and
+attestation known to work together, are in [docs/compatibility.md](docs/compatibility.md).
 
 ```bash
 git clone https://github.com/mgoldey/smeltery && cd smeltery
-uv sync --extra dev
+uv sync --extra dev --extra bench
+(cd ui && npm ci && npm run build)
+uv run smeltery bench --demo --open
 ```
 
-**1. Check the install (about 1 s, no SCF).** `--plan` builds the poses and the pocket and
-estimates the cost. It runs no quantum chemistry.
-
-```bash
-uv run smeltery run examples/mwe_benzoic.toml --plan
-```
-
-It should end with `plan OK (no SCF run)` and an `input_digest`.
-
-**2. Run the example (about 7 min on one core).** This runs benzoic acid and two
-para-substituted analogues in a two-charge, arginine-like pocket. That's 6 paired poses per
-candidate at RHF/STO-3G.
-
-```bash
-OPENBLAS_NUM_THREADS=1 uv run smeltery run examples/mwe_benzoic.toml --out out/benzoic
-```
-
-```
-candidate  formula                paired ddE  unpaired SEM
-benzoic    C7H6O2        +0.0000 ± 0.0000 kcal/mol             -
-4-F        C7H5FO2       +1.7913 ± 0.0628 kcal/mol        1.1634
-4-Cl       C7H5ClO2      +5.0337 ± 0.1272 kcal/mol        1.1004
-
-cut (keep=1, z=2): survivors=['4-F'] | groups: [['4-F'], ['4-Cl']]
-```
-
-ΔΔE is each analogue's field interaction energy relative to the parent, on paired poses.
-Electron-withdrawing substituents weaken binding to the cationic pocket, so Cl ranks worse
-than F, in line with their Hammett σp values. The paired error bars are 9–19× smaller than
-the unpaired ones. `out/benzoic/` is a self-contained run directory: the config as it was
-run, copies of every input, the run record (`run-*.json`) and a per-SCF log.
-
-**3. Look at it in a GUI (optional).** Both open in your browser.
-
-- **`smeltery gui`** opens one run in a Marimo app: the ΔΔE forest plot with tie groups, a grid
-  for keep/drop decisions, each analogue pose overlaid on the parent's in Mol\*, side-by-side
-  runs, and a config builder. It needs only the `gui` extra. More in [docs/gui.md](docs/gui.md).
-
-  ```bash
-  uv run --extra gui smeltery gui out/benzoic
-  ```
-
-- **`smeltery bench`** is a workspace for every run under a directory, and the place to build a
-  pipeline from nothing: copy one of six working pipelines, start from your own parent and
-  analogues, choose a PDB for the active site, see what an edit will cost, and run it. In a
-  source checkout, build its UI once first (needs Node). More in [docs/bench.md](docs/bench.md).
-
-  ```bash
-  (cd ui && npm ci && npm run build)
-  mkdir work && uv run --extra bench smeltery bench work --open
-  ```
-
-**4. Start your own pipeline.** A pipeline is one `pipeline.toml` plus the files it reads. Start from
-one that works and change it; `smeltery new` copies it (comments kept) and checks the result.
-
-```bash
-uv run smeltery new --list                                    # the six prebuilts and what each needs
-uv run smeltery new my-acids --from benzoic-rhf \
-    --add 4-Me="Cc1ccc(C(=O)O)cc1" --drop 4-Cl --set cut.keep=1
-uv run smeltery run my-acids/pipeline.toml --plan             # checks it, computes nothing
-uv run smeltery run my-acids/pipeline.toml --out my-acids/run
-```
-
-`--set` changes any setting by its dotted name (`excited_states.preset=tda-camb3lyp-svp`), `--add` and
-`--drop` edit the candidates, and `--candidates-from RUN --top N` takes the best N of a finished run or
-active-learning loop. Bench's **Start here** does the same from the browser. To start from nothing,
-`uv run smeltery golden init --out myrun.toml`; [docs/golden-path.md](docs/golden-path.md) goes from
-there to a shareable bundle, and [docs/pipelines.md](docs/pipelines.md) walks one pipeline from a
-calibrated screen through an active-learning loop to a rescore with a better method.
+Every `smeltery` command above works here with `uv run` in front. `uv run --extra gui smeltery gui OUT` opens one run in
+a Marimo app instead ([docs/gui.md](docs/gui.md)).
 
 ### Troubleshooting
 

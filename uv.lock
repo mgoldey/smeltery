@@ -2863,6 +2863,7 @@ desktop = [
 dev = [
     { name = "httpx2" },
     { name = "pre-commit" },
+    { name = "psutil" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "ruff" },
@@ -2976,6 +2977,7 @@ requires-dist = [
     { name = "posebusters", marker = "extra == 'posebusters'", specifier = ">=0.4" },
     { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=4" },
     { name = "psutil", marker = "sys_platform != 'linux'", specifier = ">=5.9" },
+    { name = "psutil", marker = "extra == 'dev'", specifier = ">=5.9" },
     { name = "psutil", marker = "extra == 'experiments'", specifier = ">=5.9" },
     { name = "pyarrow", marker = "extra == 'dataset'", specifier = ">=15" },
     { name = "pyarrow", marker = "extra == 'hub'", specifier = ">=15" },

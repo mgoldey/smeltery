@@ -8,6 +8,16 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
+- **Smeltery as an app** for Windows, Macs with Apple silicon, and Linux ([docs/install.md](docs/install.md)). It carries
+  its own Python, ferric and the versions in `uv.lock`, and the xTB binary, so nothing has to be installed first. It
+  opens on a finished example and says on the first start which engines the system lacks: Vina, off Linux. Closing it
+  with a run computing asks whether to let the run carry on. The `desktop` workflow builds, installs and uses it on all
+  three systems, and a release attaches the installers.
+- Runs started from Bench, and `smeltery submit` on macOS, now work without `/proc`. Bench identified its processes
+  through it, so on macOS and Windows every live run would have been declared lost. psutil answers there; it is a
+  dependency on those systems only, and Linux is unchanged.
+- The `bench` extra includes `pdb2pqr`. `smeltery bench --demo` seeds pipelines with a `.pdb` pocket, which need
+  `pdb2pqr30` before they can be planned or previewed.
 - **G10, the field-clash gate, on by default.** `smeltery run` now measures, before any SCF, the closest approach of
   every pose atom to the pocket charges and refuses (or, with `[field_clash] on_clash = "drop"`, drops the pose index
   from every candidate) any pose under `min_distance_ang` (default 1.0 A, the library's "inside a charge" line). A point-charge field has no repulsion, so a
