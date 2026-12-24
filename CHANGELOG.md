@@ -8,10 +8,10 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
-- **Bench draws an excited-state run's spectra.** A run with an `[excited_states]` step has a **Spectra** tab: each
-  molecule's recorded excitations as sticks over the band they broaden into, beside the parent's, with the target, the
-  band the cut ranked (moved by the `[calibration]` shift when there is one) and the cut's floor either side of it. The
-  stretch past the highest computed root is shaded as not computed. The line width is the reader's choice and changes
+- **Bench draws an excited-state run's spectra.** The Results page of a run with an `[excited_states]` step opens
+  on them, with the ranking underneath: each molecule's recorded excitations as sticks under the band they broaden into,
+  beside the parent's, with the target, the band the cut ranked (moved by the `[calibration]` shift when there is one)
+  and the cut's floor either side of it. The stretch past the highest computed root is shaded as not computed. The line width is the reader's choice and changes
   nothing the run ranked. `GET /api/runs/{run_id}/spectra` and `/spectrum` serve it; `smeltery.gui.results.spectra`
   reads the roots and refuses a file that does not match the run record. Every other run's pages are unchanged.
 - **G10, the field-clash gate, on by default.** `smeltery run` now measures, before any SCF, the closest approach of

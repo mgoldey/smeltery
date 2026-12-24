@@ -282,10 +282,10 @@ def test_a_spectrum_that_cannot_be_drawn_is_refused(dyes, client_for, params, st
     assert c.get(f"/api/runs/{run_id_of(c)}/spectrum", params=params).status_code == status
 
 
-def test_only_an_excited_state_run_is_listed_as_having_spectra(dyes, run_dir, client_for):
+def test_only_an_excited_state_run_says_it_has_spectra(dyes, run_dir, client_for):
     c, _ = client_for(dyes)
-    assert [r["has_spectra"] for r in c.get("/api/runs").json()] == [True]
+    assert c.get(f"/api/runs/{run_id_of(c)}").json()["has_spectra"] is True
     c, _ = client_for(run_dir)
-    assert [r["has_spectra"] for r in c.get("/api/runs").json()] == [False]
+    assert c.get(f"/api/runs/{run_id_of(c)}").json()["has_spectra"] is False
     r = c.get(f"/api/runs/{run_id_of(c)}/spectra")
     assert r.status_code == 409 and "no excited-state step" in r.json()["reason"]

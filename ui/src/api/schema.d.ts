@@ -3189,6 +3189,12 @@ export interface components {
             groups: string[][];
             /** Has Pose Output */
             has_pose_output: boolean;
+            /**
+             * Has Spectra
+             * @description the run has an [excited_states] step, so `spectra` and `spectrum` have an answer
+             * @default false
+             */
+            has_spectra: boolean;
             /** Id */
             id: string;
             /** Keep */
@@ -3231,12 +3237,6 @@ export interface components {
             digest?: string | null;
             /** Error */
             error?: string | null;
-            /**
-             * Has Spectra
-             * @description the run has an [excited_states] step, so `spectra` and `spectrum` have an answer
-             * @default false
-             */
-            has_spectra: boolean;
             /**
              * Id
              * @description the run's stable id; what every /api/runs/{run_id} route takes

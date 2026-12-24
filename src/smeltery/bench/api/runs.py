@@ -76,7 +76,6 @@ def list_runs(request: Request) -> list[M.RunSummary]:
                 n_candidates=len(cands) if isinstance(cands, list) else None,
                 verdict=verdict,
                 error=None if r.get("incomplete") else r.get("error"),
-                has_spectra=raw is not None and R.has_spectra(raw),
             )
         )
     return out
@@ -128,6 +127,7 @@ def run_detail(request: Request, run_id: str) -> M.RunDetail:
         unranked=r.unranked,
         has_pose_output=r.has_pose_output,
         makes_poses="excited_states" not in r.record.get("inputs", {}),
+        has_spectra=r.has_spectra,
         calibration=_calibration(r.record["results"].get("calibration")),
         n_poses={k: int(v["n_poses"]) for k, v in poses.items()},
         unit=r.unit,

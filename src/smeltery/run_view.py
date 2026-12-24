@@ -103,12 +103,7 @@ class Run:
     @property
     def has_spectra(self) -> bool:
         """True for a run with an `[excited_states]` step: it kept every molecule's roots beside the record."""
-        return has_spectra(self.record)
-
-
-def has_spectra(record: dict) -> bool:
-    """The raw record names an excited-state records file (`results.excited_records`)."""
-    return isinstance((record.get("results") or {}).get("excited_records"), dict)
+        return isinstance(self.record["results"].get("excited_records"), dict)
 
 
 def pose_output(run: Run, key: str):

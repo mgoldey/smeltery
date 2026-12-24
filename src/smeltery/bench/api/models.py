@@ -23,9 +23,6 @@ class RunSummary(BaseModel):
     n_candidates: int | None = None
     verdict: Verdict | None = None
     error: str | None = None
-    has_spectra: bool = Field(
-        default=False, description="the run has an [excited_states] step, so `spectra` and `spectrum` have an answer"
-    )
 
 
 class DecisionsIn(BaseModel):
@@ -98,6 +95,9 @@ class RunDetail(BaseModel):
     # False for a run whose method has no poses at all (an [excited_states] screen ranks molecules by their absorption
     # band: no pocket, poses or receptor), so an empty pose view is what the run is, not an old record to re-run.
     makes_poses: bool = True
+    has_spectra: bool = Field(
+        default=False, description="the run has an [excited_states] step, so `spectra` and `spectrum` have an answer"
+    )
     calibration: Calibration | None = None
     n_poses: dict[str, int]
     unit: str

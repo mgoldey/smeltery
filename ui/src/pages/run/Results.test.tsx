@@ -3,8 +3,7 @@ import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Schemas } from "../../api/client";
-import { RunLayout } from "./RunLayout";
-import { Spectra } from "./Spectra";
+import { Results } from "./Results";
 
 configure({ asyncUtilTimeout: 10_000 });
 
@@ -37,8 +36,25 @@ const DATA: Schemas["Spectra"] = {
   ],
 };
 
+const VERDICT = { state: "RESOLVED", winner: "dye-b", floor: 31, missing: [] };
+const TABLE = {
+  rows: [{ candidate: "dye-b", smiles: "C", mean: 3, sem: 0, n: 1, per_pose: [3], lo: 3, hi: 3, unpaired_sem: 0, group: 0, survivor: true }],
+  floor: 31,
+  floor_source: "tier",
+  z: 2,
+  keep: 1,
+  unit: "nm",
+  quantity: "target_offset_nm",
+  verdict: VERDICT,
+};
+
 let data: Schemas["Spectra"] = DATA;
+/** The run has an [excited_states] step. */
 let hasSpectra = true;
+/** Why the spectra cannot be read, when they cannot. */
+let refused: string | null = null;
+/** The page asked for the spectra at all. */
+let asked = false;
 /** What the page asked the figure route for, in order. */
 let drawn: { candidate: string; fwhm_eV: number }[] = [];
 
@@ -46,12 +62,15 @@ vi.mock("../../api/client", async (orig) => {
   const real = await orig<typeof import("../../api/client")>();
   const GET = async (path: string, init?: { params?: { query?: { candidate: string; fwhm_eV: number } } }) => {
     const ok = (d: unknown) => ({ data: d, response: new Response(null, { status: 200 }) });
-    if (path === "/api/whoami") return ok({ user: "mg", root: "/r", read_only: false });
-    if (path === "/api/runs")
-      return ok([{ id: "r1", path: "/r/one", campaign: "dyes", digest: "d".repeat(64), has_spectra: hasSpectra }]);
+    if (path === "/api/runs/{run_id}/verdict") return ok(VERDICT);
+    if (path === "/api/runs/{run_id}/ddE") return ok(TABLE);
+    if (path === "/api/runs/{run_id}/attrition") return ok({ stages: [], generation: null });
+    if (path === "/api/runs/{run_id}/figures/{name}") return ok({ data: [], layout: {} });
+    if (path === "/api/runs/{run_id}") return ok({ survivors: ["dye-b"], unit: "nm", makes_poses: false, has_spectra: hasSpectra });
     if (path === "/api/runs/{run_id}/spectra") {
-      if (hasSpectra) return ok(data);
-      return { error: { reason: "this run has no excited-state step" }, response: new Response(null, { status: 409 }) };
+      asked = true;
+      if (refused === null) return ok(data);
+      return { error: { reason: refused }, response: new Response(null, { status: 409 }) };
     }
     if (path === "/api/runs/{run_id}/spectrum") {
       const { candidate, fwhm_eV } = init!.params!.query!;
@@ -64,46 +83,47 @@ vi.mock("../../api/client", async (orig) => {
 });
 
 /** Plotly needs a canvas; the figure's contents are Python's and are tested there. */
-vi.mock("../../components/PlotlyFigure", () => ({ PlotlyFigure: () => <div data-testid="figure" /> }));
+vi.mock("../../components/PlotlyFigure", () => ({
+  PlotlyFigure: ({ name }: { name: string }) => <div data-testid={`figure-${name}`} />,
+}));
 
-function open(at = "/run/r1/spectra") {
+function open(at = "/run/r1/results") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[at]}>
         <Routes>
-          <Route path="/run/:runId" element={<RunLayout />}>
-            <Route path="spectra" element={<Spectra />} />
-          </Route>
+          <Route path="/run/:runId/results" element={<Results />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
-describe("the Spectra page", () => {
+describe("Results of an excited-state run", () => {
   beforeEach(() => {
     data = DATA;
     hasSpectra = true;
+    refused = null;
+    asked = false;
     drawn = [];
   });
   afterEach(cleanup);
 
   it("opens on the first molecule at the API's own line width", async () => {
     open();
-    await screen.findByTestId("figure");
+    await screen.findByTestId("figure-spectrum");
     expect(drawn).toEqual([{ candidate: "dye-a", fwhm_eV: 0.3 }]);
-    expect(screen.getByRole("link", { name: "Spectra" })).toBeTruthy();
   });
 
   it("draws the molecule and width the URL names, and a width outside the range as the default", async () => {
-    open("/run/r1/spectra?candidate=dye-b&fwhm=0.6");
-    await screen.findByTestId("figure");
+    open("/run/r1/results?candidate=dye-b&fwhm=0.6");
+    await screen.findByTestId("figure-spectrum");
     expect(drawn.at(-1)).toEqual({ candidate: "dye-b", fwhm_eV: 0.6 });
     cleanup();
     drawn = [];
-    open("/run/r1/spectra?candidate=dye-b&fwhm=40");
-    await screen.findByTestId("figure");
+    open("/run/r1/results?candidate=dye-b&fwhm=40");
+    await screen.findByTestId("figure-spectrum");
     expect(drawn.at(-1)).toEqual({ candidate: "dye-b", fwhm_eV: 0.3 });
   });
 
@@ -127,16 +147,34 @@ describe("the Spectra page", () => {
   it("does not mention a calibration the run did not have", async () => {
     data = { ...DATA, shift_nm: null };
     open();
-    await screen.findByTestId("figure");
+    await screen.findByTestId("figure-spectrum");
     expect(screen.queryByTestId("spectrum-shift")).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Calibrated (nm)" })).toBeNull();
   });
 
-  it("gives a run with no excited-state step no tab, and its address the reason", async () => {
+  it("leads with the spectra and keeps the ranking under them", async () => {
+    open();
+    const spectra = await screen.findByTestId("spectra");
+    const ranking = await screen.findByTestId("figure-forest");
+    const verdict = screen.getByRole("region", { name: "Verdict" });
+    const follows = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(follows(verdict, spectra)).toBe(true); // what the run decided stays the first thing said
+    expect(follows(spectra, ranking)).toBe(true);
+  });
+
+  it("says why the spectra cannot be read, and still shows the ranking", async () => {
+    refused = "excited.jsonl does not hold this run's molecules";
+    open();
+    expect((await screen.findByRole("alert")).textContent).toContain("does not hold this run's molecules");
+    expect(await screen.findByTestId("figure-forest")).toBeTruthy();
+  });
+
+  it("is unchanged for a run with no excited-state step, which is never asked for spectra", async () => {
     hasSpectra = false;
     open();
-    expect((await screen.findByRole("alert")).textContent).toContain("no excited-state step");
-    expect(screen.getByRole("link", { name: "Poses" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Spectra" })).toBeNull();
+    await screen.findByTestId("figure-forest");
+    await screen.findByRole("button", { name: "Trace dye-b" });
+    expect(screen.queryByTestId("spectra")).toBeNull();
+    expect(asked).toBe(false);
   });
 });

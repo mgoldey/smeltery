@@ -21,24 +21,27 @@ async function rendered(page: Page): Promise<Fig> {
 const markers = (fig: Fig) =>
   fig.data.filter((t) => t.name === "computed excitation" || t.name === "read as the band").flatMap((t) => t.x ?? []);
 
-test("the Spectra tab draws every recorded root and marks the one read as the band", async ({ page }) => {
+test("an excited-state run's Results opens on its spectra, drawn from every recorded root", async ({ page }) => {
   const run = id("f_spectra");
   const want = await apiGet<Spectra>(page, `/api/runs/${run}/spectra`);
   await page.goto(`/run/${run}/results`);
-  await page.getByRole("navigation", { name: "Run views" }).getByRole("link", { name: "Spectra" }).click();
   const m = want.molecules[0]!;
   const fig = await rendered(page);
   const roots = m.conformers.flat();
   expect(markers(fig).length).toBe(roots.length);
   const band = fig.data.find((t) => t.name === "read as the band");
   expect(band?.x?.[0]).toBeCloseTo(roots.find((r) => r.is_band)!.wavelength_nm, 6);
+  await page.getByText(`excitations of ${m.candidate}`).click(); // folded, so the ranking is near
   await expect(page.getByRole("table", { name: `Excitations of ${m.candidate}` }).locator("tbody tr")).toHaveCount(roots.length);
+  const top = async (sel: string) => (await page.locator(sel).boundingBox())!.y;
+  await expect(page.locator('[data-figure="forest"] .main-svg').first()).toBeVisible();
+  expect(await top('[data-figure="spectrum"]')).toBeLessThan(await top('[data-figure="forest"]'));
 });
 
 test("the calibration moves the band's mark and leaves the sticks where they were computed", async ({ page }) => {
   const run = id("f_spectra");
   const want = await apiGet<Spectra>(page, `/api/runs/${run}/spectra`);
-  await page.goto(`/run/${run}/spectra`);
+  await page.goto(`/run/${run}/results`);
   const fig = await rendered(page);
   const m = want.molecules[0]!;
   const at = (name: string) => fig.layout.shapes?.find((s) => s.name === name)?.x0;
@@ -53,7 +56,7 @@ test("choosing a molecule and a line width redraws the spectrum and is kept in t
   const run = id("f_spectra");
   const want = await apiGet<Spectra>(page, `/api/runs/${run}/spectra`);
   const other = want.molecules[1]!.candidate;
-  await page.goto(`/run/${run}/spectra`);
+  await page.goto(`/run/${run}/results`);
   const peak = async () => Math.max(...((await rendered(page)).data.find((t) => t.name === other)?.y ?? [0]).map(Number));
   await page.getByRole("button", { name: `Show the spectrum of ${other}` }).click();
   await expect.poll(peak).toBeGreaterThan(0);
@@ -66,12 +69,8 @@ test("choosing a molecule and a line width redraws the spectrum and is kept in t
   await expect(page.getByLabel(/Line width/)).toHaveValue("0.6");
 });
 
-test("a run with no excited-state step has no Spectra tab, and its address says why", async ({ page }) => {
+test("a run with no excited-state step has no spectra on its Results", async ({ page }) => {
   await page.goto(`/run/${id("a_resolved")}/results`);
-  const tabs = page.getByRole("navigation", { name: "Run views" });
-  await expect(page.locator('[data-figure="forest"]')).toBeVisible(); // the run has loaded
-  await expect(tabs.getByRole("link", { name: "Poses" })).toBeVisible();
-  await expect(tabs.getByRole("link", { name: "Spectra" })).toHaveCount(0);
-  await page.goto(`/run/${id("a_resolved")}/spectra`);
-  await expect(page.getByRole("alert")).toContainText("no excited-state step");
+  await expect(page.locator('[data-figure="matrix"] .main-svg').first()).toBeVisible(); // the run has loaded
+  await expect(page.getByTestId("spectra")).toHaveCount(0);
 });

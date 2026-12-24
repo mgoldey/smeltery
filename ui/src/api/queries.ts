@@ -105,9 +105,3 @@ export function useRunDigest(runId: string | undefined) {
   const runs = useQuery({ ...runsQuery(), enabled: runId !== undefined });
   return { digest: runByRef(runs.data, runId)?.digest ?? undefined, runs };
 }
-
-/** Whether the run recorded spectra, from the same listing; false until it loads, so a tab appears and never vanishes. */
-export function useHasSpectra(runId: string | undefined): boolean {
-  const runs = useQuery({ ...runsQuery(), enabled: runId !== undefined });
-  return runByRef(runs.data, runId)?.has_spectra ?? false;
-}
