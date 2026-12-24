@@ -364,16 +364,21 @@ def test_a_hook_must_implement_its_slot_protocol():
 PDB2PQR_AT_7389ABA = "pdb2pqr 3.8.0"
 DIGESTS_AT_7389ABA = {
     "examples/mwe_benzoic.toml": "b9410836401bc6f5115c25dabab676445e88ed1e54d478b402d7024e6f4fdf91",
-    "examples/mwe_docking.toml": "1a841ad89f2e0f2e7abb495aa0126e562209abea7013596f58d89856a7c891c6",
-    "examples/mwe_structure.toml": "bc3482ef4170810fced726a207ac434bcec15b2f59e886d922600719bf7642b2",
+    # docking and structure, and their examples/ twins, were re-measured when their parent changed from ethanol
+    # to butanol: with the smaller alcohol as parent, the analogues' extra atoms were embedded blind to the pocket
+    # and the G10 field-clash gate refused the run, so the configs no longer planned as written.
+    "examples/mwe_docking.toml": "3e90824e5a07c6101ad4c023d7b715c43d4254f30534b512e058d0219dc38d12",
+    "examples/mwe_structure.toml": "5e747450db0a112e1c3618eaa2f93f1701e5387ceff01f0691dde7a5a338d3c8",
     "src/smeltery/prebuilt/benzoic-pbe/pipeline.toml": (
         "d4f8fb6b254bae6abf1f883f40aa062644c5fee0fe58ae0fd7361324c455026e"
     ),
     "src/smeltery/prebuilt/benzoic-rhf/pipeline.toml": (
         "b9410836401bc6f5115c25dabab676445e88ed1e54d478b402d7024e6f4fdf91"
     ),
-    "src/smeltery/prebuilt/docking/pipeline.toml": "1a841ad89f2e0f2e7abb495aa0126e562209abea7013596f58d89856a7c891c6",
-    "src/smeltery/prebuilt/structure/pipeline.toml": "bc3482ef4170810fced726a207ac434bcec15b2f59e886d922600719bf7642b2",
+    "src/smeltery/prebuilt/docking/pipeline.toml": ("3e90824e5a07c6101ad4c023d7b715c43d4254f30534b512e058d0219dc38d12"),
+    "src/smeltery/prebuilt/structure/pipeline.toml": (
+        "5e747450db0a112e1c3618eaa2f93f1701e5387ceff01f0691dde7a5a338d3c8"
+    ),
     # this config changed after 7389aba (its file did, not the registry): 67618b4d... at 7389aba, then the controller
     # added [bound_pose], the remedy ladder and [charge_sensitivity] to the file
     "src/smeltery/prebuilt/danuglipron-halogen/pipeline.toml": (

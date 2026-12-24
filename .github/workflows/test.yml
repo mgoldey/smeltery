@@ -250,6 +250,20 @@ jobs:
             exit 1
           fi
 
+      # The prebuilt and registry tests, which PLAN every shipped example. They are the reason this job exists
+      # beyond tests/test_docking_*.py: `_needs()` skips any config with [docking], [structure] or a .pdb pocket
+      # wherever vina, meeko or pdb2pqr30 is missing, which is every other job, so the `test` job cannot tell
+      # whether the docking and structure examples still plan at all. They did not, from the commit that added
+      # the G10 field-clash gate until the parent of both was changed to the largest candidate, and no job saw it.
+      - name: Prebuilt examples plan as written (the only job that can tell)
+        run: |
+          set -o pipefail
+          uv run --no-sync pytest -q -rs tests/test_prebuilt.py tests/test_methods_registry.py | tee /tmp/prebuilt.txt
+          if grep -iE '^SKIPPED.*(vina|meeko|rdkit|docking extra|pdb2pqr30)' /tmp/prebuilt.txt; then
+            echo "::error::a prebuilt test skipped for a missing vina/meeko/rdkit/pdb2pqr30; this job's install is not effective"
+            exit 1
+          fi
+
   # The Temporal workflow tests: tests/test_temporal_campaign.py (one activity per stage, heartbeats, retries,
   # cancellation, the record on disk), tests/test_temporal_run.py and the temporal leg of tests/test_job_backends.py.
   # The `test` job has no `temporal` extra and no server, so they skip there. Here the test process starts the Temporal
