@@ -8,6 +8,19 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
+- **A run opens on what it is and what it answered.** `/run/{id}` landed on Results, which is the ddE table and its
+  figures: an answer to a question the reader had not been told. The new first tab, `summary`, states the campaign,
+  the run directory and the digest; what the run was asked (parent, candidate count, the quantity it ranks on and the
+  stage that produced it, the cut's keep and z, the floor and its source); the verdict in the app's one wording for
+  it, UNRANKED included; every stage of `results.funnel` in execution order with the candidates it took and passed on,
+  its seconds, and the settings it ran under; and the top of the cut, with a link to the full result. Nothing new is
+  recorded: `results.funnel` said which stages ran, `tiers[]` held the settings each one ran under, and
+  `inputs.<section>` the rest, and no view ever joined the three. A tier reports the settings it ACTUALLY ran under,
+  which can be more specific than the config asked for (a preset resolves to a basis and a functional). A stage that
+  records no settings of its own says so rather than showing an empty cell, since "nothing recorded" and "no settings"
+  are different facts to a reader deciding whether to trust a number; `GET /api/runs/{id}/stages` serves the join and
+  `settings_from` always names where the values came from. Not to be confused with `results.stages`, the stage-reuse
+  bookkeeping.
 - **G10, the field-clash gate, on by default.** `smeltery run` now measures, before any SCF, the closest approach of
   every pose atom to the pocket charges and refuses (or, with `[field_clash] on_clash = "drop"`, drops the pose index
   from every candidate) any pose under `min_distance_ang` (default 1.0 A, the library's "inside a charge" line). A point-charge field has no repulsion, so a

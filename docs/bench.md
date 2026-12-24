@@ -462,9 +462,19 @@ it ran on.
 **Run** (`/run/{run_id}/...`) is the computational chemist's instrument panel for one run. A
 context bar shows the campaign, input digest and verdict.
 
-The five tabs follow the path a run is read along -- what it says, what it rests on, what you
-decide, what to do next -- rather than listing every page that mentions the run:
+The six tabs follow the path a run is read along -- what it is, what it says, what it rests on,
+what you decide, what to do next -- rather than listing every page that mentions the run:
 
+- `summary`: what this run is and what it answered, and where `/run/{run_id}` lands. The campaign,
+  the run directory and the digest; what it was asked (the parent, the candidate count, the
+  quantity it ranks on and the stage that produced it, the cut's keep and z, the floor and its
+  source); the verdict in the app's one wording for it; **what ran** -- every stage of
+  `results.funnel` in execution order, with the candidates it took and passed on, its seconds, and
+  the settings it ran under; and the top of the cut, with a link to the full result. A tier reports
+  the settings it actually ran under (`tiers[]`), which can be more specific than the config asked
+  for -- a preset resolves to a basis and a functional there. A stage that records no settings of
+  its own (electron parity) says so rather than showing an empty cell, because "nothing recorded"
+  and "no settings" are different facts to a reader deciding whether to trust a number.
 - `results`: the verdict, the forest plot of ddE with the floor band, the resolved table, and
   per-pose values. It ends with "Decide on these candidates", which is the next step.
 - `poses`: each candidate's poses in the pocket (Mol*), with the per-pose energies.
@@ -522,7 +532,9 @@ change without that regeneration fails CI.
 
 - `/healthz`, `/api/whoami`
 - runs: `/api/runs`, `/api/runs/{run_id}` and its `verdict`, `ddE`, `resolved`, `per_pose`,
-  `figures/{name}`, `scene`, `pose_maps`, `pose_atoms`, `gates`, `calcs`, `lineage`, `decisions`,
+  `figures/{name}`, `scene`, `pose_maps`, `pose_atoms`, `gates`, `calcs`, `stages` (the funnel
+  joined to the settings each stage ran under; not `results.stages`, which is reuse bookkeeping),
+  `lineage`, `decisions`,
   `comments`, `proposals`, `snapshot`, `report.html` (the same frozen report as a download),
   `config` (the config the run read, as text); `/api/compare`; `/api/decisions/vocabulary`,
   `/api/proposals`, `/api/proposals/vocabulary`
