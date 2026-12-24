@@ -80,8 +80,9 @@ def method_toml(spec: MethodSpec) -> str:
         facts.append(f"fills the {spec.slot} slot")
     if spec.tier:
         facts.append(f"tier {spec.tier}")
-    if spec.quantity:
-        facts.append(f"measures {spec.quantity}")
+    if spec.measures:
+        facts.append(f"measures {spec.measures}")
+        facts.append(f"ranks on {spec.ranks_on}" if spec.ranks_on else "ranks on nothing")
     out.append(f"# {', '.join(facts)}.")
     if spec.needs:
         out.append(f"# Needs: {', '.join(spec.needs)}.")

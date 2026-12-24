@@ -79,6 +79,27 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   now supplies only the field and receptor instead of docking the parent.
 
 ### Changed
+- **A method declares what it measures and what may be ranked on it, separately.** `MethodSpec.quantity` becomes
+  `measures` (the physical quantity, and the only axis `Method.comparable_rigour` compares on) plus `ranks_on` (what a
+  downstream cut may consume) and `rank_evidence` (the correlation that settles which it is). `gfn2` measured
+  `dE_int`, the same name and unit as the ab-initio field tiers, while `Gfn2.produces()` writes `E_gfn2`, a total
+  energy whose ordering against DFT is Spearman 0.011 (n = 20); `forcefield` did the same for `E_mmff`, and `docking`
+  declared `docking_score`, which no tier produces (`Docking.QUANTITY` is `dock_score`). So the rigour ladder read
+  GFN2 as a cheaper estimate of the number PBE measures. Each now names the quantity its own tier writes and ranks on
+  nothing; `excited_states` measures `lambda_max_nm` and ranks on the derived `target_offset_nm`. `Method.quantity`
+  stays as a compatibility name for `measures` (the API and the UI read it).
+- **A tier that has not declared `is_delta_g` is refused rather than assumed.** `funnel.paired_delta` defaulted a
+  missing declaration to True, and four shipped tiers (`Gfn2`, `ForceField`, `FieldInteraction`,
+  `FieldDftInteraction`) had none at all, so the guard against differencing a rank-only score never fired for any of
+  them. The attribute is now required by the `Tier` protocol, every tier declares it, and an undeclared tier raises
+  `IncomparableError` naming the missing declaration. `catalog`'s `is_delta_g` reports `None`, not `true`, for a tier
+  that has not said.
+- **A systematic floor answers only for the settings it was measured at.** `tiers.MeasuredAt` records the method,
+  functional and basis behind a floor and `floor_at_settings` returns `None` for any other combination, so GFN2's
+  0.825 kcal/mol can no longer be read as a floor for a calculation it was not measured on.
+  `methods.catalog.tier_floor_at(key, knobs, quantity)` asks a tier for its floor AT a pipeline's own knobs, instead
+  of building it with none.
+
 - `docs/tiers/paired_poses.md` records a constraint that was undocumented: when the parent is **docked**, prefer the
   **largest** member of the series as the parent, because an analogue's substituent must fit the room the parent's
   pose left. Measured on PLB cdk8: with a 26-heavy-atom parent the 30-heavy-atom analogues failed 6 of 6 and 5 of 6
@@ -91,6 +112,16 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   the stack's attestation moves to the 0.5.1 release commit (3a554f5).
 
 ### Fixed
+- **`[cut]` can no longer be configured so that it cannot refuse to rank.** `Param` carries `min`, `exclusive_min`,
+  `max` and `unit`, enforced in `Param.check`, which both the GUI and the CLI go through; `[cut] floor` is bounded at
+  0.0 kcal/mol, `z` at 0.5 and `min_pairs` at 2. `_validate_cut` checked `keep` and `min_pairs` and never looked at
+  `floor` or `z`, so `floor = -5.0` passed and left every pair resolved. `floor = 0.0`, which the shipped examples
+  use, is unchanged.
+- `tests/test_catalog_conformance.py`: for every wired method, the quantity it declares is one its tier produces, its
+  tier says whether its numbers are free energies, a floor that is not `None` names the settings it was measured at,
+  `ranks_on` is one of the method's own `provides`, and the stage sequence `build_plan` runs agrees with
+  `execution_order()`. Every mismatch above reached a written plan because a declaration and the code disagreed and
+  nothing compared them.
 - `PairedPoses`'s default MCS search now runs on **heavy-atom** graphs and extends the core to hydrogens, as the
   known-core branch already did (#161). The exact MCS is exponential in graph size, so the explicit hydrogens roughly
   doubled the node count: PLB cdk8 `lig_39` vs `lig_30` (30 heavy atoms each, 53 with H) refused at
