@@ -18,6 +18,8 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   dependency on those systems only, and Linux is unchanged.
 - On Windows a run no longer stops at its second SCF, and Bench can show its log: both read files with `os.pread`,
   which Windows does not have.
+- The interface builds from a checkout on macOS and Windows. `Markdown.tsx` and `markdown.ts` are one file name on
+  their disks; the parser is now `parseMarkdown.ts`.
 - The `bench` extra includes `pdb2pqr`. `smeltery bench --demo` seeds pipelines with a `.pdb` pocket, which need
   `pdb2pqr30` before they can be planned or previewed.
 - **G10, the field-clash gate, on by default.** `smeltery run` now measures, before any SCF, the closest approach of
