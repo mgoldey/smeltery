@@ -1,6 +1,9 @@
 import asyncio
 import concurrent.futures
 import contextlib
+import os
+import shutil
+import signal
 import threading
 import time
 import uuid
@@ -9,9 +12,13 @@ from pathlib import Path
 import pytest
 
 from bench.contracts.base import PortContract
+from smeltery.bench.adapters import task_supervisor
 from smeltery.bench.adapters.task_queue import SubprocessTaskQueue, TemporalTaskQueue
 from smeltery.bench.ports import TaskQueue
 from smeltery.tasks import TemporalUnavailable
+
+#: Resolved here because Windows would otherwise find the WSL launcher in System32 before the bash on PATH.
+BASH = shutil.which("bash") or "bash"
 
 
 def wait_until(pred, timeout=30):
@@ -100,20 +107,20 @@ def q_factory(bench_tmp):
 
 
 def test_a_submitted_task_runs_and_reports_succeeded(q):
-    tid = q.submit("echo", ["bash", "-c", "echo hi"])
+    tid = q.submit("echo", [BASH, "-c", "echo hi"])
     wait_until(lambda: q.status(tid) in ("succeeded", "failed"))
     t = q.get(tid)
     assert t.status == "succeeded" and t.returncode == 0
 
 
 def test_a_failing_command_reports_failed_with_its_code(q):
-    tid = q.submit("boom", ["bash", "-c", "exit 3"])
+    tid = q.submit("boom", [BASH, "-c", "exit 3"])
     wait_until(lambda: q.status(tid) in ("succeeded", "failed"))
     assert q.get(tid).status == "failed" and q.get(tid).returncode == 3
 
 
 def test_output_is_captured_and_tailable(q):
-    tid = q.submit("echo", ["bash", "-c", "echo one; echo two"])
+    tid = q.submit("echo", [BASH, "-c", "echo one; echo two"])
     wait_until(lambda: q.status(tid) in ("succeeded", "failed"))
     assert "two" in q.tail_log(tid, lines=5)
 
@@ -128,13 +135,13 @@ def test_an_unknown_task_id_is_handled_consistently(q):
 
 def test_status_survives_a_new_adapter_instance(q_factory, bench_tmp):
     q1 = q_factory(bench_tmp)
-    tid = q1.submit("echo", ["bash", "-c", "echo hi"])
+    tid = q1.submit("echo", [BASH, "-c", "echo hi"])
     wait_until(lambda: q1.status(tid) in ("succeeded", "failed"))
     assert q_factory(bench_tmp).get(tid).status == q1.get(tid).status
 
 
 def test_list_filters_by_status(q):
-    tid = q.submit("ok", ["bash", "-c", "true"])
+    tid = q.submit("ok", [BASH, "-c", "true"])
     # its own task only: a shared Temporal namespace may hold other tasks that never finish
     wait_until(lambda: q.status(tid) in ("succeeded", "failed"))
     assert tid in {t.id for t in q.list(status="succeeded")}
@@ -142,7 +149,7 @@ def test_list_filters_by_status(q):
 
 
 def test_a_successful_task_is_never_observed_as_failed(q):
-    tid = q.submit("echo", ["bash", "-c", "echo hi"])
+    tid = q.submit("echo", [BASH, "-c", "echo hi"])
     seen = []
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
@@ -155,7 +162,7 @@ def test_a_successful_task_is_never_observed_as_failed(q):
 
 
 def test_returncode_is_set_when_status_first_turns_terminal(q):
-    tid = q.submit("boom", ["bash", "-c", "exit 3"])
+    tid = q.submit("boom", [BASH, "-c", "exit 3"])
     deadline = time.monotonic() + 30
     terminal = None
     while time.monotonic() < deadline:
@@ -167,9 +174,8 @@ def test_returncode_is_set_when_status_first_turns_terminal(q):
     assert terminal is not None, "never reached terminal"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="needs a shell's $!; tests/bench/test_process_portability.py covers it")
 def test_cancel_kills_the_whole_process_group(bench_tmp):
-    import os
-
     q = SubprocessTaskQueue(bench_tmp)
     pidfile = bench_tmp / "grandchild.pid"
     tid = q.submit("tree", ["sh", "-c", f"sleep 60 & echo $! > {pidfile}; wait"])
@@ -178,15 +184,8 @@ def test_cancel_kills_the_whole_process_group(bench_tmp):
     assert q.cancel(tid) is True
     assert q.get(tid).status == "cancelled"
 
-    def gone():
-        try:
-            os.kill(gc, 0)
-        except ProcessLookupError:
-            return True
-        # a killed but not yet reaped child shows as a zombie
-        return "Z" in Path(f"/proc/{gc}/stat").read_text().rsplit(")", 1)[1].split()[0]
-
-    wait_until(gone, timeout=5)
+    # a killed but not yet reaped child is a zombie, which has no identity either
+    wait_until(lambda: task_supervisor.proc_identity(gc) is None, timeout=5)
 
 
 # ---- retries (HPC-003): subprocess adapter ----
@@ -194,11 +193,9 @@ def test_cancel_kills_the_whole_process_group(bench_tmp):
 
 def _flaky(counter: Path, fail_times: int) -> list[str]:
     """Fails `fail_times` times, then succeeds; the counter file survives across attempts."""
-    script = (
-        f"n=$(cat {counter} 2>/dev/null || echo 0); n=$((n+1)); echo $n > {counter}; "
-        f'echo "run $n"; [ $n -gt {fail_times} ]'
-    )
-    return ["bash", "-c", script]
+    at = counter.as_posix()  # a backslash is an escape to bash
+    script = f'n=$(cat {at} 2>/dev/null || echo 0); n=$((n+1)); echo $n > {at}; echo "run $n"; [ $n -gt {fail_times} ]'
+    return [BASH, "-c", script]
 
 
 def _fast(bench_tmp):
@@ -219,7 +216,7 @@ def test_a_task_failing_twice_then_succeeding_with_two_retries_succeeds_on_attem
 
 def test_retries_are_exhausted_and_the_last_failure_is_reported(bench_tmp):
     q = _fast(bench_tmp)
-    tid = q.submit("never", ["bash", "-c", "exit 4"], retries=1)
+    tid = q.submit("never", [BASH, "-c", "exit 4"], retries=1)
     wait_until(lambda: q.status(tid) in ("succeeded", "failed"))
     t = q.get(tid)
     assert (t.status, t.returncode, t.attempt, t.max_attempts) == ("failed", 4, 2, 2)
@@ -239,7 +236,7 @@ def test_zero_retries_runs_once_with_todays_behaviour(bench_tmp):
 def test_cancel_while_running_is_never_retried(bench_tmp):
     q = _fast(bench_tmp)
     counter = bench_tmp / "n"
-    tid = q.submit("slow", ["bash", "-c", f"echo x >> {counter}; sleep 60"], retries=3)
+    tid = q.submit("slow", [BASH, "-c", f"echo x >> {counter.as_posix()}; sleep 60"], retries=3)
     wait_until(lambda: counter.exists(), timeout=10)
     assert q.cancel(tid) is True
     time.sleep(0.5)
@@ -251,7 +248,7 @@ def test_cancel_during_backoff_stops_the_retry(bench_tmp):
     q = SubprocessTaskQueue(bench_tmp)
     q.retry_backoff_s = 20.0
     counter = bench_tmp / "n"
-    tid = q.submit("fail", ["bash", "-c", f"echo x >> {counter}; exit 1"], retries=3)
+    tid = q.submit("fail", [BASH, "-c", f"echo x >> {counter.as_posix()}; exit 1"], retries=3)
     # attempt 1 has exited once the waiter clears the pid: the queue is now backing off
     wait_until(lambda: counter.exists() and _pid(q, tid) is None, timeout=10)
     assert q.get(tid).status == "running"
@@ -308,14 +305,11 @@ def _row(q, tid, cols):
 
 
 def test_a_task_in_backoff_whose_supervisor_died_is_failed_by_a_new_queue(bench_tmp):
-    import os
-    import signal
-
     q = SubprocessTaskQueue(bench_tmp)
     q.retry_backoff_s = 30.0
-    tid = q.submit("fail", ["bash", "-c", "exit 1"], retries=2)
+    tid = q.submit("fail", [BASH, "-c", "exit 1"], retries=2)
     wait_until(lambda: _row(q, tid, "attempt")[0] == 1 and _pid(q, tid) is None, timeout=10)
-    os.kill(_row(q, tid, "supervisor_pid")[0], signal.SIGKILL)
+    os.kill(_row(q, tid, "supervisor_pid")[0], getattr(signal, "SIGKILL", signal.SIGTERM))
     wait_until(lambda: SubprocessTaskQueue(bench_tmp).get(tid).status == "failed", timeout=10)
     t = q.get(tid)
     assert t.status == "failed" and "supervisor lost" in t.note, t.note
@@ -324,7 +318,7 @@ def test_a_task_in_backoff_whose_supervisor_died_is_failed_by_a_new_queue(bench_
 def test_a_task_in_backoff_with_a_live_supervisor_is_left_running(bench_tmp):
     q = SubprocessTaskQueue(bench_tmp)
     q.retry_backoff_s = 30.0
-    tid = q.submit("fail", ["bash", "-c", "exit 1"], retries=2)
+    tid = q.submit("fail", [BASH, "-c", "exit 1"], retries=2)
     wait_until(lambda: _pid(q, tid) is None, timeout=10)
     assert SubprocessTaskQueue(bench_tmp).get(tid).status == "running"
     q.cancel(tid)
@@ -570,26 +564,15 @@ def test_cancel_never_signals_a_pid_whose_start_time_does_not_match(bench_tmp):
 
 
 def test_a_dead_supervisor_fails_its_task_and_kills_the_orphan(bench_tmp):
-    import os
-    import signal
-
     q = SubprocessTaskQueue(bench_tmp)
     tid = q.submit("long", ["sleep", "60"])
     wait_until(lambda: _pid(q, tid) is not None, timeout=10)
     child = _pid(q, tid)
-    os.kill(_row(q, tid, "supervisor_pid")[0], signal.SIGKILL)
+    os.kill(_row(q, tid, "supervisor_pid")[0], getattr(signal, "SIGKILL", signal.SIGTERM))
     wait_until(lambda: SubprocessTaskQueue(bench_tmp).get(tid).status == "failed", timeout=10)
     t = q.get(tid)
     assert "supervisor lost" in t.note and "killed" in t.note, t.note
-
-    def gone():
-        try:
-            os.kill(child, 0)
-        except ProcessLookupError:
-            return True
-        return "Z" in Path(f"/proc/{child}/stat").read_text().rsplit(")", 1)[1].split()[0]
-
-    wait_until(gone, timeout=5)
+    wait_until(lambda: task_supervisor.proc_identity(child) is None, timeout=5)
 
 
 def test_the_database_is_in_wal_mode(bench_tmp):
@@ -606,8 +589,8 @@ def test_the_database_is_in_wal_mode(bench_tmp):
 def test_a_second_run_stays_queued_until_the_first_ends(bench_tmp):
     q = SubprocessTaskQueue(bench_tmp)
     gate = bench_tmp / "release"
-    first = q.submit("run 1", ["bash", "-c", f"until [ -e {gate} ]; do sleep 0.05; done"], capped=True)
-    second = q.submit("run 2", ["bash", "-c", "echo second"], capped=True)
+    first = q.submit("run 1", [BASH, "-c", f"until [ -e {gate} ]; do sleep 0.05; done"], capped=True)
+    second = q.submit("run 2", [BASH, "-c", "echo second"], capped=True)
     wait_until(lambda: q.status(first) == "running", timeout=10)
     time.sleep(0.5)
     t2 = q.get(second)
@@ -621,7 +604,7 @@ def test_a_second_run_stays_queued_until_the_first_ends(bench_tmp):
 def test_uncapped_tasks_are_not_held_by_a_running_run(bench_tmp):
     q = SubprocessTaskQueue(bench_tmp)
     run = q.submit("run", ["sleep", "30"], capped=True)
-    preview = q.submit("preview", ["bash", "-c", "echo plan"])
+    preview = q.submit("preview", [BASH, "-c", "echo plan"])
     wait_until(lambda: q.status(preview) == "succeeded", timeout=30)
     assert q.status(run) == "running"
     q.cancel(run)
@@ -646,8 +629,8 @@ def test_cancelling_a_queued_task_means_it_never_starts(bench_tmp):
     q = SubprocessTaskQueue(bench_tmp)
     marker = bench_tmp / "started"
     gate = bench_tmp / "release"
-    first = q.submit("run 1", ["bash", "-c", f"until [ -e {gate} ]; do sleep 0.05; done"], capped=True)
-    second = q.submit("run 2", ["bash", "-c", f"touch {marker}"], capped=True)
+    first = q.submit("run 1", [BASH, "-c", f"until [ -e {gate} ]; do sleep 0.05; done"], capped=True)
+    second = q.submit("run 2", [BASH, "-c", f"touch {marker}"], capped=True)
     wait_until(lambda: q.status(first) == "running", timeout=10)
     assert q.cancel(second) is True
     assert q.status(second) == "cancelled"
@@ -731,26 +714,18 @@ def test_concurrent_promoters_never_exceed_the_cap(bench_tmp):
 
 
 def test_a_timeout_kills_the_task_and_says_why(bench_tmp):
-    import os
-
     q = SubprocessTaskQueue(bench_tmp)
     q.sample_interval_s = 0.1
     pidfile = bench_tmp / "child.pid"
-    tid = q.submit("slow", ["sh", "-c", f"sleep 60 & echo $! > {pidfile}; wait"], timeout_s=1.5, retries=2)
+    tid = q.submit("slow", ["sh", "-c", f"sleep 60 & echo $! > {pidfile.as_posix()}; wait"], timeout_s=1.5, retries=2)
     wait_until(lambda: q.status(tid) != "running" and q.status(tid) != "queued", timeout=30)
     t = q.get(tid)
     assert t.status == "failed" and "timed out" in t.note, (t.status, t.note)
     assert t.attempt == 1, "a timeout is never retried"
+    if os.name == "nt":
+        return  # bash's own $! there is not a Windows pid
     gc = int(pidfile.read_text())
-
-    def gone():
-        try:
-            os.kill(gc, 0)
-        except ProcessLookupError:
-            return True
-        return "Z" in Path(f"/proc/{gc}/stat").read_text().rsplit(")", 1)[1].split()[0]
-
-    wait_until(gone, timeout=5)
+    wait_until(lambda: task_supervisor.proc_identity(gc) is None, timeout=5)
 
 
 @pytest.mark.parametrize("bad", [0, -1.0, "5", True])

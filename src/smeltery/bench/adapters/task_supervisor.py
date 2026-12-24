@@ -465,6 +465,12 @@ class Supervisor:
         proc.wait()
         return "stopped", None
 
+    @staticmethod
+    def _own_pids() -> tuple[int, ...]:
+        """The pids whoever started this process may know it by. In a Windows virtual environment `python.exe` is a
+        small launcher that runs the real interpreter as its child and waits, so Popen returned our parent's pid."""
+        return (os.getpid(), os.getppid()) if _WINDOWS else (os.getpid(),)
+
     def run(self) -> int:
         # IMMEDIATE, not a plain read: the promoter that started this process still holds the write lock, and under
         # WAL a plain read would see the row as it was before that transaction (still `queued`) and give up.
@@ -474,7 +480,7 @@ class Supervisor:
                 "FROM tasks WHERE id=?",
                 (self.tid,),
             ).fetchone()
-        if row is None or row[0] != "running" or row[1] != os.getpid():
+        if row is None or row[0] != "running" or row[1] not in self._own_pids():
             return 0  # not this process's task: started by mistake, or already resolved
 
         def _stop(_sig, _frame):

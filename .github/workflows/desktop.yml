@@ -67,7 +67,7 @@ jobs:
       matrix:
         include:
           # The oldest Ubuntu with WebKitGTK 4.1, so the app runs on that glibc and anything newer.
-          - { os: ubuntu-22.04, name: linux-x86_64, bundles: "deb,appimage" }
+          - { os: ubuntu-22.04, name: linux-x86_64, bundles: "deb" }
           - { os: macos-15, name: macos-arm64, bundles: "app,dmg" }
           - { os: windows-2025, name: windows-x86_64, bundles: "nsis" }
     runs-on: ${{ matrix.os }}
@@ -103,9 +103,11 @@ jobs:
       - name: Build the installers
         working-directory: app-tauri/src-tauri
         env:
-          NO_STRIP: "true"   # linuxdeploy's strip is older than the libraries in the wheels and damages them
           APPLE_SIGNING_IDENTITY: "-"   # ad hoc: Apple silicon runs nothing unsigned. Not a developer identity.
         run: npx --yes "$TAURI_CLI" build --config tauri.bundled.conf.json --bundles ${{ matrix.bundles }}
+      - name: The AppImage (its own script; see there for why)
+        if: runner.os == 'Linux'
+        run: python3 app-tauri/bundle/build_appimage.py
       - name: Install it as a person would (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -208,6 +210,7 @@ jobs:
           cache-dependency-glob: uv.lock
       - run: uv sync --extra dev --extra bench
       - name: Bench can follow, limit and end the runs it starts
+        shell: bash   # the tasks these tests start are bash scripts
         env:
           PYTHONUTF8: "1"
         run: >

@@ -59,8 +59,11 @@ From the repository root, on the system the app is for:
 uv build --wheel
 python app-tauri/bundle/build_runtime.py dist/smeltery-*.whl        # app-tauri/src-tauri/runtime/
 cd app-tauri/src-tauri
-npx @tauri-apps/cli@2.13.1 build --config tauri.bundled.conf.json   # target/release/bundle/
+npx @tauri-apps/cli@2.13.1 build --config tauri.bundled.conf.json --bundles deb   # or dmg, or nsis
+python ../bundle/build_appimage.py                                                # Linux's single file
 ```
+
+The results are in `src-tauri/target/release/bundle/`.
 
 If this repo's cargo shim is on your `PATH`, it serialises heavy builds behind ferric's lock; take it off for these.
 

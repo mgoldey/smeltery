@@ -163,21 +163,39 @@ fn keep_running(app: &AppHandle, n: usize) -> Option<bool> {
         _ => {}
     }
     const KEEP: &str = "Keep computing";
-    const STOP: &str = "Stop them";
-    let what = if n == 1 { "One run is".to_string() } else { format!("{n} runs are") };
+    const STOP: &str = "Stop computing";
+    let text = if n == 1 {
+        "One run is still computing. It can carry on after Smeltery closes, and its result will be here when you open \
+         it again. Stopping it discards what is not finished."
+            .to_string()
+    } else {
+        format!(
+            "{n} runs are still computing or waiting to. They can carry on after Smeltery closes, and their results \
+             will be here when you open it again. Stopping them discards what is not finished."
+        )
+    };
+    // An AppImage is a disk that exists while its window does: a run left behind would lose the files it runs from.
+    let can_stay = std::env::var_os("APPDIR").is_none();
+    let (text, buttons) = if can_stay {
+        (text, MessageDialogButtons::YesNoCancelCustom(KEEP.into(), STOP.into(), "Cancel".into()))
+    } else {
+        let what = if n == 1 { "One run is".to_string() } else { format!("{n} runs are") };
+        let text = format!(
+            "{what} still computing or waiting to. Closing the single-file version of Smeltery stops that, and discards \
+             what is not finished. The installed version can leave runs going."
+        );
+        (text, MessageDialogButtons::OkCancelCustom(STOP.into(), "Cancel".into()))
+    };
     let answer = app
         .dialog()
-        .message(format!(
-            "{what} still computing or waiting to. They can carry on after Smeltery closes, and their results will be \
-             here when you open it again. Stopping them discards what is not finished."
-        ))
+        .message(text)
         .title("Close Smeltery?")
         .kind(MessageDialogKind::Warning)
-        .buttons(MessageDialogButtons::YesNoCancelCustom(KEEP.into(), STOP.into(), "Cancel".into()))
+        .buttons(buttons)
         .blocking_show_with_result();
     match answer {
         MessageDialogResult::Yes => Some(true),
-        MessageDialogResult::No => Some(false),
+        MessageDialogResult::No | MessageDialogResult::Ok => Some(false),
         MessageDialogResult::Custom(s) if s == KEEP => Some(true),
         MessageDialogResult::Custom(s) if s == STOP => Some(false),
         _ => None,
@@ -250,7 +268,10 @@ fn open_main(app: &AppHandle, shared: &Arc<Shared>) -> tauri::Result<()> {
         .on_download(|webview, event| {
             match event {
                 DownloadEvent::Requested { destination, .. } => {
-                    if let Ok(dir) = webview.path().download_dir() {
+                    // A Linux without configured user folders has no Downloads: use the home folder, never wherever the
+                    // app happened to be started.
+                    let paths = webview.path();
+                    if let Ok(dir) = paths.download_dir().or_else(|_| paths.home_dir()) {
                         let name = destination.file_name().and_then(|n| n.to_str()).unwrap_or("download").to_string();
                         *destination = unused(&dir, &name);
                     }
@@ -259,7 +280,7 @@ fn open_main(app: &AppHandle, shared: &Arc<Shared>) -> tauri::Result<()> {
                     eprintln!("[smeltery] download {}: {path:?}", if success { "saved" } else { "failed" });
                     let text = match (success, &path) {
                         (true, Some(p)) => format!("Saved to {}", p.display()),
-                        (true, None) => "Saved to your Downloads folder.".to_string(),
+                        (true, None) => "Saved to your Downloads folder.".to_string(), // macOS does not say where
                         (false, _) => "The file could not be saved. Check that your Downloads folder can be written."
                             .to_string(),
                     };

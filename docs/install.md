@@ -45,7 +45,8 @@ In one folder, shown on the starting screen and under **File, Open workspace fol
 your home folder on all three systems, the same folder `smeltery bench` uses. To keep it elsewhere, set
 `SMELTERY_BENCH_ROOT`. Updating or removing the app leaves it alone; deleting it is up to you.
 
-If you close the window while something is computing, the app asks whether to let it carry on or stop it.
+If you close the window while something is computing, the app asks whether to let it carry on or stop it. (The AppImage
+can only stop it: its files are there only while it is open.)
 
 ### If it does not start
 

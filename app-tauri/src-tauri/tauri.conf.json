@@ -17,7 +17,6 @@
     "active": true,
     "targets": [
       "deb",
-      "appimage",
       "dmg",
       "nsis"
     ],
