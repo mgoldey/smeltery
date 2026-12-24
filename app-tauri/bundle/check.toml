@@ -1,0 +1,26 @@
+# The run the packaged app is tested with: two small alcohols beside one charge, through every engine the app carries
+# but Vina. About two seconds. Its numbers mean nothing; that it finishes, on each system, is the point.
+campaign = "app-check"
+parent = "ethanol"
+
+[candidates]
+ethanol = "CCO"
+fluoro = "OCCF"
+
+[[pocket.site]]
+q = 1.0
+atom = 2
+from_atom = 1
+distance = 3.0
+
+[poses]
+n_poses = 2
+
+[gates]
+forcefield = true
+xtb = true
+
+[cut]
+keep = 1
+z = 2.0
+floor = 0.0

@@ -1,0 +1,37 @@
+# What the desktop app carries besides Smeltery itself, per target. `build_runtime.py` reads this, and the app shows the
+# reasons written here ("What this install can run"), so a target that lacks an engine says so instead of failing later.
+
+python = "3.12"        # python-build-standalone, installed by uv, which checks its hash
+
+# Extras of the smeltery wheel. `docking` is Linux only: PyPI has Vina wheels for Linux and nothing else.
+[extras]
+all = ["bench", "posebusters", "attestation"]
+linux-x86_64 = ["docking"]
+macos-arm64 = []
+windows-x86_64 = []
+
+# GFN2-xTB: the upstream project's own release binaries, run as a separate program (LGPL-3.0-or-later; the archives'
+# licence files ship with the app). 6.8.0 has no Windows binary, so Windows gets the last one upstream built.
+# Measured on Linux, water beside a +1 charge: 6.7.1 and 6.8.0 agree to 3e-9 Eh.
+[xtb]
+source = "https://github.com/grimme-lab/xtb"
+
+[xtb.linux-x86_64]
+version = "6.8.0"
+url = "https://github.com/grimme-lab/xtb/releases/download/v6.8.0/xtb-6.8.0-linux-x86_64-ifx-mkl.tar.xz"
+sha256 = "db090333361749ae0d9ccf0ce7c0035c0000f2ebad0847f6d77191d1954f4d68"
+
+[xtb.macos-arm64]
+version = "6.8.0"
+url = "https://github.com/grimme-lab/xtb/releases/download/v6.8.0/xtb-6.8.0-macos-arm64-openblas.tar.xz"
+sha256 = "fdbbf60abdc3fdd8bde24bfecba2cb12d23ad4e1c59ba283037f0212ca4a3cc9"
+
+[xtb.windows-x86_64]
+version = "6.7.1"
+url = "https://github.com/grimme-lab/xtb/releases/download/v6.7.1/xtb-6.7.1pre-Windows-x86_64.zip"
+sha256 = "043e578da4a7e114a4d584972959a875e3ffb9f2767a86723b95aa6719d28d9c"
+
+# Shown to the person when an engine is absent: what it means, then what to do about it.
+[absent]
+vina-macos-arm64 = "Vina publishes no macOS build that Smeltery can load, so docking is not in this app. Start from poses you already have, or run the docking stage on Linux."
+vina-windows-x86_64 = "Vina publishes no Windows build that Smeltery can load, so docking is not in this app. Start from poses you already have, or run the docking stage on Linux."

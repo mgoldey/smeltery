@@ -1,353 +1,409 @@
-// Bench as a desktop window.
+// Smeltery as a desktop app.
 //
-// This process owns a `smeltery bench` server: it picks a free port, starts the server bound to
-// loopback, waits until /healthz answers, then points a webview at it. When the window closes the
-// server is killed, so there is one thing to start and one thing to stop.
-//
-// Why a child process and not a bundled sidecar binary: smeltery is a Python package that the user
-// already has (ferric wheels, prebuilt pipelines, their own Bench root). Bundling a second copy
-// would mean two versions of the app on one machine and a far larger artifact. The trade is that
-// this app needs smeltery importable -- which is checked, and reported in the window rather than as
-// a silent blank page.
+// The window shows Bench, which is a local web server. This process owns that server: it finds the Python the app
+// carries, starts the server on loopback, waits until the interface is there, and points the window at it. Nothing is
+// installed on, or taken from, the computer the app runs on.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::io::{BufRead, BufReader, Read};
-use std::net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream};
-use std::process::{Child, Command, Stdio};
+mod pages;
+mod runtime;
+mod server;
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
-use tauri::{RunEvent, WebviewUrl, WebviewWindowBuilder};
+use serde_json::Value;
+use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+use tauri::webview::{DownloadEvent, NewWindowResponse};
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 
-/// How long to wait for the server to answer /healthz before giving up.
-const STARTUP_TIMEOUT: Duration = Duration::from_secs(90);
-/// How often to poll /healthz while waiting.
-const POLL_INTERVAL: Duration = Duration::from_millis(150);
+use runtime::Runtime;
+use server::{Server, WorkspaceLock};
 
-/// A port the OS told us is free.
-///
-/// There is an unavoidable race here: we bind a port to learn its number, drop the listener, then
-/// hand the number to the server. Something else could take it in between. Binding loopback only
-/// and handing the port straight over keeps that window to microseconds, and a collision surfaces
-/// as a startup failure rather than silent breakage.
-fn free_port() -> std::io::Result<u16> {
-    let listener = TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0))?;
-    Ok(listener.local_addr()?.port())
+const MAIN: &str = "main";
+const ENGINES: &str = "engines";
+const DOCS: &str = "https://github.com/mgoldey/smeltery/blob/main/docs/install.md";
+
+/// What the window, the menu and the way out all need.
+#[derive(Default)]
+struct Shared {
+    /// The app's own pages by name, served at smeltery://localhost/NAME.
+    pages: Mutex<HashMap<String, String>>,
+    runtime: Mutex<Option<Runtime>>,
+    server: Mutex<Option<Server>>,
+    lock: Mutex<Option<WorkspaceLock>>,
+    port: AtomicU16,
+    /// The person was asked about their runs, or there were none: the next close is a real one.
+    leaving: AtomicBool,
+    asking: AtomicBool,
 }
 
-/// The server process plus everything needed to report on it if it dies.
-struct Server {
-    child: Child,
-    port: u16,
-    /// Captured stderr, so a crash can be shown to the user instead of a blank window.
-    log: Arc<Mutex<Vec<String>>>,
+impl Shared {
+    fn set_page(&self, name: &str, html: String) {
+        self.pages.lock().unwrap().insert(name.to_string(), html);
+    }
 }
 
-impl Server {
-    /// Start `smeltery bench` on `port`, reading its stderr into `log` on a background thread.
-    fn spawn(python: &str, root: Option<&str>, port: u16) -> std::io::Result<Self> {
-        let mut cmd = Command::new(python);
-        // An AppImage exports PYTHONHOME/PYTHONPATH pointing inside its own mount, and a child
-        // Python that inherits them looks for its stdlib there, failing with "No module named
-        // 'encodings'" before it ever reaches smeltery. The interpreter we launch must find its
-        // own installation, so these are cleared. (Also covers a user's stray PYTHONHOME.)
-        cmd.env_remove("PYTHONHOME")
-            .env_remove("PYTHONPATH")
-            .env_remove("PYTHONSTARTUP");
-        // LD_LIBRARY_PATH is also redirected into the mount. Dropping it wholesale would break a
-        // user who set it for their own reasons, so remove only the AppImage's own entries: the
-        // ones under $APPDIR. ferric is a compiled extension, so loading it against the bundle's
-        // libraries instead of the system's is a real hazard, not a hypothetical one.
-        if let Ok(appdir) = std::env::var("APPDIR") {
-            if let Ok(libpath) = std::env::var("LD_LIBRARY_PATH") {
-                let kept: Vec<&str> = libpath
-                    .split(':')
-                    .filter(|p| !p.is_empty() && !p.starts_with(&appdir))
-                    .collect();
-                if kept.is_empty() {
-                    cmd.env_remove("LD_LIBRARY_PATH");
-                } else {
-                    cmd.env("LD_LIBRARY_PATH", kept.join(":"));
-                }
-            }
-        }
-        cmd.arg("-m").arg("smeltery.cli").arg("bench");
-        if let Some(root) = root {
-            cmd.arg(root);
-        }
-        cmd.arg("--port")
-            .arg(port.to_string())
-            .arg("--host")
-            .arg("127.0.0.1")
-            // A desktop window closing should not leave orphaned quantum-chemistry jobs behind.
-            .arg("--stop-tasks-on-exit")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+/// Webview2 has no custom schemes, so there the same page is at http://smeltery.localhost/NAME.
+fn page_url(name: &str) -> Url {
+    let base = if cfg!(windows) { "http://smeltery.localhost/" } else { "smeltery://localhost/" };
+    format!("{base}{name}").parse().expect("a page name is a valid URL path")
+}
 
-        let mut child = cmd.spawn()?;
-        let log = Arc::new(Mutex::new(Vec::new()));
+fn is_own_page(url: &Url) -> bool {
+    url.scheme() == "smeltery" || url.host_str() == Some("smeltery.localhost")
+}
 
-        // Drain both pipes. If nobody reads them, a chatty server eventually blocks on a full pipe
-        // buffer and wedges -- which would look exactly like a hang.
-        for pipe in [
-            child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>),
-            child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            let log = Arc::clone(&log);
-            std::thread::spawn(move || {
-                for line in BufReader::new(pipe).lines().map_while(Result::ok) {
-                    eprintln!("[bench] {line}");
-                    let mut log = log.lock().unwrap();
-                    // Bounded: a long-running server must not grow this without limit.
-                    if log.len() >= 200 {
-                        log.remove(0);
+// ---------------------------------------------------------------------------------------------- starting
+
+fn show(app: &AppHandle, shared: &Shared, name: &str, html: String) {
+    shared.set_page(name, html);
+    navigate(app, page_url(name));
+}
+
+fn navigate(app: &AppHandle, url: Url) {
+    if let Some(window) = app.get_webview_window(MAIN) {
+        if let Err(e) = window.navigate(url) {
+            eprintln!("[smeltery] could not open the page: {e}");
+        }
+    }
+}
+
+/// Everything between the window opening on "Starting" and the window showing Bench. Runs off the main thread.
+fn start(app: &AppHandle, shared: &Arc<Shared>, root: &Path) -> Result<(), String> {
+    let resources = app.path().resource_dir().map_err(|e| format!("could not find the app's own files: {e}"))?;
+    std::fs::create_dir_all(root).map_err(|e| format!("could not create {}: {e}", root.display()))?;
+    match server::lock(root).map_err(|e| format!("could not write in {}: {e}", root.display()))? {
+        Some(lock) => *shared.lock.lock().unwrap() = Some(lock),
+        None => {
+            show(app, shared, "open", pages::already_open(&root.display().to_string()));
+            return Ok(());
+        }
+    }
+    let runtime = runtime::resolve(&resources)?;
+    *shared.runtime.lock().unwrap() = Some(runtime.clone());
+    let first = !root.join("pipelines").is_dir();
+    // Only the first start stops to say what is missing, so only it asks; both take a second or two, so side by side.
+    let engines = first.then(|| {
+        let runtime = runtime.clone();
+        std::thread::spawn(move || read_engines(&runtime))
+    });
+    let mut server = Server::spawn(&runtime, root)?;
+    let ready = server.wait_until_ready();
+    shared.port.store(server.port(), Ordering::SeqCst);
+    let landing = server.landing();
+    eprintln!("[smeltery] server at http://127.0.0.1:{}/", server.port());
+    if ready.is_err() {
+        server.shutdown();
+    }
+    *shared.server.lock().unwrap() = Some(server);
+    ready?;
+    let missing = engines
+        .and_then(|t| t.join().ok())
+        .and_then(Result::ok)
+        .filter(|items| items.as_array().is_some_and(|a| a.iter().any(|i| i["ready"] != true)));
+    match missing {
+        Some(items) => show(app, shared, "welcome", pages::engines(&items, Some(&landing))),
+        None => navigate(app, landing.parse().map_err(|e| format!("the server gave a bad address: {e}"))?),
+    }
+    Ok(())
+}
+
+fn read_engines(runtime: &Runtime) -> Result<Value, String> {
+    let mut cmd = runtime.command();
+    cmd.arg("engines");
+    if let Some(home) = &runtime.home {
+        cmd.arg(home.join("manifest.json"));
+    }
+    let out = cmd.output().map_err(|e| e.to_string())?;
+    serde_json::from_slice(&out.stdout).map_err(|e| format!("{e}\n\n{}", String::from_utf8_lossy(&out.stderr)))
+}
+
+// ---------------------------------------------------------------------------------------------- leaving
+
+/// Whether the app may close now. When runs are still computing, it may not until the person has said what should
+/// happen to them: closing a window must neither throw away hours of work nor leave it running unannounced.
+fn may_close(app: &AppHandle, shared: &Arc<Shared>) -> bool {
+    if shared.leaving.load(Ordering::SeqCst) {
+        return true;
+    }
+    let live = shared.server.lock().unwrap().as_ref().and_then(Server::live_tasks).unwrap_or_default();
+    if live.is_empty() {
+        shared.leaving.store(true, Ordering::SeqCst);
+        return true;
+    }
+    if !shared.asking.swap(true, Ordering::SeqCst) {
+        let (app, shared) = (app.clone(), Arc::clone(shared));
+        std::thread::spawn(move || {
+            if let Some(keep) = keep_running(&app, live.len()) {
+                if !keep {
+                    if let Some(server) = shared.server.lock().unwrap().as_ref() {
+                        live.iter().for_each(|id| server.cancel(id));
                     }
-                    log.push(line);
                 }
-            });
-        }
-
-        Ok(Server { child, port, log })
+                shared.leaving.store(true, Ordering::SeqCst);
+                app.exit(0);
+            }
+            shared.asking.store(false, Ordering::SeqCst);
+        });
     }
+    false
+}
 
-    /// Block until /healthz answers, the process dies, or the timeout expires.
-    fn wait_until_healthy(&mut self) -> Result<(), String> {
-        let deadline = Instant::now() + STARTUP_TIMEOUT;
-        let addr = SocketAddrV4::new(Ipv4Addr::LOCALHOST, self.port);
-
-        while Instant::now() < deadline {
-            // If it has already exited, waiting the full timeout is pointless.
-            match self.child.try_wait() {
-                Ok(Some(status)) => {
-                    return Err(format!(
-                        "the server exited before it was ready ({status}).\n\n{}",
-                        self.recent_log()
-                    ))
-                }
-                Ok(None) => {}
-                Err(e) => return Err(format!("could not check on the server process: {e}")),
-            }
-
-            if health_ok(addr) {
-                return Ok(());
-            }
-            std::thread::sleep(POLL_INTERVAL);
-        }
-
-        Err(format!(
-            "the server did not answer /healthz within {}s.\n\n{}",
-            STARTUP_TIMEOUT.as_secs(),
-            self.recent_log()
+/// Some(true) to leave the runs computing, Some(false) to stop them, None to stay.
+fn keep_running(app: &AppHandle, n: usize) -> Option<bool> {
+    // For running the app unattended, where nobody can answer.
+    match std::env::var("SMELTERY_APP_ON_CLOSE").as_deref() {
+        Ok("keep") => return Some(true),
+        Ok("stop") => return Some(false),
+        _ => {}
+    }
+    const KEEP: &str = "Keep computing";
+    const STOP: &str = "Stop them";
+    let what = if n == 1 { "One run is".to_string() } else { format!("{n} runs are") };
+    let answer = app
+        .dialog()
+        .message(format!(
+            "{what} still computing or waiting to. They can carry on after Smeltery closes, and their results will be \
+             here when you open it again. Stopping them discards what is not finished."
         ))
-    }
-
-    fn recent_log(&self) -> String {
-        let log = self.log.lock().unwrap();
-        if log.is_empty() {
-            "It printed nothing.".to_string()
-        } else {
-            let tail: Vec<_> = log.iter().rev().take(15).rev().cloned().collect();
-            tail.join("\n")
-        }
-    }
-
-    /// Ask the server to stop, then make sure it did.
-    ///
-    /// SIGTERM lets it run its own shutdown (which, with --stop-tasks-on-exit, stops queued and
-    /// running tasks). SIGKILL is the fallback for a server wedged badly enough to ignore it.
-    fn shutdown(&mut self) {
-        if matches!(self.child.try_wait(), Ok(Some(_))) {
-            return;
-        }
-
-        #[cfg(unix)]
-        {
-            // SAFETY: kill(2) with a pid we own and a valid signal number.
-            unsafe {
-                libc_kill(self.child.id() as i32, 15);
-            }
-            let deadline = Instant::now() + Duration::from_secs(10);
-            while Instant::now() < deadline {
-                if matches!(self.child.try_wait(), Ok(Some(_))) {
-                    return;
-                }
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            eprintln!("[bench] server ignored SIGTERM for 10s; killing it");
-        }
-
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        .title("Close Smeltery?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::YesNoCancelCustom(KEEP.into(), STOP.into(), "Cancel".into()))
+        .blocking_show_with_result();
+    match answer {
+        MessageDialogResult::Yes => Some(true),
+        MessageDialogResult::No => Some(false),
+        MessageDialogResult::Custom(s) if s == KEEP => Some(true),
+        MessageDialogResult::Custom(s) if s == STOP => Some(false),
+        _ => None,
     }
 }
 
-#[cfg(unix)]
-extern "C" {
-    #[link_name = "kill"]
-    fn libc_kill(pid: i32, sig: i32) -> i32;
-}
+// ---------------------------------------------------------------------------------------------- windows and menu
 
-/// One GET /healthz. Any non-200, or any I/O error, counts as not-yet-ready.
-fn health_ok(addr: SocketAddrV4) -> bool {
-    let Ok(mut stream) = TcpStream::connect_timeout(&addr.into(), Duration::from_millis(500)) else {
-        return false;
+/// Hand a folder, a file or a web address to the program the person uses for it.
+fn open_outside(target: &str) {
+    let mut cmd = if cfg!(target_os = "macos") {
+        std::process::Command::new("open")
+    } else if cfg!(windows) {
+        std::process::Command::new("explorer")
+    } else {
+        let mut c = std::process::Command::new("xdg-open");
+        // The AppImage's libraries are not the ones the person's own programs were built with.
+        c.env_remove("LD_LIBRARY_PATH").env_remove("PYTHONHOME").env_remove("PYTHONPATH");
+        c
     };
-    if stream.set_read_timeout(Some(Duration::from_millis(1500))).is_err() {
-        return false;
+    if let Err(e) = cmd.arg(target).spawn() {
+        eprintln!("[smeltery] could not open {target}: {e}");
     }
-    use std::io::Write;
-    let req = format!("GET /healthz HTTP/1.0\r\nHost: 127.0.0.1:{}\r\n\r\n", addr.port());
-    if stream.write_all(req.as_bytes()).is_err() {
-        return false;
-    }
-    let mut body = String::new();
-    if stream.read_to_string(&mut body).is_err() {
-        return false;
-    }
-    body.starts_with("HTTP/1.0 200") || body.starts_with("HTTP/1.1 200")
 }
 
-/// The interpreter to run. A venv next to the repo is the common case during development;
-/// SMELTERY_PYTHON overrides it; otherwise fall back to whatever `python3` is on PATH.
-fn python_command() -> String {
-    if let Ok(p) = std::env::var("SMELTERY_PYTHON") {
-        if !p.trim().is_empty() {
-            return p;
-        }
+/// The window stays on Bench and on the app's own pages. A web link opens in the person's browser.
+fn stays_inside(url: &Url, port: u16) -> bool {
+    match url.scheme() {
+        "about" | "blob" | "data" => true,
+        _ if is_own_page(url) => true,
+        "http" => url.host_str() == Some("127.0.0.1") && url.port() == Some(port),
+        _ => false,
     }
-    for candidate in [
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../.venv/bin/python"),
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../../.venv/bin/python"),
-    ] {
-        if std::path::Path::new(candidate).is_file() {
-            return candidate.to_string();
-        }
-    }
-    "python3".to_string()
 }
 
-/// Shown in the window when the server could not be started. Plain HTML: at this point there is no
-/// server to serve anything, so this is a data: URL.
-fn error_page(detail: &str) -> String {
-    // Minimal escaping -- this text is our own message plus server output, but it lands in HTML.
-    let escaped = detail
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;");
-    format!(
-        r#"<!doctype html><html><head><meta charset="utf-8">
-<title>Bench did not start</title><style>
-:root {{ color-scheme: light dark; }}
-body {{ font: 14px/1.55 system-ui, sans-serif; margin: 0; padding: 2.5rem 2rem;
-        background: #fbfbfa; color: #1a1a19; }}
-@media (prefers-color-scheme: dark) {{ body {{ background: #16161a; color: #e8e8e6; }} }}
-h1 {{ font-size: 1.15rem; margin: 0 0 .5rem; }}
-p {{ max-width: 60ch; color: #55554f; }}
-@media (prefers-color-scheme: dark) {{ p {{ color: #a3a39c; }} }}
-pre {{ background: #00000010; padding: .9rem 1rem; border-radius: 6px; overflow: auto;
-       font-size: 12.5px; max-height: 50vh; white-space: pre-wrap; }}
-code {{ background: #00000012; padding: .1rem .35rem; border-radius: 3px; }}
-</style></head><body>
-<h1>Bench did not start</h1>
-<p>This window runs <code>smeltery bench</code> for you. That server did not come up, so there is
-nothing to show. The server's own output is below.</p>
-<pre>{escaped}</pre>
-<p>Most often this means smeltery is not installed for the interpreter being used. Set
-<code>SMELTERY_PYTHON</code> to the right one, for example
-<code>SMELTERY_PYTHON=/path/to/.venv/bin/python</code>.</p>
-</body></html>"#
-    )
+/// A name in `dir` that nothing has yet: "report.html", then "report (2).html".
+fn unused(dir: &Path, name: &str) -> PathBuf {
+    let path = Path::new(name);
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("download");
+    let ext = path.extension().and_then(|s| s.to_str()).map_or(String::new(), |e| format!(".{e}"));
+    std::iter::once(dir.join(format!("{stem}{ext}")))
+        .chain((2..).map(|n| dir.join(format!("{stem} ({n}){ext}"))))
+        .find(|p| !p.exists())
+        .expect("an endless list of names has an unused one")
+}
+
+fn open_main(app: &AppHandle, shared: &Arc<Shared>) -> tauri::Result<()> {
+    let (nav, new) = (Arc::clone(shared), Arc::clone(shared));
+    let handle = app.clone();
+    WebviewWindowBuilder::new(app, MAIN, WebviewUrl::CustomProtocol(page_url("start")))
+        .title("Smeltery")
+        .inner_size(1440.0, 920.0)
+        .min_inner_size(900.0, 600.0)
+        .on_navigation(move |url| {
+            let inside = stays_inside(url, nav.port.load(Ordering::SeqCst));
+            if !inside && matches!(url.scheme(), "http" | "https") {
+                open_outside(url.as_str());
+            }
+            inside
+        })
+        .on_new_window(move |url, _| {
+            // One window: a link that asks for a new one opens here if it is Bench's, else in the browser.
+            if stays_inside(&url, new.port.load(Ordering::SeqCst)) {
+                navigate(&handle, url);
+            } else if matches!(url.scheme(), "http" | "https") {
+                open_outside(url.as_str());
+            }
+            NewWindowResponse::Deny
+        })
+        .on_download(|webview, event| {
+            match event {
+                DownloadEvent::Requested { destination, .. } => {
+                    if let Ok(dir) = webview.path().download_dir() {
+                        let name = destination.file_name().and_then(|n| n.to_str()).unwrap_or("download").to_string();
+                        *destination = unused(&dir, &name);
+                    }
+                }
+                DownloadEvent::Finished { path, success, .. } => {
+                    eprintln!("[smeltery] download {}: {path:?}", if success { "saved" } else { "failed" });
+                    let text = match (success, &path) {
+                        (true, Some(p)) => format!("Saved to {}", p.display()),
+                        (true, None) => "Saved to your Downloads folder.".to_string(),
+                        (false, _) => "The file could not be saved. Check that your Downloads folder can be written."
+                            .to_string(),
+                    };
+                    webview.dialog().message(text).title("Smeltery").show(|_| {});
+                }
+                _ => {}
+            }
+            true
+        })
+        .build()?;
+    Ok(())
+}
+
+fn open_engines(app: &AppHandle, shared: &Arc<Shared>) {
+    let Some(runtime) = shared.runtime.lock().unwrap().clone() else { return };
+    if let Some(window) = app.get_webview_window(ENGINES) {
+        let _ = window.set_focus();
+        return;
+    }
+    let (app, shared) = (app.clone(), Arc::clone(shared));
+    std::thread::spawn(move || {
+        let html = match read_engines(&runtime) {
+            Ok(items) => pages::engines(&items, None),
+            Err(e) => pages::failed(&e, &server::log_path(&server::workspace()).display().to_string()),
+        };
+        shared.set_page("engines", html);
+        let made = WebviewWindowBuilder::new(&app, ENGINES, WebviewUrl::CustomProtocol(page_url("engines")))
+            .title("What this install can run")
+            .inner_size(720.0, 680.0)
+            .build();
+        if let Err(e) = made {
+            eprintln!("[smeltery] could not open the window: {e}");
+        }
+    });
+}
+
+fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let item = |id: &str, text: &str| MenuItemBuilder::with_id(id, text).build(app);
+    let file = SubmenuBuilder::new(app, "File")
+        .item(&item("workspace", "Open workspace folder")?)
+        .item(&item("log", "Show log")?)
+        .separator()
+        .quit()
+        .build()?;
+    // On macOS, copy and paste only work in a window whose app has these in its menu.
+    let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().build()?;
+    let help = SubmenuBuilder::new(app, "Help")
+        .item(&item("engines", "What this install can run")?)
+        .item(&item("docs", "Install guide")?)
+        .build()?;
+    let mut bar = MenuBuilder::new(app);
+    if cfg!(target_os = "macos") {
+        bar = bar.item(&SubmenuBuilder::new(app, "Smeltery").about(None).separator().hide().separator().quit().build()?);
+    }
+    bar.item(&file).item(&edit).item(&help).build()
 }
 
 fn main() {
-    let python = python_command();
-    let root = std::env::var("SMELTERY_BENCH_ROOT").ok();
+    let shared = Arc::new(Shared::default());
+    let root = server::workspace();
+    let first = !root.join("pipelines").is_dir();
+    shared.set_page("start", pages::starting(&root.display().to_string(), first));
 
-    // Start the server before the window, so the window opens on something real.
-    let started: Result<Server, String> = free_port()
-        .map_err(|e| format!("could not find a free port: {e}"))
-        .and_then(|port| {
-            Server::spawn(&python, root.as_deref(), port).map_err(|e| {
-                format!(
-                    "could not start the server with `{python} -m smeltery.cli bench`: {e}\n\n\
-                     Is smeltery installed for that interpreter?"
-                )
-            })
-        })
-        .and_then(|mut server| match server.wait_until_healthy() {
-            Ok(()) => Ok(server),
-            Err(e) => {
-                server.shutdown();
-                Err(e)
-            }
-        });
-
-    let mut error_page_path: Option<std::path::PathBuf> = None;
-    let (url, server) = match started {
-        Ok(server) => (
-            WebviewUrl::External(
-                format!("http://127.0.0.1:{}/", server.port)
-                    .parse()
-                    .expect("a loopback URL built from a u16 port is always valid"),
-            ),
-            Some(server),
-        ),
-        Err(detail) => {
-            eprintln!("[bench] {detail}");
-            // Written to a file and loaded over file://, not a data: URL -- Tauri rejects those
-            // unless the `webview-data-url` feature is on, and failing to show the diagnosis is
-            // precisely the blank window this page exists to prevent.
-            let path = std::env::temp_dir().join(format!("bench-startup-{}.html", std::process::id()));
-            let url = match std::fs::write(&path, error_page(&detail)) {
-                Ok(()) => {
-                    error_page_path = Some(path.clone());
-                    format!("file://{}", path.display())
-                }
-                // Nothing left to show it in; the message is already on stderr.
-                Err(e) => {
-                    eprintln!("[bench] could not write the error page: {e}");
-                    std::process::exit(1);
-                }
-            };
-            (
-                WebviewUrl::External(url.parse().expect("a file:// URL from a temp path is valid")),
-                None,
-            )
-        }
-    };
-
-    // The server handle lives in Tauri's state so the exit hook can stop it.
-    let server = Arc::new(Mutex::new(server));
-    let on_exit = Arc::clone(&server);
-    // The error page, if one was written, is removed on the way out.
-    let scratch = Arc::new(Mutex::new(error_page_path));
+    let (serve, setup, chosen, events) =
+        (Arc::clone(&shared), Arc::clone(&shared), Arc::clone(&shared), Arc::clone(&shared));
+    let menu_root = root.clone();
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .register_uri_scheme_protocol("smeltery", move |_, request| {
+            let name = request.uri().path().trim_matches('/').to_string();
+            let page = serve.pages.lock().unwrap().get(&name).cloned();
+            tauri::http::Response::builder()
+                .status(if page.is_some() { 200 } else { 404 })
+                .header("content-type", "text/html; charset=utf-8")
+                .header("cache-control", "no-store")
+                .body(page.unwrap_or_default().into_bytes())
+                .expect("a response built from constants is valid")
+        })
+        .menu(menu)
+        .on_menu_event(move |app, event| match event.id().as_ref() {
+            "workspace" => open_outside(&menu_root.display().to_string()),
+            "log" => open_outside(&server::log_path(&menu_root).display().to_string()),
+            "engines" => open_engines(app, &chosen),
+            "docs" => open_outside(DOCS),
+            _ => {}
+        })
         .setup(move |app| {
-            WebviewWindowBuilder::new(app, "main", url.clone())
-                .title("Bench")
-                .inner_size(1440.0, 920.0)
-                .min_inner_size(900.0, 600.0)
-                .resizable(true)
-                .build()?;
+            let handle = app.handle().clone();
+            open_main(&handle, &setup)?;
+            std::thread::spawn(move || {
+                if let Err(detail) = start(&handle, &setup, &root) {
+                    eprintln!("[smeltery] {detail}");
+                    let log = server::log_path(&root).display().to_string();
+                    show(&handle, &setup, "failed", pages::failed(&detail, &log));
+                }
+            });
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("failed to build the Bench window")
-        .run(move |_app, event| {
-            // Covers both the last window closing and the process being asked to exit.
-            if let RunEvent::ExitRequested { .. } | RunEvent::Exit = event {
-                if let Some(mut s) = on_exit.lock().unwrap().take() {
-                    s.shutdown();
-                }
-                if let Some(path) = scratch.lock().unwrap().take() {
-                    let _ = std::fs::remove_file(path);
+        .expect("the app's own configuration is valid")
+        .run(move |app, event| match event {
+            RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { api, .. }, .. } if label == MAIN => {
+                if may_close(app, &events) {
+                    app.exit(0); // the engines window may still be open
+                } else {
+                    api.prevent_close();
                 }
             }
+            RunEvent::ExitRequested { api, .. } => {
+                if !may_close(app, &events) {
+                    api.prevent_exit();
+                }
+            }
+            RunEvent::Exit => {
+                if let Some(mut server) = events.server.lock().unwrap().take() {
+                    server.shutdown();
+                }
+            }
+            _ => {}
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_this_server_and_the_apps_own_pages_open_in_the_window() {
+        let inside = |u: &str| stays_inside(&u.parse().unwrap(), 4242);
+        assert!(inside("http://127.0.0.1:4242/run/x"));
+        assert!(inside("smeltery://localhost/start"));
+        assert!(!inside("http://127.0.0.1:9999/"));
+        assert!(!inside("https://example.org/"));
+        assert!(!inside("file:///etc/passwd"));
+    }
+
+    #[test]
+    fn a_download_never_replaces_a_file() {
+        let dir = std::env::temp_dir().join(format!("smeltery-dl-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(unused(&dir, "a.zip"), dir.join("a.zip"));
+        std::fs::write(dir.join("a.zip"), "").unwrap();
+        assert_eq!(unused(&dir, "a.zip"), dir.join("a (2).zip"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }
