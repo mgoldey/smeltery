@@ -158,6 +158,10 @@ def first_start(exe: Path, root: Path, shots: Path) -> None:
     row = got["results"]["paired_ddE"]["fluoro"]
     tiers = [t["name"] for t in got["tiers"]]
     print(f"  a run started from the app finished: ddE {row['mean']:+.4f} +/- {row['sem']:.4f}, tiers {tiers}")
+    logged = (out / "calcs.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(logged) > 2, f"the run logged {len(logged)} calculation(s): it cannot have gone past its second"
+    assert "\r" not in api(url, f"api/tasks/{tid}/log")["log"], "the run's log came back with stray carriage returns"
+    print(f"  {len(logged)} calculations logged, and Bench can show the run's log")
     assert any("xtb" in t or "gfn2" in t for t in tiers), f"the bundled xTB did not take part: {tiers}"
     print(f"  closed in {app.close():.1f} s")
     nothing_left(root, "after closing")

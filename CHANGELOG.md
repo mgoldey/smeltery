@@ -16,6 +16,8 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 - Runs started from Bench, and `smeltery submit` on macOS, now work without `/proc`. Bench identified its processes
   through it, so on macOS and Windows every live run would have been declared lost. psutil answers there; it is a
   dependency on those systems only, and Linux is unchanged.
+- On Windows a run no longer stops at its second SCF, and Bench can show its log: both read files with `os.pread`,
+  which Windows does not have.
 - The `bench` extra includes `pdb2pqr`. `smeltery bench --demo` seeds pipelines with a `.pdb` pocket, which need
   `pdb2pqr30` before they can be planned or previewed.
 - **G10, the field-clash gate, on by default.** `smeltery run` now measures, before any SCF, the closest approach of

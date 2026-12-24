@@ -1,11 +1,12 @@
-"""Bench follows the processes it starts on systems without /proc (macOS, Windows) through psutil.
+"""What Bench and a run need from the system where it is missing: /proc (macOS, Windows), os.pread (Windows).
 
-The same questions are asked of both sources. On Linux the psutil one is forced by hiding /proc, so a change that only
-works with /proc fails here; the `desktop` workflow runs this file, and the task-queue contract, on real macOS and
-Windows runners, where psutil is the only source."""
+Processes are followed through psutil where there is no /proc, and the same questions are asked of both sources. On
+Linux the psutil one is forced by hiding /proc, so a change that only works with /proc fails here; the `desktop`
+workflow runs this file, and the task-queue contract, on real macOS and Windows runners."""
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import time
@@ -13,6 +14,8 @@ import time
 import pytest
 
 from smeltery.bench.adapters import task_supervisor as ts
+from smeltery.calc_log import CALCS, append_row
+from smeltery.tasks import read_tail
 
 SLEEP = "import time; time.sleep(60)"
 #: a process with one child of its own, which prints when both are up
@@ -93,3 +96,27 @@ def test_a_system_without_proc_or_psutil_says_so(monkeypatch):
     monkeypatch.setitem(sys.modules, "psutil", None)
     with pytest.raises(RuntimeError, match="pip install psutil"):
         ts.proc_identity(1)
+
+
+@pytest.fixture(params=["here", "no pread"])
+def pread(request, monkeypatch):
+    """Windows has no os.pread; elsewhere it is taken away, so its replacement is tested on every system."""
+    if request.param == "no pread":
+        monkeypatch.delattr(os, "pread", raising=False)
+
+
+def test_the_scf_log_takes_a_second_line_and_closes_a_torn_one(pread, tmp_path):
+    """Each line after the first reads the byte before it: without that, a run stops at its second SCF."""
+    for i in range(3):
+        append_row(tmp_path, {"scf": i})
+    log = tmp_path / CALCS
+    with log.open("ab") as fh:
+        fh.write(b'{"scf": 3, "ener')
+    append_row(tmp_path, {"scf": 4})
+    assert log.read_bytes() == b'{"scf": 0}\n{"scf": 1}\n{"scf": 2}\n{"scf": 3, "ener\n{"scf": 4}\n'
+
+
+def test_the_end_of_a_log_longer_than_one_block_is_read(pread, tmp_path):
+    log = tmp_path / "run.log"
+    log.write_bytes(b"".join(b"line %06d\n" % i for i in range(20_000)))
+    assert read_tail(log, 8_000).split("\n") == [f"line {i:06d}" for i in range(12_000, 20_000)]

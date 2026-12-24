@@ -589,7 +589,7 @@ def test_the_database_is_in_wal_mode(bench_tmp):
 def test_a_second_run_stays_queued_until_the_first_ends(bench_tmp):
     q = SubprocessTaskQueue(bench_tmp)
     gate = bench_tmp / "release"
-    first = q.submit("run 1", [BASH, "-c", f"until [ -e {gate} ]; do sleep 0.05; done"], capped=True)
+    first = q.submit("run 1", [BASH, "-c", f"until [ -e {gate.as_posix()} ]; do sleep 0.05; done"], capped=True)
     second = q.submit("run 2", [BASH, "-c", "echo second"], capped=True)
     wait_until(lambda: q.status(first) == "running", timeout=10)
     time.sleep(0.5)
@@ -629,8 +629,8 @@ def test_cancelling_a_queued_task_means_it_never_starts(bench_tmp):
     q = SubprocessTaskQueue(bench_tmp)
     marker = bench_tmp / "started"
     gate = bench_tmp / "release"
-    first = q.submit("run 1", [BASH, "-c", f"until [ -e {gate} ]; do sleep 0.05; done"], capped=True)
-    second = q.submit("run 2", [BASH, "-c", f"touch {marker}"], capped=True)
+    first = q.submit("run 1", [BASH, "-c", f"until [ -e {gate.as_posix()} ]; do sleep 0.05; done"], capped=True)
+    second = q.submit("run 2", [BASH, "-c", f"touch {marker.as_posix()}"], capped=True)
     wait_until(lambda: q.status(first) == "running", timeout=10)
     assert q.cancel(second) is True
     assert q.status(second) == "cancelled"
@@ -652,10 +652,10 @@ def test_a_queued_run_starts_after_the_process_that_queued_it_is_gone(bench_tmp)
         "from smeltery.bench.adapters.task_queue import SubprocessTaskQueue\n"
         "q = SubprocessTaskQueue(sys.argv[1])\n"
         "print(q.submit('run 1', ['sleep', '1'], capped=True))\n"
-        "print(q.submit('run 2', ['bash', '-c', 'echo two'], capped=True))\n"
+        "print(q.submit('run 2', [sys.argv[2], '-c', 'echo two'], capped=True))\n"
     )
     done = subprocess.run(
-        [sys.executable, "-c", script, str(bench_tmp)],
+        [sys.executable, "-c", script, str(bench_tmp), BASH],
         capture_output=True,
         text=True,
         env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},

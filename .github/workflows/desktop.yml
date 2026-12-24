@@ -3,8 +3,8 @@
 # `app` makes the thing a person downloads (docs/install.md), installs it the way they would, and opens it:
 # app-tauri/bundle/smoke.py checks the window really shows Bench, runs a small pipeline from it through Ferric and the
 # bundled xTB, closes it, and fails if a process is left. The installers and the screenshots are kept as artifacts.
-# `quickstart` runs the README's first commands from the wheel. `processes` runs Bench's task-queue contract on macOS and Windows, which have no /proc: a run started there would
-# otherwise be declared lost while it computes.
+# `quickstart` runs the README's first commands from the wheel. `processes` runs Bench's task-queue contract on macOS
+# and Windows, which have no /proc: a run started there would otherwise be declared lost while it computes.
 #
 # It runs on pull requests that touch what the app is made of, by hand, and from release.yml on a tag.
 # There is no Intel Mac build: ferric publishes no wheel for one.
