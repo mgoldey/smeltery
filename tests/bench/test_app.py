@@ -200,17 +200,26 @@ def _seed(root):
     return seed_demo(FilesystemPipelineStore(root), PackagedPrebuilts())
 
 
-def test_demo_seeds_every_prebuilt_and_lists_six_runs_without_scf(tmp_path):
+def test_demo_seeds_every_prebuilt_and_lists_their_runs_without_scf(tmp_path):
     from fastapi.testclient import TestClient
 
     from smeltery.bench.app import build_app
 
     root = tmp_path / "demo"
     added = _seed(root)
-    assert added == ["azo-dyes", "benzoic-pbe", "benzoic-rhf", "danuglipron-halogen", "docking", "structure"]
+    assert added == [
+        "azo-dyes",
+        "benzoic-2tier",
+        "benzoic-funnel",
+        "benzoic-pbe",
+        "benzoic-rhf",
+        "danuglipron-halogen",
+        "docking",
+        "structure",
+    ]
     c = TestClient(build_app(root, web_dir=tmp_path / "no-web"), base_url="http://localhost")
     runs = c.get("/api/runs").json()
-    assert len(runs) >= 6
+    assert len(runs) >= len(added)  # one finished run ships with each
     assert sorted(c.get("/api/pipelines").json()) == added
     assert c.get("/api/tasks").json() == []  # nothing was submitted: finished runs only
 
