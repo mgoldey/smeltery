@@ -389,9 +389,10 @@ DIGESTS_AT_7389ABA = {
         "5e747450db0a112e1c3618eaa2f93f1701e5387ceff01f0691dde7a5a338d3c8"
     ),
     # this config changed after 7389aba (its file did, not the registry): 67618b4d... at 7389aba, then the controller
-    # added [bound_pose], the remedy ladder and [charge_sensitivity] to the file
+    # added [bound_pose], the remedy ladder and [charge_sensitivity] to the file, and the 2026-12-25 re-measure
+    # added [pocket_relax], which is hashed into the plan (4abb6eef... before it)
     "src/smeltery/prebuilt/danuglipron-halogen/pipeline.toml": (
-        "4abb6eef3f889acc77467ee17ab5e684206c0accf06ad916d98db276b203fb69"
+        "3a220b6774dc76dcf2ac373ceeb59bbba7a0072c4291f5e7f8fb95cd334273ae"
     ),
 }
 ONLY_CANDIDATE = {"src/smeltery/prebuilt/danuglipron-halogen/pipeline.toml": "bnz-C34-F"}

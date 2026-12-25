@@ -126,20 +126,11 @@ def test_each_prebuilt_run_is_its_configs_run(name):
         # butanol reached 0.16 A of a charge. With the largest as parent every analogue is a truncation and
         # nothing is placed blind.
         #
-        # danuglipron-halogen is the one example still exempt, and only because its RECORD cannot be rebuilt
-        # here: its analogues are methyl and halogen substitutions of a real ligand, so the parent cannot be the
-        # largest, and the remedy that does work is `[pocket_relax]`. MEASURED on the full candidate set: its
-        # defaults (wall 1.75 A, k 100) clear the gate in 12 s against 7 s, all 48 relaxations converge, and the
-        # strain lands on the four poses that were actually inside the pocket (worst +11.1 kcal/mol). `xtb = true`
-        # moves the closest approach by at most 0.03 A for 11x the time, and `relax_unmapped = false` alone is far
-        # worse (0.26 A). But `[pocket_relax]` is hashed into the plan, so adopting it means re-measuring the
-        # campaign's record, which `scripts/build_prebuilt.py` does not cover and which is a real DFT run, not a
-        # plan. Until that is done this example keeps its skip, named here rather than applied to the whole suite.
-        if name == "danuglipron-halogen" and getattr(e, "stage", None) == "field_clash":
-            pytest.skip(
-                "danuglipron-halogen's substituent atoms are embedded blind to the pocket, as docking's and "
-                f"structure's were; [pocket_relax] clears it but rebuilding this campaign's record is a real run: {e}"
-            )
+        # danuglipron-halogen was the last exception, and only because its RECORD could not be rebuilt here:
+        # its analogues are methyl and halogen substitutions of a real ligand, so the parent cannot be the
+        # largest, and the remedy is `[pocket_relax]`, which is hashed into the plan. That record was
+        # re-measured on 2026-12-25 (run-735e61ba6ca1, 33.1 CPU-h), so the config plans as written and the
+        # skip is gone. No example is exempt now.
         # So a `field_clash` failure here is a real regression now, not a known gap. If this fires, check first
         # whether the config's parent is still its largest candidate.
         raise AssertionError(

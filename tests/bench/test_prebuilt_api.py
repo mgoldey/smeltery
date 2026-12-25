@@ -59,7 +59,7 @@ def test_the_route_lists_every_prebuilt_with_their_three_lines_and_the_example_v
         "benzoic-funnel": "UNRANKED",  # three docked poses cannot separate two para halogens
         "benzoic-pbe": "RESOLVED",
         "benzoic-rhf": "RESOLVED",
-        "danuglipron-halogen": "UNRANKED",  # the record: keep=3 falls inside an unresolved group
+        "danuglipron-halogen": "RESOLVED",  # the 2026-12-25 re-measure: 4 groups, so keep=3 has 3 to keep
         "docking": "UNRANKED",
         "structure": "UNRANKED",
     }

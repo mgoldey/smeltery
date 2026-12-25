@@ -105,6 +105,15 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   answered exactly as before (docs/gui-implementation.md, 13).
 
 
+- **danuglipron-halogen plans as written, and now resolves.** Its analogues' substituents are embedded in vacuum
+  on the parent's pose, so four of them sat inside the 7LCJ pocket and G10 refused the run. The example carried a
+  named skip for it, because the remedy, `[pocket_relax]`, is hashed into the plan and so means re-measuring a real
+  campaign rather than replanning one. That run is done (2026-12-25, ferric 0.1.0rc15, 33.1 CPU-h over Temporal):
+  every pose is now 1.25 A or further from a pocket charge, and three analogues move, exactly the three whose
+  substituents were inside the pocket (bnz-C34-Cl by 11.03, bnz-C34-CH3 by 3.54, bzim-C9-CH3 by 2.12 kcal/mol),
+  while the other nine shift by 0.31 or less. The cut goes from one group of twelve to four, so `keep = 3` keeps
+  bnz-C34-Cl, bnz-C34-F and bzim-C9-Cl. No shipped example is exempt from planning as written now.
+
 ### Added
 - XYZ files too, and the external DiffSBDD runner's SDF. `bound_pose` read a parent pose with `MolFromXYZFile`,
   which opens the path in C++ like the rest, so a bound-pose run could not read a parent from a folder with an
