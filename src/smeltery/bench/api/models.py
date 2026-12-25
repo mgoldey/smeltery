@@ -486,6 +486,39 @@ class Comparison(BaseModel):
     candidates_note: str | None
 
 
+class ConfigDiffLine(BaseModel):
+    """One line of the text diff: `tag` is "+", "-" or " ", and an unchanged line is kept so a reader sees it in
+    context."""
+
+    tag: str
+    text: str
+
+
+class ConfigChange(BaseModel):
+    """One setting that differs, as a dotted key with the value each run used. A side that does not set the key at
+    all reads `"<unset>"`, which is a different fact from setting it to null."""
+
+    key: str
+    a: Any = None
+    b: Any = None
+
+
+class ConfigDiff(BaseModel):
+    """What differs between two runs' configs.
+
+    `same` is True only when both texts were read and are identical, so a run whose config was not kept beside it
+    is never reported as matching anything. `changed` is None when either config will not parse, because "nothing
+    differs" is a claim about two configs that were both read; `lines` is None when either text is missing.
+    """
+
+    a: RunConfig
+    b: RunConfig
+    same: bool
+    changed: list[ConfigChange] | None
+    lines: list[ConfigDiffLine] | None
+    reason: str | None = None
+
+
 class ParamOut(BaseModel):
     name: str
     kind: str

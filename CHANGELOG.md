@@ -42,6 +42,15 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   rename moves the folder and the identity with it; a clone gets an id of its own and keeps the parent, because the
   config did come from that run; a pipeline made before this adopts an id the first time it is read. Both appear on
   `GET /api/pipelines/{name}`. The run record does not carry them yet (docs/gui-implementation.md, C8).
+- **The API says what differs between two runs' configs.** `GET /api/compare` compares results, so "they ranked
+  differently" was a claim it could make and "one setting differs" was not, which is the question a fork raises:
+  a run forked from another is interesting exactly because something was changed. `GET /api/compare/config?a=&b=`
+  answers both halves, the settings as dotted keys with the value each run used and the text diff with its comments
+  and unchanged lines, since a config in this project carries its documentation in its comments. A list of tables is
+  indexed, so a pocket site added at the end reads as one added site rather than as every later site changing. A
+  side that does not set a key reads `"<unset>"`, a config that will not parse reports an unknown diff rather than
+  an empty one, and a run whose config was not kept beside it is never reported as matching anything. Both arms may
+  be the same run, which `/compare` refuses (docs/gui-implementation.md, C8).
 - **One rule about where a block may go.** `Pipeline.addable` listed the conditions itself -- wired, not implicit,
   not placed, not ruled out by something placed -- and the editor's per-place verdict (`gui.blocks.fit`) listed the
   same four again with its own sentences. Both now read `gui.blocks.why_not_placeable`, so the blocks the palette

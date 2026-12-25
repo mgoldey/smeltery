@@ -213,8 +213,10 @@ Owned by **C8 (lineage)**:
 8. A pipeline name, or the stable `pipeline_id` C8 proposes, in the run record. A run records a campaign only.
    Half done: the `pipeline_id` exists, is stable across a rename, is new after a clone, and is adopted by a
    pipeline that predates it. Nothing puts it in the record yet.
-9. A config diff between two runs. `GET /api/compare` compares results, not configs, so "one setting differs" is
-   not a claim any route can make.
+9. ~~A config diff between two runs.~~ Done: `GET /api/compare/config` answers both halves of the question, the
+   settings as dotted keys with each run's value and the text diff with its comments, and allows both arms to be
+   the same run, which `/compare` refuses. A config that will not parse reports an unknown diff rather than an
+   empty one.
 
 Owned by **C11 (palette and editor)**:
 

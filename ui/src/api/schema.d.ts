@@ -115,6 +115,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/compare/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Config
+         * @description What differs between two runs' configs: the settings, and the text diff.
+         *
+         *     `GET /api/compare` compares results, so "they ranked differently" is a claim it can make and "one setting
+         *     differs" is not. This answers the second, which is the question a fork raises: a run forked from another is
+         *     interesting exactly because something was changed. Unlike `/compare`, the two runs may be the same run, because
+         *     asking a run how it differs from itself is a reasonable thing for a screen to do while a reader picks the other
+         *     side, and the honest answer is that nothing does.
+         */
+        get: operations["compare_config_api_compare_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions/vocabulary": {
         parameters: {
             query?: never;
@@ -2079,6 +2105,50 @@ export interface components {
             };
             /** Unit */
             unit: string;
+        };
+        /**
+         * ConfigChange
+         * @description One setting that differs, as a dotted key with the value each run used. A side that does not set the key at
+         *     all reads `"<unset>"`, which is a different fact from setting it to null.
+         */
+        ConfigChange: {
+            /** A */
+            a?: unknown;
+            /** B */
+            b?: unknown;
+            /** Key */
+            key: string;
+        };
+        /**
+         * ConfigDiff
+         * @description What differs between two runs' configs.
+         *
+         *     `same` is True only when both texts were read and are identical, so a run whose config was not kept beside it
+         *     is never reported as matching anything. `changed` is None when either config will not parse, because "nothing
+         *     differs" is a claim about two configs that were both read; `lines` is None when either text is missing.
+         */
+        ConfigDiff: {
+            a: components["schemas"]["RunConfig"];
+            b: components["schemas"]["RunConfig"];
+            /** Changed */
+            changed: components["schemas"]["ConfigChange"][] | null;
+            /** Lines */
+            lines: components["schemas"]["ConfigDiffLine"][] | null;
+            /** Reason */
+            reason?: string | null;
+            /** Same */
+            same: boolean;
+        };
+        /**
+         * ConfigDiffLine
+         * @description One line of the text diff: `tag` is "+", "-" or " ", and an unchanged line is kept so a reader sees it in
+         *     context.
+         */
+        ConfigDiffLine: {
+            /** Tag */
+            tag: string;
+            /** Text */
+            text: string;
         };
         /** DdeRow */
         DdeRow: {
@@ -4525,6 +4595,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    compare_config_api_compare_config_get: {
+        parameters: {
+            query: {
+                a: string;
+                b: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigDiff"];
                 };
             };
             /** @description Validation Error */

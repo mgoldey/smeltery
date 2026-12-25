@@ -18,7 +18,7 @@ from rdkit import Chem
 
 from smeltery import run_view as R
 from smeltery.bench.pymol_export import ligand_filename, ligand_stems, pymol_session
-from smeltery.bench.use_cases import read_run
+from smeltery.bench.use_cases import config_diff, read_run
 from smeltery.bench.use_cases import record_decision as decisions
 from smeltery.bench.use_cases.comment_on_run import CommentOnRun, CommentRefused
 from smeltery.bench.use_cases.compare_arms import CompareArms
@@ -899,6 +899,20 @@ def compare(request: Request, a: str, b: str, theme: Theme = "light") -> M.Compa
         candidates=got.candidates,
         candidates_note=got.candidates_note,
     )
+
+
+@router.get("/compare/config", response_model=M.ConfigDiff)
+def compare_config(request: Request, a: str, b: str) -> M.ConfigDiff:
+    """What differs between two runs' configs: the settings, and the text diff.
+
+    `GET /api/compare` compares results, so "they ranked differently" is a claim it can make and "one setting
+    differs" is not. This answers the second, which is the question a fork raises: a run forked from another is
+    interesting exactly because something was changed. Unlike `/compare`, the two runs may be the same run, because
+    asking a run how it differs from itself is a reasonable thing for a screen to do while a reader picks the other
+    side, and the honest answer is that nothing does.
+    """
+    pair = [read_run.recorded_config(run(request, ref)) for ref in (a, b)]
+    return M.ConfigDiff(**config_diff.diff(*pair))
 
 
 class ResumeRun(BaseModel):
