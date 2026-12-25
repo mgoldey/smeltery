@@ -221,8 +221,16 @@ def test_run_temporal_host_and_task_queue_flags(monkeypatch, tmp_path):
     a, k = seen[-1]
     # (config, out, workers, host, queue, config_info): flags win, env fills the rest
     assert a[2:5] == (5, "h:1", "q")
-    # stage_cache rides along: the plan activity opens the store, and nothing else in the workflow sees the argv
-    assert k == {"namespace": "lab", "run_id": None, "arm": None, "ext": None, "stage_cache": None}
+    # stage_cache and the two lineage flags ride along: the workflow sees the argv nowhere else
+    assert k == {
+        "namespace": "lab",
+        "run_id": None,
+        "arm": None,
+        "ext": None,
+        "stage_cache": None,
+        "from_pipeline": None,
+        "from_run": None,
+    }
     monkeypatch.delenv("SMELTERY_WORKERS")
     monkeypatch.delenv("SMELTERY_TEMPORAL_NAMESPACE")
     assert cli.main(["run", str(cfg), "--out", out, "--temporal"]) == 0
@@ -233,6 +241,8 @@ def test_run_temporal_host_and_task_queue_flags(monkeypatch, tmp_path):
         "arm": None,
         "ext": None,
         "stage_cache": None,
+        "from_pipeline": None,
+        "from_run": None,
     }
 
 

@@ -207,12 +207,13 @@ Owned by **C7 (computation identity)**:
 Owned by **C8 (lineage)**:
 
 7. `ext.smeltery.forked_from`, the parent run's input digest and directory, written when a pipeline built with
-   `POST /api/pipelines {from_run}` is launched. Half done: `from_run` was a request parameter written down
-   nowhere, and the pipeline now records the run it was built from (`.lineage.json`, its `input_digest` and
-   `record_sha256`), so a launch has something to write. The launch does not write it yet.
-8. A pipeline name, or the stable `pipeline_id` C8 proposes, in the run record. A run records a campaign only.
-   Half done: the `pipeline_id` exists, is stable across a rename, is new after a clone, and is adopted by a
-   pipeline that predates it. Nothing puts it in the record yet.
+   `POST /api/pipelines {from_run}` is launched. Mostly done: the pipeline records the run it was built from, the
+   launch passes it as `--from-run`, and the record carries it in `results.lineage.parent_run`, named by content
+   rather than by directory. What is left is the core record: `ext.smeltery.lineage` with `forked_at`, and the
+   parent in `data[]` as the input it is.
+8. ~~A pipeline name, or the stable `pipeline_id` C8 proposes, in the run record.~~ Done, as the id and not the
+   name: `results.lineage.template.id`, with the config's hash as the launch read it. A run launched by hand
+   records no block at all, which is a different fact from one whose pipeline could not be named.
 9. A config diff between two runs. `GET /api/compare` compares results, not configs, so "one setting differs" is
    not a claim any route can make.
 

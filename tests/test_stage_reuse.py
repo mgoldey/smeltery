@@ -565,3 +565,44 @@ def test_resubmitting_a_screen_reports_the_stages_it_reuses(tmp_path, engine):
         assert measured["state"] == "reused" and "identical earlier run" in measured["note"]
     finally:
         backend.queue.stop_live("test teardown")
+
+
+# ---- where the run came from ------------------------------------------------------------------------------
+
+
+def test_a_run_records_the_pipeline_and_parent_it_was_launched_from(tmp_path, engine):
+    """The flags Bench passes when it launches a pipeline reach the record as `results.lineage`, so a run can say
+    where it came from. The pipeline is named by its stable id, never by a folder the user may rename."""
+    cfg, store = _config(tmp_path, SMALL.format(floor=0.0)), tmp_path / "store"
+    assert (
+        _run(
+            cfg,
+            tmp_path / "a",
+            store,
+            "--from-pipeline",
+            "pipe0123:cfgsha",
+            "--from-run",
+            "parentdigest:parentstamp",
+        )
+        == 0
+    )
+    rec = _record(tmp_path / "a")
+    assert rec["results"]["lineage"] == {
+        "template": {"id": "pipe0123", "config_sha256": "cfgsha"},
+        "parent_run": {"input_digest": "parentdigest", "record_sha256": "parentstamp"},
+    }
+
+
+def test_a_run_launched_by_hand_records_no_lineage_and_hashes_the_same(tmp_path, engine):
+    """A run started from the command line came from no pipeline, so the key is absent rather than empty. And the
+    input digest does not move: lineage says where a run came from, never what it computed, so the same config
+    forked and unforked is the same run to every digest that matters."""
+    cfg, store = _config(tmp_path, SMALL.format(floor=0.0)), tmp_path / "store"
+    assert _run(cfg, tmp_path / "plain", store) == 0
+    plain = _record(tmp_path / "plain")
+    assert "lineage" not in plain["results"]
+
+    assert _run(cfg, tmp_path / "forked", store, "--from-pipeline", "pipe0123:cfgsha") == 0
+    forked = _record(tmp_path / "forked")
+    assert forked["results"]["lineage"] == {"template": {"id": "pipe0123", "config_sha256": "cfgsha"}}
+    assert forked["input_digest"] == plain["input_digest"], "lineage is not an input"

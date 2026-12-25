@@ -174,6 +174,8 @@ from .config import (  # noqa: F401 -- the config rules live in `smeltery.config
     top_keys,
     validate_config,
 )
+from .lineage import KEY as LINEAGE_KEY
+from .lineage import block as lineage_block
 from .methods import active_hooks
 from .planning import (  # noqa: F401 -- moved to `smeltery.planning`; re-exported, the same objects
     _STAGE_SECONDS,
@@ -611,6 +613,23 @@ def main(argv: list[str] | None = None) -> int:
         "(OUT/calcs.partial.jsonl), which a rerun without --force resumes from",
     )
     run.add_argument(
+        "--from-pipeline",
+        dest="from_pipeline",
+        metavar="ID[:SHA256]",
+        default=None,
+        help="the pipeline this run was launched from: its stable id, optionally with the sha256 of the config as "
+        "that pipeline held it. Recorded in results.lineage.template, so a run can say where it came from without "
+        "naming a folder the pipeline may be renamed out of",
+    )
+    run.add_argument(
+        "--from-run",
+        dest="from_run",
+        metavar="DIGEST[:SHA256]",
+        default=None,
+        help="the finished run this run's pipeline was built from: its input digest, optionally with the sha256 of "
+        "its record. Recorded in results.lineage.parent_run, which is what makes a fork traceable",
+    )
+    run.add_argument(
         "--stage-cache",
         dest="stage_cache",
         type=Path,
@@ -787,6 +806,8 @@ def main(argv: list[str] | None = None) -> int:
                 arm=args.arm,  # the workflow's record stage writes them into the core record at its first write
                 ext=extra_ext,
                 stage_cache=args.stage_cache,  # the plan activity builds its RunStages with this store
+                from_pipeline=args.from_pipeline,  # the finalize writes results.lineage from these two
+                from_run=args.from_run,
             )
         if args.only_candidate is not None:
             if args.only_candidate not in cfg["candidates"]:
@@ -906,6 +927,8 @@ def main(argv: list[str] | None = None) -> int:
         rec, out = run_plan(plan, checkpoint=scf if scf is not None else checkpoint, stages=stages)
         if config_info is not None:
             rec.results["config"] = config_info
+        if (lineage := lineage_block(args.from_pipeline, args.from_run)) is not None:
+            rec.results[LINEAGE_KEY] = lineage  # where this run came from, as the launcher named it
         reuse = stages.summary() if stages is not None else None
         if reuse is not None:
             if scf is not None:

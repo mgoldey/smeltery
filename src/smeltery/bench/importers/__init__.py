@@ -36,6 +36,7 @@ CONTRACT_KEYS = (
     "receptor",
     "calcs",
     "config",
+    "lineage",
 )
 
 

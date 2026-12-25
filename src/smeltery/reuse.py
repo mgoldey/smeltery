@@ -298,12 +298,15 @@ _PATHLIKE = ("file", "copy", "path")
 
 def _timeless(x):
     """A record's results as an analysis may read them, without wall-clock times or file paths (a path names the run
-    directory; the sha256 beside it names the content)."""
+    directory; the sha256 beside it names the content), and without the bookkeeping that says where this run came
+    from or what it reused. An analysis reads the same numbers whether the run was forked from another or launched
+    by hand, so `lineage` is left out for the same reason `reuse` is: keeping it would give two identical runs two
+    different keys, and a fork would then invalidate every analysis of its parent."""
     if isinstance(x, dict):
         return {
             k: (None if k in _PATHLIKE and isinstance(v, str) else _timeless(v))
             for k, v in x.items()
-            if k not in ("seconds", "structure_fetch", "stages", "reuse")
+            if k not in ("seconds", "structure_fetch", "stages", "reuse", "lineage")
         }
     if isinstance(x, list | tuple):
         return [_timeless(v) for v in x]

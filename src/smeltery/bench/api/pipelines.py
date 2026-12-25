@@ -444,8 +444,8 @@ class NewName(BaseModel):
 def _busy_with(request: Request, folder: Path, name: str) -> list[str]:
     """Ids of the queued or running tasks that work in this pipeline: its preview, or anything whose cwd is inside it
     (a prebuilt example run lives under `run/`). Launched runs are NOT tied to the pipeline: they stage their own
-    copy of the config and inputs into OUT, and a run record stores no pipeline name, so no run is orphaned by a
-    rename."""
+    copy of the config and inputs into OUT, and a run record stores the pipeline's stable id rather than its name,
+    so no run is orphaned by a rename."""
     out = []
     for t in _live_tasks(request):
         cwd = Path(t.cwd) if t.cwd else None
@@ -742,7 +742,13 @@ def pipeline_launch(request: Request, name: str, body: PipelineLaunch) -> Any:
         return out
     try:
         tid = LaunchRun(st.task_queue, st.run_store, st.artifact_store, st.identity, st.clock, root=root).run(
-            p, out_dir=out, config_dir=f.folder, text=f.text, preview_dir=f.folder / "preview", timeout_s=body.timeout_s
+            p,
+            out_dir=out,
+            config_dir=f.folder,
+            text=f.text,
+            preview_dir=f.folder / "preview",
+            timeout_s=body.timeout_s,
+            lineage=f,  # the run records which pipeline it came from, and which run that pipeline was built from
         )
     except LiveRunRefused as e:  # OUT holds a live Temporal run: nothing was written
         raise HTTPException(status_code=409, detail=str(e)) from None
