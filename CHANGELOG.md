@@ -34,6 +34,14 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   `GET /api/runs/{id}/reuse` serves the block unchanged, its per-stage provenance and its `scf` sub-block included.
   A run made without a store answers `present: false` with a reason rather than a block of zeros, because being
   offered no store and reusing nothing are different facts (docs/gui-implementation.md, C7).
+- **A pipeline has an identity that outlives its name, and remembers the run it came from.** A pipeline was its
+  folder's name and nothing else, so a run could only point at it by naming a folder the user may rename, and
+  `from_run` was a request parameter written down nowhere: no run pointed at its parent and no parent at its
+  children, which is what makes a fork untraceable. Each pipeline folder now carries a `.lineage.json` holding a
+  stable `pipeline_id` and, for one built from a finished run, that run's `input_digest` and `record_sha256`. A
+  rename moves the folder and the identity with it; a clone gets an id of its own and keeps the parent, because the
+  config did come from that run; a pipeline made before this adopts an id the first time it is read. Both appear on
+  `GET /api/pipelines/{name}`. The run record does not carry them yet (docs/gui-implementation.md, C8).
 - **One rule about where a block may go.** `Pipeline.addable` listed the conditions itself -- wired, not implicit,
   not placed, not ruled out by something placed -- and the editor's per-place verdict (`gui.blocks.fit`) listed the
   same four again with its own sentences. Both now read `gui.blocks.why_not_placeable`, so the blocks the palette
