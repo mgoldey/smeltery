@@ -245,8 +245,13 @@ def test_run_launches_the_saved_config_from_its_folder(client_for, tmp_path):
     r = c.post("/api/pipelines/p1/launch", json={"out": str(out)})
     assert r.status_code == 201, r.text
     (name, command, cwd, _note) = queue.submitted[0]
-    assert command[-5:-2] == [str(out / "config.toml"), "--out", str(out)]
-    assert command[-2] == "--stage-cache"  # the workspace's store (smeltery.reuse), unless $SMELTERY_STAGE_CACHE
+    # by content, not by position: the flags after --out grow, and a slice from the end breaks on each new one
+    assert command[command.index("run") + 1] == str(out / "config.toml")
+    assert command[command.index("--out") + 1] == str(out)
+    assert "--stage-cache" in command  # the workspace's store (smeltery.reuse), unless $SMELTERY_STAGE_CACHE
+    # where this run came from: the pipeline's stable id with the config hash this launch read
+    assert command[command.index("--from-pipeline") + 1].split(":")[0] == doc["pipeline_id"]
+    assert "--from-run" not in command, "this pipeline was saved by hand, not forked from a run"
     written = tomllib.loads((out / "config.toml").read_text())
     assert written["poses"]["n_poses"] == 6 and written["pocket"]["site"][0]["atom"] == 1
     assert r.json()["id"] == "t0"
