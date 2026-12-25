@@ -182,18 +182,14 @@ class LaunchRun:
         computed under the same code and inputs, and records what it reused: re-running a copied example with only
         its cut changed takes seconds, not the hours its measurements took.
 
-        NOT on a durable run. The workflow's plan activity builds its stage bookkeeping with no store, so the flag
-        would be accepted and do nothing, and the record would carry no `results.reuse` to say so. Leaving it off
-        keeps the argv honest about what that run will do; it goes back when the store is threaded through
-        `RunInput` (docs/gui-implementation.md, C7)."""
-        temporal = uses_temporal(self.task_queue)
-        flags = list(self.task_queue.run_flags()) if temporal else []
+        On a durable run too: the workflow carries the store on its `RunInput` and its plan activity builds the
+        stage bookkeeping with it, so such a run records `results.reuse` and can be served the measurement stage.
+        Per-SCF reuse is not wired on that path yet; its legs run in their own activities."""
+        flags = list(self.task_queue.run_flags()) if uses_temporal(self.task_queue) else []
         from smeltery.reuse import ENV, STORE_DIR
 
         store = os.environ.get(ENV) or str(self.root / STORE_DIR)
         cmd = [*smeltery_command(), "run", str(out_dir / "config.toml"), "--out", str(out_dir)]
-        if temporal:
-            return [*cmd, *flags]
         return [*cmd, "--stage-cache", store, *flags]
 
     def _limits(self, per_calculation_gb: float | None, timeout_s: float | None) -> dict:

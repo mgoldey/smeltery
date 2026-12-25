@@ -1060,3 +1060,39 @@ def test_planning_one_candidate_of_a_remeasuring_config_is_allowed(ferric, tmp_p
     cfg = _config(tmp_path, extra="\n[half_field]\n")
     assert main(["run", str(cfg), "--plan", "--only-candidate", "propanol"]) == 0
     assert "plan OK" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------------- the stage store on the durable path
+
+
+def test_a_stage_store_survives_the_checkpoint_round_trip(tmp_path):
+    """`CampaignRunWorkflow` builds the stage log once, in its plan activity, and hands every later stage the
+    pickled state. So a store the plan opened is only useful to the measurement if it comes back from the
+    checkpoint still pointing at the same root: that is what lets a durable run reuse and record."""
+    from smeltery import reuse
+
+    out = tmp_path / "out"
+    out.mkdir()
+    cache = tmp_path / "store"
+    stages = reuse.RunStages(str(out), reuse.store_for(str(cache)))
+    assert stages.store is not None and not stages.why_not, stages.why_not
+
+    ref = temporal_run.save_checkpoint(out, {"stages": stages})
+    back = temporal_run.load_checkpoint(out, ref)["stages"]
+
+    assert back.store is not None, "a durable run would reuse nothing and record nothing"
+    assert back.store.root == cache.resolve()
+    assert back.store.path("00ff")  # usable, not just present
+
+
+def test_the_stage_cache_reaches_the_workflow_and_an_old_payload_still_decodes(tmp_path):
+    """`--stage-cache` is carried on `RunInput`, because the plan activity opens the store and nothing else in the
+    workflow sees the argv. An execution started before the field existed decodes without it, as it does without
+    arm and ext: the field defaults to None, which is what that run did."""
+    import dataclasses
+
+    inp = dataclasses.replace(_staged(_config(tmp_path), tmp_path / "out"), stage_cache=str(tmp_path / "store"))
+    assert inp.stage_cache == str(tmp_path / "store")
+
+    old = {k: v for k, v in dataclasses.asdict(inp).items() if k not in ("arm", "ext", "stage_cache")}
+    assert temporal_run.RunInput(**old).stage_cache is None

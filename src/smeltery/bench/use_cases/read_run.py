@@ -150,3 +150,22 @@ def recorded_config(run) -> dict[str, Any]:
         "reason": "this file has changed since the run read it" if changed else None,
         "changed": changed,
     }
+
+
+def recorded_reuse(run) -> dict[str, Any]:
+    """What `run` reused and stored, as its record holds it (`results.reuse`): {present, reuse, reason}.
+
+    Returned unchanged, `stages` and the `scf` sub-block included, because the one question the ladder exists to
+    answer -- computed here or served from the store -- is answered by those entries and nothing else. A run made
+    without a store has no block at all, which is not an error and not an empty one: `present` is False and
+    `reason` says so, since a run that reused nothing and a run that was never offered a store are different facts
+    and a screen that showed them alike would be the thing this route exists to stop.
+    """
+    reuse = run.record.get("results", {}).get("reuse")
+    if not isinstance(reuse, dict):
+        return {
+            "present": False,
+            "reuse": None,
+            "reason": "this run was made without a stage store, so its record says nothing about reuse",
+        }
+    return {"present": True, "reuse": reuse, "reason": None}

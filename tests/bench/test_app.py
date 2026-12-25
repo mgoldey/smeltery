@@ -1,5 +1,6 @@
 """The app shell: health, the run list, independent failure, verdicts, composition, and the built UI."""
 
+import json
 import time
 from pathlib import Path
 
@@ -7,6 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from smeltery.bench.app import BUILD_HINT, Settings, build_app, create_app, main
+
+from .conftest import record_path
 
 
 class BrokenTaskQueue:
@@ -282,3 +285,33 @@ def test_a_taken_port_prints_a_message_naming_it_and_exits_nonzero(monkeypatch, 
         assert appmod.main([str(tmp_path / "r"), "--port", str(port)]) == 1
     err = capsys.readouterr().err
     assert f"port {port}" in err and "--port" in err and "Traceback" not in err
+
+
+def test_the_reuse_route_serves_the_block_and_says_when_there_is_none(client_for, run_dir):
+    """`GET /api/runs/{id}/reuse` answers the ladder's question: computed here, or served from the store. The
+    fixture run was made without one, so the honest answer is that its record says nothing, not a block of zeros."""
+    c, _ = client_for(run_dir)
+    none = c.get("/api/runs/0/reuse")
+    assert none.status_code == 200
+    assert none.json() == {
+        "present": False,
+        "reuse": None,
+        "reason": "this run was made without a stage store, so its record says nothing about reuse",
+    }
+
+    p = record_path(run_dir)
+    rec = json.loads(p.read_text())
+    block = {
+        "schema": 1,
+        "enabled": True,
+        "reused": 1,
+        "reusable": 1,
+        "stages": [{"stage": "field_interaction", "reused": True, "reused_from": {"run_dir": "/elsewhere/a"}}],
+        "scf": {"reused": ["abc", "def"], "computed": 0},
+    }
+    rec["results"]["reuse"] = block
+    p.write_text(json.dumps(rec))
+
+    served = c.get("/api/runs/0/reuse").json()
+    assert served["present"] is True and served["reason"] is None
+    assert served["reuse"] == block, "served unchanged: the stage entries and the scf sub-block are the answer"

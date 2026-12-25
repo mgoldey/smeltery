@@ -819,6 +819,18 @@ def run_config(request: Request, run_id: str) -> M.RunConfig:
     return M.RunConfig(**read_run.recorded_config(run(request, run_id)))
 
 
+@router.get("/runs/{run_id}/reuse", response_model=M.RunReuse)
+def run_reuse(request: Request, run_id: str) -> M.RunReuse:
+    """What this run reused and what it stored (`results.reuse`), as the record holds it.
+
+    Served unchanged, its per-stage entries and its `scf` sub-block included: whether a stage was computed here or
+    served from the store, and where it was served from, is the question the stage ladder exists to answer, and the
+    record is the only thing that knows. A run made without a store reports `present = False` rather than an empty
+    block, because being offered no store and reusing nothing are different facts.
+    """
+    return M.RunReuse(**read_run.recorded_reuse(run(request, run_id)))
+
+
 # ---------------------------------------------------------------------------------------------------- snapshot
 
 

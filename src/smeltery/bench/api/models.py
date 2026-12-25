@@ -374,6 +374,19 @@ class RunConfig(BaseModel):
     changed: bool = False
 
 
+class RunReuse(BaseModel):
+    """What a run reused and stored, as its record holds it.
+
+    `reuse` is the record's `results.reuse` block unchanged, `stages` and `scf` included. It is None when the run
+    was made without a stage store; `present` then says so and `reason` says why, because a run that reused nothing
+    and a run that was never offered a store are different facts.
+    """
+
+    present: bool
+    reuse: dict[str, Any] | None
+    reason: str | None = None
+
+
 class CampaignIn(BaseModel):
     name: str
     description: str = ""
