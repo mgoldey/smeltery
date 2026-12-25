@@ -445,6 +445,11 @@ def _needs(text: str) -> str | None:
             return f"digests were recorded with {PDB2PQR_AT_7389ABA}; the pdb2pqr30 found here is {found}"
     if "posebusters = true" in text and importlib.util.find_spec("posebusters") is None:
         return "needs the posebusters extra"
+    # Matched per uncommented line, not as a substring: benzoic-2tier carries `# xtb = true` as a comment showing
+    # how to add the tier, and that example must keep planning on a plain install.
+    if any(line.split("#", 1)[0].strip() == "xtb = true" for line in text.splitlines()):
+        if shutil.which("xtb", path=str(VENV_BIN) + os.pathsep + os.environ.get("PATH", "")) is None:
+            return "needs the xtb binary on PATH"
     return None
 
 
