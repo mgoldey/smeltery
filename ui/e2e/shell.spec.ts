@@ -13,7 +13,9 @@ test("the bench lists every fixture run with its digest", async ({ page }) => {
 test("the context bar shows the run's campaign and input digest", async ({ page }) => {
   const r = run("a_resolved"); // data source: the record serve_fixture.py wrote, via .fixture.json
   await page.goto(`/run/${r.id}`);
-  await expect(page).toHaveURL(new RegExp(`/run/${r.id}/results$`));
+  // The landing tab is Summary; summary.spec.ts owns that assertion. Here it is only how we reach the context bar,
+  // which is this test's subject and is the same on every run page.
+  await expect(page).toHaveURL(new RegExp(`/run/${r.id}/summary$`));
   await expect(page.getByTestId("context-campaign")).toHaveText(r.campaign);
   await expect(page.getByTestId("context-digest")).toHaveText(r.digest.slice(0, 12));
 });

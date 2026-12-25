@@ -8,12 +8,16 @@ import { commentsQuery, proposalsQuery, useRunDigest } from "../../api/queries";
 /**
  * The Run area's tabs: views OF this run, in the order you read them.
  *
+ * Summary is first and is where `/run/:id` lands: it says which run this is, what it was asked, which stages ran
+ * and what came out, so Results is read as an answer to a question the reader has already been told.
+ *
  * Two former tabs are deliberately absent. "Pipeline" was not a view -- it rendered "Opening the pipeline that made
  * this run…" and navigated away, so a tab click landed in a different area with different nav state; it is a button
  * in the context bar instead, which is what it always was. "Structure" never referenced the run at all (no `runId`),
  * so nesting it under `/run/:runId` misstated its scope; it is a top-level inspector now.
  */
 export const RUN_TABS: { to: string; label: string }[] = [
+  { to: "summary", label: "Summary" },
   { to: "results", label: "Results" },
   { to: "poses", label: "Poses" },
   { to: "decisions", label: "Decisions" },
