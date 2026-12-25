@@ -140,7 +140,12 @@ def resolved(a: Measurement, b: Measurement, z: float, floor: float) -> bool:
 
     Resolved means |Δmean| > z·sqrt(sem_a² + sem_b²) AND |Δmean| > floor. The
     floor is a systematic error the SEM can't see, e.g. the charge-model
-    sensitivity. A measurement without an SEM (n < 2) never resolves.
+    sensitivity.
+
+    What is tested is whether each SEM is FINITE, not how many measurements are
+    behind it. One measurement of a candidate can still carry a finite SEM -- the
+    unpaired spread, which an excited-state screen records for every candidate --
+    and such a pair resolves on it. A non-finite SEM never resolves.
     """
     if not (np.isfinite(a.sem) and np.isfinite(b.sem)):
         return False

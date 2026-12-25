@@ -55,6 +55,9 @@ let hasSpectra = true;
 let refused: string | null = null;
 /** The page asked for the spectra at all. */
 let asked = false;
+/** The ddE table the page is served; a test swaps it to change what the rows record. */
+let table: typeof TABLE = TABLE;
+
 /** What the page asked the figure route for, in order. */
 let drawn: { candidate: string; fwhm_eV: number }[] = [];
 
@@ -63,7 +66,7 @@ vi.mock("../../api/client", async (orig) => {
   const GET = async (path: string, init?: { params?: { query?: { candidate: string; fwhm_eV: number } } }) => {
     const ok = (d: unknown) => ({ data: d, response: new Response(null, { status: 200 }) });
     if (path === "/api/runs/{run_id}/verdict") return ok(VERDICT);
-    if (path === "/api/runs/{run_id}/ddE") return ok(TABLE);
+    if (path === "/api/runs/{run_id}/ddE") return ok(table);
     if (path === "/api/runs/{run_id}/attrition") return ok({ stages: [], generation: null });
     if (path === "/api/runs/{run_id}/figures/{name}") return ok({ data: [], layout: {} });
     if (path === "/api/runs/{run_id}") return ok({ survivors: ["dye-b"], unit: "nm", makes_poses: false, has_spectra: hasSpectra });
@@ -102,6 +105,7 @@ function open(at = "/run/r1/results") {
 
 describe("Results of an excited-state run", () => {
   beforeEach(() => {
+    table = TABLE;
     data = DATA;
     hasSpectra = true;
     refused = null;
@@ -150,6 +154,27 @@ describe("Results of an excited-state run", () => {
     await screen.findByTestId("figure-spectrum");
     expect(screen.queryByTestId("spectrum-shift")).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Calibrated (nm)" })).toBeNull();
+  });
+
+  it("does not tell a reader there is no SEM when a spread was recorded", async () => {
+    // `funnel.resolved` tests whether the SEM is finite, not how many measurements are behind it, so one
+    // measurement per candidate can still carry the unpaired spread and resolve on it. The azo-dyes run does
+    // exactly that: n = 1 with a SEM of 37.19, and its pairs resolve. Saying "there is no SEM" there tells a
+    // reader the verdict was reached a way it was not.
+    table = { ...TABLE, rows: [{ ...TABLE.rows[0]!, n: 1, sem: 37.19, unpaired_sem: 37.19 }] };
+    open();
+    const said = await screen.findByTestId("single-measurement-unpaired");
+    expect(said.textContent).toContain("unpaired spread");
+    expect(said.textContent).toContain("as well as the floor");
+    expect(screen.queryByTestId("single-measurement")).toBeNull();
+  });
+
+  it("still says the floor carries it when no spread was recorded at all", async () => {
+    table = { ...TABLE, rows: [{ ...TABLE.rows[0]!, n: 1, sem: 0, unpaired_sem: 0 }] };
+    open();
+    const said = await screen.findByTestId("single-measurement");
+    expect(said.textContent).toContain("no spread recorded");
+    expect(screen.queryByTestId("single-measurement-unpaired")).toBeNull();
   });
 
   it("leads with the spectra and keeps the ranking under them", async () => {
