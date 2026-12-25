@@ -35,6 +35,12 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   is refused at every place with the same words.
 
 ### Fixed
+- Results no longer tells a reader of a one-measurement run that there is no SEM when a spread was recorded.
+  `funnel.resolved` tests whether each SEM is finite, not how many measurements are behind it, so a candidate
+  measured once can still carry the unpaired spread and resolve on it -- the azo-dyes run does, with `n = 1` and a
+  SEM of 37.19. The page said the uncertainty was the cut's floor, which for such a run describes a verdict that was
+  not reached that way. It now says which of the two is true, deciding on whether a positive finite SEM was recorded
+  rather than on `n`, and `funnel.resolved`'s docstring says what the code tests.
 
 - Text files are read and written as UTF-8 everywhere, rather than in whatever codec the platform happens to
   use. On Windows the active code page is not UTF-8, so a plain `pip install` garbled every accented character
