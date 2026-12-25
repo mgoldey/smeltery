@@ -84,6 +84,7 @@ import os
 import platform
 import sys
 import uuid
+from collections.abc import Iterable
 from pathlib import Path
 
 from . import code_trace, engines, liveness
@@ -694,11 +695,27 @@ class RunStages:
     """One run's stages: digests them, reuses stored ones, stores completed ones, and logs each as it completes.
 
     `out_dir`: where OUT/stages.partial.jsonl goes (None: no log). `store`: the stage store (None: nothing reused or
-    stored, and the record gets no `results.reuse`). `lookup_only`: predict, never run (`predict`)."""
+    stored, and the record gets no `results.reuse`). `lookup_only`: predict, never run (`predict`).
 
-    def __init__(self, out_dir=None, store: StageStore | None = None, *, lookup_only: bool = False) -> None:
+    `recompute`: stage names to run even where the store holds them. This is how a cached number is verified: run
+    the stage again and compare its output digest against the stored one. The store is still written to, and
+    `put` keeps the first complete entry, so the entry under test survives the comparison rather than being
+    replaced by it. A bypassed stage says so on its entry (`recomputed`), because a stage that was asked to run
+    again and one the store simply did not hold are different facts about a run.
+    """
+
+    def __init__(
+        self,
+        out_dir=None,
+        store: StageStore | None = None,
+        *,
+        lookup_only: bool = False,
+        recompute: Iterable[str] = (),
+    ) -> None:
         self.out_dir = None if out_dir is None else Path(out_dir)
         self.store = store
+        #: Stages to run again rather than serve from the store; `measure` and `measure_item` consult it by name.
+        self.recompute = frozenset(recompute)
         self.lookup_only = lookup_only
         self.identity = identity() if store is not None else None
         self.base = base_identity() if store is not None else None
@@ -829,6 +846,7 @@ class RunStages:
     def _reused(self, entry: dict, hit: Entry) -> dict:
         entry.update(
             output_digest=hit.output_digest,
+            output_digest_timeless=sha(_timeless(hit.output)),
             reused=True,
             reused_from={"digest": hit.key, **hit.origin},
         )
@@ -867,6 +885,7 @@ class RunStages:
                     "stage": str(r["stage"]),
                     "kind": r.get("kind"),
                     "cacheable": False,
+                    "recomputed": False,  # rebuilt every run in any case, so there is nothing to bypass
                     "why": WHY_PLAN,
                     "output_digest": self.plan_digest,
                     "reused": False,
@@ -887,9 +906,14 @@ class RunStages:
         why = None if cacheable else "recomputed every run: a measurement hook may change more than it reports"
         if cacheable and (engine_why := engines.refusal(engine_names)):
             cacheable, why = False, engine_why
+        # Asked to run again: the stage stays cacheable, because it is; this run simply declines to read it.
+        recomputed = tier.name in self.recompute
+        if recomputed and cacheable:
+            why = "recomputed on purpose: this run was asked to run this stage rather than serve it"
         entry = {
             "stage": tier.name,
             "kind": "measure",
+            "recomputed": recomputed,
             "cacheable": cacheable,
             "why": why,
             "digest": key,
@@ -901,7 +925,7 @@ class RunStages:
             "reused_from": None,
         }
         old_key = self._whole_package_key(tier.name, "measure", upstream, settings)
-        hit = self._lookup(key, doc, old_key) if cacheable else None
+        hit = self._lookup(key, doc, old_key) if cacheable and not recomputed else None
         if hit is not None:
             for c in plan.candidates:
                 for q, values in (hit.output.get("per_pose") or {}).get(c.name, {}).items():
@@ -931,6 +955,7 @@ class RunStages:
         if getattr(tier, "failures", None):  # only when there are some, so ordinary stage digests keep their value
             output["scf_failures"] = _plain(list(tier.failures))
         entry["output_digest"] = self._prev_output = sha(output)
+        entry["output_digest_timeless"] = sha(_timeless(output))
         outcome = OK if not output.get("scf_failures") else "not_converged"
         entry["outcome"] = outcome
         if cacheable and sha(tier.settings()) == sha(settings):  # settings that changed while running: not reusable
@@ -964,6 +989,7 @@ class RunStages:
             "item": item,
             "kind": "measure",
             "cacheable": cacheable,
+            "recomputed": stage in self.recompute,
             "why": why,
             "digest": key,
             "upstream": upstream,
@@ -973,7 +999,7 @@ class RunStages:
             "reused_from": None,
         }
         old_key = self._item_key_without_engines(stage, upstream, settings) if engine_names or task else None
-        hit = self._lookup(key, doc, old_key) if cacheable else None
+        hit = self._lookup(key, doc, old_key) if cacheable and stage not in self.recompute else None
         if hit is not None:
             self._done(self._reused(entry, hit))
             return json.loads(json.dumps(hit.output, allow_nan=True))
@@ -982,6 +1008,7 @@ class RunStages:
         with code_trace.trace() as ran:
             output = json.loads(json.dumps(run(), allow_nan=True))
         entry["output_digest"] = sha(output)
+        entry["output_digest_timeless"] = sha(_timeless(output))
         if cacheable:
             entry["published"] = self._store(key, doc, stage, output, code_trace.manifest_or_whole(ran))
         self._done(entry)
@@ -1000,6 +1027,7 @@ class RunStages:
                 "stage": "cut",
                 "kind": "rank",
                 "cacheable": False,
+                "recomputed": False,
                 "why": WHY_CUT,
                 "engines": [],
                 "task": "rank",
@@ -1029,10 +1057,14 @@ class RunStages:
         )
         if cacheable and (engine_why := engines.refusal(engine_names)):
             cacheable, why = False, engine_why
+        recomputed = spec.key in self.recompute
+        if recomputed and cacheable:
+            why = "recomputed on purpose: this run was asked to run this stage rather than serve it"
         entry = {
             "stage": spec.key,
             "kind": "analysis",
             "cacheable": cacheable,
+            "recomputed": recomputed,
             "why": why,
             "digest": key,
             "upstream": upstream,

@@ -221,13 +221,14 @@ def test_run_temporal_host_and_task_queue_flags(monkeypatch, tmp_path):
     a, k = seen[-1]
     # (config, out, workers, host, queue, config_info): flags win, env fills the rest
     assert a[2:5] == (5, "h:1", "q")
-    # stage_cache and the two lineage flags ride along: the workflow sees the argv nowhere else
+    # stage_cache, recompute and the two lineage flags ride along: the workflow sees the argv nowhere else
     assert k == {
         "namespace": "lab",
         "run_id": None,
         "arm": None,
         "ext": None,
         "stage_cache": None,
+        "recompute": (),
         "from_pipeline": None,
         "from_run": None,
         "forked_at": None,
@@ -242,6 +243,7 @@ def test_run_temporal_host_and_task_queue_flags(monkeypatch, tmp_path):
         "arm": None,
         "ext": None,
         "stage_cache": None,
+        "recompute": (),
         "from_pipeline": None,
         "from_run": None,
         "forked_at": None,

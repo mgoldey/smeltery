@@ -399,6 +399,28 @@ it("marks exactly one number as the one showing", async () => {
   expect(marked[0]?.textContent).toContain("-1.80");
 });
 
+it("says a stage that was run again on purpose was not served", async () => {
+  // A stage the store held and this run was asked to run anyway. Drawing that as "computed in this run" would be
+  // true and useless: the reader wants to know the number can be compared against the stored one.
+  const reuse = structuredClone(REUSE);
+  const stage = reuse.reuse.stages[1] as Record<string, unknown>;
+  stage.reused = false;
+  stage.reused_from = null;
+  stage.recomputed = true;
+  stage.why = "recomputed on purpose: this run was asked to run this stage rather than serve it";
+  stage.published = "already_present";
+  answers["/api/runs/{run_id}/reuse"] = reuse;
+
+  renderPage();
+  await waitFor(() => expect(screen.getByTestId("trace-ladder")).toBeTruthy());
+  click(document.querySelector('[data-stage="field_interaction"]'));
+  const again = await screen.findByTestId("reuse-recomputed");
+  expect(again.textContent).toContain("Run again on purpose");
+  expect(again.textContent).toContain("compared against the stored one");
+  expect(screen.queryByTestId("reuse-served")).toBeNull();
+  expect(screen.queryByTestId("reuse-computed")).toBeNull();
+});
+
 it("says a served stage was served, and names the run it came from", async () => {
   renderPage();
   await waitFor(() => expect(screen.getByTestId("trace-ladder")).toBeTruthy());
