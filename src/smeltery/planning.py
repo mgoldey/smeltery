@@ -56,6 +56,7 @@ from .pocket_relax import (
     relax_candidate_poses_xtb,
 )
 from .record import RunRecord, input_digest
+from .reuse import block_identities
 from .run_view import QUANTITY
 from .tiers import (
     FieldDftInteraction,
@@ -1056,7 +1057,8 @@ def run_plan(
         results["generation_in"] = {k: plan.generation_in[k] for k in ("file", "sha256")}
     if plan.structure_fetch is not None:  # a wall-clock time: in results, never in inputs (the digest)
         results["structure_fetch"] = dict(plan.structure_fetch)
-    rec = RunRecord(plan.cfg["campaign"], plan.inputs, plan.tiers, results)
+    blocks, engine_builds = block_identities([*plan.before_poses, plan.poses, *plan.after_poses, plan.tier])
+    rec = RunRecord(plan.cfg["campaign"], plan.inputs, plan.tiers, results, blocks=blocks, engines=engine_builds)
     if not partial:  # an analysis reads the whole measurement; a combine of the partials runs it
         for spec in active_hooks("analysis", plan.cfg):
             if spec.key in skip_analyses:

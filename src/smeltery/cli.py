@@ -418,6 +418,7 @@ VIEWERS = {
     "restore": "smeltery.backup:restore_main",
     "record": "smeltery.core_record",
     "al": "smeltery.al:al_main",
+    "cache": "smeltery.cache_cli",
     "mcp": "smeltery.mcp:main",
     "serve": "smeltery.services:serve_main",
     "worker": "smeltery.services:worker_main",
@@ -496,6 +497,28 @@ def _run_excited(cfg: dict, args, explicit_out: bool, config_info: dict | None) 
     return 4 if args.fail_on_unranked and res.unranked_at_boundary else 0
 
 
+def _enforce_engine_pins(cfg: dict, args) -> None:
+    """Refuse the run when an engine on this machine is not the build the pipeline declares (`[run] require_engines`,
+    `--require-engine`), read from the installed binary or distribution before any work.
+
+    The declaration is only as good as what can be read about the build, so `smeltery.engines.check` reports what it
+    read rather than asserting a verdict: a build whose banner names no version is refused as unreadable, not passed
+    as matching, and a version pin is reported as what it is -- a pin one rebuild of that version satisfies."""
+    from .config import require_engines
+    from .engines import EnginePinError, enforce
+
+    pins = require_engines(cfg)
+    for item in getattr(args, "require_engine", None) or []:
+        name, _, want = str(item).partition("=")
+        if not want:
+            raise ConfigError(f"--require-engine {item!r}: write it as NAME=VERSION or NAME=sha256:HEX")
+        pins[name.strip()] = want.strip()  # the flag wins over the config: it is this invocation's own word
+    try:
+        enforce(pins)
+    except EnginePinError as e:
+        raise ConfigError(f"the installed engines are not what this pipeline declares: {e}") from e
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] in VIEWERS:  # imported only when asked for: they need no tier, and gui needs the gui extra
@@ -535,6 +558,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("restore", help="restore a backup into an empty directory (smeltery restore F --into DIR)")
     sub.add_parser("record", help="write a run's core record (smeltery record core RUN.json; attestation extra)")
     sub.add_parser("al", help="active-learning loop: propose, score, record each iteration (docs/active-learning.md)")
+    sub.add_parser("cache", help="the stage store: status | adopt | prune | drop (smeltery cache --help)")
     tw = sub.add_parser("task-worker", help="run a Temporal worker for smeltery tasks")
     # Alias of `smeltery worker --backend temporal` for the tasks queue alone. Defaults are None so that
     # settings.resolve gives flag > SMELTERY_* env var > default (docs/temporal-runs.md).
@@ -575,6 +599,16 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="a stage store (smeltery.reuse): reuse the stages an identical earlier run completed, store this run's; "
         "with --out only (env SMELTERY_STAGE_CACHE)",
+    )
+    run.add_argument(
+        "--require-engine",
+        dest="require_engine",
+        action="append",
+        metavar="NAME=VERSION|NAME=sha256:HEX",
+        default=None,
+        help="refuse the run unless the installed engine is this build, read from the binary or the installed "
+        "distribution before any work; repeatable. A version pin cannot refuse a rebuild of that version; "
+        "`sha256:` names the build itself (smeltery.engines). Also `[run] require_engines` in the config",
     )
     run.add_argument(
         "--run-id",
@@ -705,6 +739,7 @@ def main(argv: list[str] | None = None) -> int:
         given = tomllib.loads(
             Path(args.config).read_text(encoding="utf-8")
         )  # verbatim: load_config adds `_dir`, a machine path
+        _enforce_engine_pins(cfg, args)  # before any work: a run on the wrong build is a run to throw away
         # --plan runs no SCF, so planning one candidate of such a config is fine
         if (args.only_candidate is not None and not args.plan) or args.combine:
             from .temporal_run import remeasuring_analyses

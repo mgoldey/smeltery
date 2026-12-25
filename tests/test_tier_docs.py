@@ -36,7 +36,7 @@ MEASUREMENTS = json.loads((TIERS_DIR / "measurements.json").read_text())
 SECTIONS = ["Computes", "Native settings", "Cost", "Gates", "Systematic floor", "Not licensed to claim", "Evidence"]
 
 #: Settings whose value depends on the machine or on a run, so a page cannot pin them.
-UNPINNED_SETTINGS = {"rdkit", "xtb_path", "xtb_version", "field", "provider", "provider_settings", "score_unit"}
+UNPINNED_SETTINGS = {"rdkit", "xtb_version", "field", "provider", "provider_settings", "score_unit"}
 
 #: Source token in a tier's own code -> the gate id its page must list. Derived from the code, not from the page.
 GATE_TOKENS = {"require_passing_poses(": "G1", "NoCommonCoreError": "G2"}

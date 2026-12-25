@@ -17,7 +17,6 @@
 | `method` | `GFN2-xTB` |
 | `engine` | `xtb subprocess, threads=1` |
 | `role` | `gate, not ranker` |
-| `xtb_path` | the `xtb` found on `PATH`; `None` if absent |
 | `xtb_version` | what `xtb --version` reports; `None` if absent |
 | `point_charge_unit` | `bohr` |
 | `field` | provenance of the pocket field after a run; `None` before |
