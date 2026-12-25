@@ -97,6 +97,8 @@ def _lineage_flags(f: PipelineFile | None) -> list[str]:
     if digest := parent.get("input_digest"):
         stamp = parent.get("record_sha256")
         out += ["--from-run", f"{digest}:{stamp}" if stamp else str(digest)]
+        if forked_at := parent.get("forked_at"):
+            out += ["--forked-at", str(forked_at)]
     return out
 
 

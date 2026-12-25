@@ -11,9 +11,12 @@ it reads a staged copy of the config in its own OUT directory, and nothing in th
 copy was made from. Bench passes them when it launches a pipeline; a run started by hand has no lineage and records
 none, which is honest rather than empty.
 
-Nothing here carries a time. `forked_at` would be a wall clock in `results`, and `reuse.visible_digest` hashes
-`results` to decide what an analysis saw, so a time in there would give two identical runs two different keys. The
-core record's `ext` namespace is where a time belongs.
+`forked_at` is the one wall clock in the block, and it is here rather than only in the core record's `ext` because
+the reason for keeping it out no longer holds. A time in `results` would ordinarily give two otherwise identical
+runs two different analysis keys, since `reuse.visible_digest` hashes `results` to decide what an analysis could
+read. But `lineage` is excluded from that hash outright, so that forking a run does not invalidate its parent's
+analyses, and the exclusion covers the time with everything else. `tests/test_lineage.py` pins it. The core record
+then gets the whole block, time included, from the legacy record it is built from, with no second path for it.
 """
 
 from __future__ import annotations
@@ -39,14 +42,20 @@ def _split(value: str | None, name: str, hash_key: str) -> dict | None:
     return out
 
 
-def block(from_pipeline: str | None, from_run: str | None) -> dict | None:
+def block(from_pipeline: str | None, from_run: str | None, forked_at: str | None = None) -> dict | None:
     """`results.lineage`, or None when neither half is known.
 
     None rather than `{}`: a run launched by hand came from no pipeline, and a reader must be able to tell that
     from a run whose pipeline could not be named. An empty object would read as the second.
+
+    `forked_at` is when the pipeline was built from the parent run, as the workspace recorded it at that moment. It
+    goes on `parent_run`, since that is what it is a time for, and is dropped where there is no parent: a time with
+    nothing to be the time of says less than nothing.
     """
     template = _split(from_pipeline, "id", "config_sha256")
     parent = _split(from_run, "input_digest", "record_sha256")
+    if parent is not None and forked_at:
+        parent["forked_at"] = forked_at
     if template is None and parent is None:
         return None
     out: dict = {}

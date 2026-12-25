@@ -630,6 +630,14 @@ def main(argv: list[str] | None = None) -> int:
         "its record. Recorded in results.lineage.parent_run, which is what makes a fork traceable",
     )
     run.add_argument(
+        "--forked-at",
+        dest="forked_at",
+        metavar="TIME",
+        default=None,
+        help="when the pipeline this run came from was built from its parent run, as the workspace recorded it. "
+        "Goes on results.lineage.parent_run; ignored without --from-run, since it would be a time for nothing",
+    )
+    run.add_argument(
         "--stage-cache",
         dest="stage_cache",
         type=Path,
@@ -808,6 +816,7 @@ def main(argv: list[str] | None = None) -> int:
                 stage_cache=args.stage_cache,  # the plan activity builds its RunStages with this store
                 from_pipeline=args.from_pipeline,  # the finalize writes results.lineage from these two
                 from_run=args.from_run,
+                forked_at=args.forked_at,
             )
         if args.only_candidate is not None:
             if args.only_candidate not in cfg["candidates"]:
@@ -927,7 +936,7 @@ def main(argv: list[str] | None = None) -> int:
         rec, out = run_plan(plan, checkpoint=scf if scf is not None else checkpoint, stages=stages)
         if config_info is not None:
             rec.results["config"] = config_info
-        if (lineage := lineage_block(args.from_pipeline, args.from_run)) is not None:
+        if (lineage := lineage_block(args.from_pipeline, args.from_run, args.forked_at)) is not None:
             rec.results[LINEAGE_KEY] = lineage  # where this run came from, as the launcher named it
         reuse = stages.summary() if stages is not None else None
         if reuse is not None:
