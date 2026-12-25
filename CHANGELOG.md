@@ -27,6 +27,13 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   build. Like the run's, it never moves `input_digest`: it is not a knob, and it is taken out of the section before
   the tier is built and before a hook-bearing method's section goes into the inputs.
 
+- **One rule about where a block may go.** `Pipeline.addable` listed the conditions itself -- wired, not implicit,
+  not placed, not ruled out by something placed -- and the editor's per-place verdict (`gui.blocks.fit`) listed the
+  same four again with its own sentences. Both now read `gui.blocks.why_not_placeable`, so the blocks the palette
+  offers and the sentence it says about one cannot drift apart. Three tests hold it: the palette offers exactly what
+  nothing rules out, an offered block is never refused for a reason that is not about the place, and a placed block
+  is refused at every place with the same words.
+
 ### Fixed
 
 - Text files are read and written as UTF-8 everywhere, rather than in whatever codec the platform happens to

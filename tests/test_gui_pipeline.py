@@ -32,6 +32,48 @@ def runnable() -> Pipeline:
     return p
 
 
+# ---------------------------------------------------------------- one rule about where a block may go
+
+
+def test_the_palette_offers_exactly_the_blocks_nothing_rules_out():
+    """`addable` and the editor's per-place verdict were two expressions of one rule, and the plan names that as one
+    of the four facts two components can be wrong about. They now read the same predicate, so the list of blocks
+    offered and the sentence said about one cannot drift apart."""
+    from smeltery.gui.blocks import why_not_placeable
+
+    p = runnable()
+    offered = set(p.addable())
+    assert offered, "a runnable pipeline has something to offer"
+    for key in catalog():
+        why = why_not_placeable(p, key)
+        assert (key in offered) == (why is None), (key, why, key in offered)
+
+
+def test_a_block_the_palette_offers_is_never_refused_for_a_reason_that_is_not_about_the_place():
+    """The refusal a reader sees for an offered block names the place, the funnel's order or a missing artefact --
+    never that the block is already in the run or cannot run at all, which are the reasons it would not be offered."""
+    from smeltery.gui.blocks import fit, places
+
+    p = runnable()
+    for key in p.addable():
+        for place in places(p):
+            verdict = fit(p, key, place)
+            if verdict.fits:
+                continue
+            for reason in ("already in this run", "never placed", "cannot run in a pipeline yet", "cannot share a run"):
+                assert reason not in verdict.text, (key, place.id, verdict.text)
+
+
+def test_a_placed_block_is_refused_everywhere_and_says_the_same_thing_each_time():
+    from smeltery.gui.blocks import fit, places
+
+    p = runnable()
+    placed = next(k for k in p.keys() if k in catalog())
+    assert placed not in p.addable()
+    for place in places(p):
+        assert fit(p, placed, place).text.endswith("it is already in this run.")
+
+
 # ---------------------------------------------------------------- catalog
 
 
