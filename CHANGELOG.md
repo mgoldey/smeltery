@@ -124,6 +124,11 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   dataset` works from a plain install and tests/test_dataset_record.py no longer skips in CI, and it carries the draft
   attestation.heartbeat/1 sidecar the job runners can write. compat/stack.toml and compat/constraints.txt pin 0.3.0, and
   the stack's attestation moves to the 0.5.1 release commit (3a554f5).
+- `Gfn2.settings()` no longer records `xtb_path`. The plan digest hashes a tier's settings, so an absolute path gave
+  one pipeline two identities on two machines: CI reads `/home/runner/.local/bin/xtb` where a container reads
+  `/root/.local/bin/xtb`, and a pinned reference digest stops matching for a reason that is nothing to do with the
+  chemistry. What the binary *is* keys the cache (`engines.key_identity`, the sha256 of the file); where it sits is
+  provenance, and `engines.identity()` still records it for the run record.
 
 ### Fixed
 - `smeltery.code_trace`: two traces open at once shared one list, so each recorded what the other ran. Temporal runs

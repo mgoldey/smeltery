@@ -1595,8 +1595,7 @@ class Gfn2:
             "method": "GFN2-xTB",
             "engine": "xtb subprocess, threads=1",
             "role": "gate, not ranker",
-            "xtb_path": xtb_path(),
-            "xtb_version": xtb_version(),
+            "xtb_version": xtb_version(),  # the build, not its path: see engines.key_identity
             "point_charge_unit": "bohr",
             "field": self.field_provenance,
         }
