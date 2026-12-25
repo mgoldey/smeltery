@@ -176,7 +176,7 @@ class FilesystemRunStore:
         if hit is not None and key is not None and hit[0] == key:
             return hit[1]
         try:
-            data = json.loads(p.read_text())
+            data = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             data = None
         if not isinstance(data, dict):

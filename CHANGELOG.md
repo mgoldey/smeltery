@@ -7,6 +7,16 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+### Fixed
+
+- Text files are read and written as UTF-8 everywhere, rather than in whatever codec the platform happens to
+  use. On Windows the active code page is not UTF-8, so a plain `pip install` garbled every accented character
+  in an example config or a decisions file.
+- SDF and MOL2 paths are opened by Python instead of by RDKit (`smeltery.sdf_io`). RDKit opens a path in C++
+  with the platform's narrow-character codec, so on Windows a run computed everything and then failed to save
+  its poses when the folder it wrote into had an accent in its name.
+
+
 ### Added
 - **G10, the field-clash gate, on by default.** `smeltery run` now measures, before any SCF, the closest approach of
   every pose atom to the pocket charges and refuses (or, with `[field_clash] on_clash = "drop"`, drops the pose index

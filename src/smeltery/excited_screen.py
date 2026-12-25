@@ -258,7 +258,7 @@ class ExcitedScreen:
             "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
         tmp = out / f".{record_path.name}.tmp"
-        tmp.write_text(json.dumps(legacy, indent=2, sort_keys=True, default=str))
+        tmp.write_text(json.dumps(legacy, indent=2, sort_keys=True, default=str), encoding="utf-8")
         tmp.replace(record_path)
         note = f"{len(labelled)} of {len(records)} labelled" + (
             f"; failed: {', '.join(sorted(failures))}" if failures else ""

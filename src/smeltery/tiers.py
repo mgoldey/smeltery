@@ -1459,11 +1459,11 @@ def xtb_singlepoint(symbols, coords_ang, charge: int = 0, point_charges_bohr=(),
         wd = Path(wd_name)
         lines = [str(len(symbols)), ""]
         lines += [f"{s:<3s} {x:16.10f} {y:16.10f} {z:16.10f}" for s, (x, y, z) in zip(symbols, coords_ang, strict=True)]
-        (wd / "mol.xyz").write_text("\n".join(lines) + "\n")
+        (wd / "mol.xyz").write_text("\n".join(lines) + "\n", encoding="utf-8")
         rows = list(point_charges_bohr)
         if rows:
             body = [str(len(rows))] + [f"{q:18.10f} {x:18.10f} {y:18.10f} {z:18.10f}" for q, x, y, z in rows]
-            (wd / "pcharge").write_text("\n".join(body) + "\n")
+            (wd / "pcharge").write_text("\n".join(body) + "\n", encoding="utf-8")
         proc = subprocess.run(
             [XTB, "mol.xyz", "--gfn", "2", "--chrg", str(charge)],
             cwd=wd,
@@ -1503,11 +1503,11 @@ def xtb_energy_gradient(
         wd = Path(wd_name)
         lines = [str(n), ""]
         lines += [f"{s:<3s} {x:16.10f} {y:16.10f} {z:16.10f}" for s, (x, y, z) in zip(symbols, coords_ang, strict=True)]
-        (wd / "mol.xyz").write_text("\n".join(lines) + "\n")
+        (wd / "mol.xyz").write_text("\n".join(lines) + "\n", encoding="utf-8")
         rows = list(point_charges_bohr)
         if rows:
             body = [str(len(rows))] + [f"{q:18.10f} {x:18.10f} {y:18.10f} {z:18.10f}" for q, x, y, z in rows]
-            (wd / "pcharge").write_text("\n".join(body) + "\n")
+            (wd / "pcharge").write_text("\n".join(body) + "\n", encoding="utf-8")
         proc = subprocess.run(
             [XTB, "mol.xyz", "--gfn", "2", "--chrg", str(charge), "--grad"],
             cwd=wd,
@@ -1517,7 +1517,7 @@ def xtb_energy_gradient(
             timeout=timeout,
         )
         gfile = wd / "gradient"
-        gtext = gfile.read_text() if gfile.exists() else ""
+        gtext = gfile.read_text(encoding="utf-8") if gfile.exists() else ""
     m = _XTB_ENERGY_RE.search(proc.stdout)
     grad_rows = [
         [float(v.replace("D", "e").replace("d", "e")) for v in mm.groups()]

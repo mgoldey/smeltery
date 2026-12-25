@@ -91,7 +91,7 @@ def ranked_candidates(src: str) -> list[tuple[str, str, float]]:
     p = Path(src)
     manifest = p / "al-manifest.json"
     if manifest.is_file():
-        m = json.loads(manifest.read_text())
+        m = json.loads(manifest.read_text(encoding="utf-8"))
         seen: dict[str, tuple[str, str, float]] = {}
         for it in m.get("iterations", []):
             for c in it.get("candidates", []):
@@ -102,7 +102,7 @@ def ranked_candidates(src: str) -> list[tuple[str, str, float]]:
     records = [p] if p.is_file() else sorted(p.glob("run-*.json"))
     if not records:
         raise NewRefused(f"--candidates-from {src!r} holds no run record (run-*.json) and no al-manifest.json")
-    rec = json.loads(records[0].read_text())
+    rec = json.loads(records[0].read_text(encoding="utf-8"))
     cands, ddE = rec["inputs"]["candidates"], rec["results"]["paired_ddE"]
     return sorted(((n, cands[n], float(d["mean"])) for n, d in ddE.items()), key=lambda t: t[2])
 
