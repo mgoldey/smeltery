@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import builtins
 import hashlib
+import json
+import secrets
 import shutil
 import threading
 from pathlib import Path
@@ -13,6 +15,7 @@ from smeltery.record import file_sha256
 from ..ports.pipeline_store import (
     CONFIG,
     FILENAME,
+    LINEAGE,
     NAME,
     InputFile,
     PipelineFile,
@@ -27,6 +30,7 @@ __all__ = ["CONFIG", "FILENAME", "FilesystemPipelineStore"]
 #: Temp-file prefixes for the two in-flight writes; `clone` ignores exactly these.
 _CONFIG_TMP = ".config-"
 _UPLOAD_TMP = ".upload-"
+_LINEAGE_TMP = ".lineage-"
 
 
 def _sha(text: str) -> str:
@@ -43,6 +47,21 @@ def _sha_file(path: Path) -> str:
     if key not in _SHA_CACHE:
         _SHA_CACHE[key] = file_sha256(path)
     return _SHA_CACHE[key]
+
+
+def _read_lineage(folder: Path) -> dict:
+    """The folder's `.lineage.json`, or {} when it has none or cannot be read as an object. A damaged sidecar is
+    treated as absent rather than raised on: it holds provenance, and a pipeline whose provenance is unreadable is
+    still a pipeline the user can open and run."""
+    try:
+        got = json.loads((folder / LINEAGE).read_bytes().decode("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def _write_lineage(folder: Path, body: dict) -> None:
+    atomic_write(folder / LINEAGE, json.dumps(body, indent=2) + "\n", prefix=_LINEAGE_TMP)
 
 
 class FilesystemPipelineStore:
@@ -65,7 +84,29 @@ class FilesystemPipelineStore:
             text = (folder / CONFIG).read_bytes().decode("utf-8")
         except FileNotFoundError as e:
             raise KeyError(name) from e
-        return PipelineFile(name, text, _sha(text), folder)
+        return PipelineFile(name, text, _sha(text), folder, *self._identity(folder))
+
+    def _identity(self, folder: Path) -> tuple[str, dict | None]:
+        """(pipeline_id, parent_run) for `folder`, minting and writing an id for a pipeline that has none.
+
+        A pipeline made before pipelines had ids adopts one the first time it is read, so `pipeline_id` is never
+        None and a run launched from it can always say where it came from. Minting is done under the store's lock
+        and re-reads first, so two concurrent reads of the same new pipeline cannot hand out two different ids.
+        """
+        body = _read_lineage(folder)
+        got = body.get("pipeline_id")
+        if isinstance(got, str) and got:
+            parent = body.get("parent_run")
+            return got, parent if isinstance(parent, dict) else None
+        with self._lock:
+            body = _read_lineage(folder)  # another reader may have minted one while we waited
+            got = body.get("pipeline_id")
+            if not (isinstance(got, str) and got):
+                got = secrets.token_hex(8)
+                body = {**body, "pipeline_id": got}
+                _write_lineage(folder, body)
+        parent = body.get("parent_run")
+        return got, parent if isinstance(parent, dict) else None
 
     @staticmethod
     def _write(folder: Path, text: str) -> None:
@@ -83,10 +124,11 @@ class FilesystemPipelineStore:
             if base_sha256 != current.sha256:
                 raise StaleWrite(name, current.sha256)
             self._write(current.folder, text)
-        return PipelineFile(name, text, _sha(text), current.folder)
+        return PipelineFile(name, text, _sha(text), current.folder, current.pipeline_id, current.parent_run)
 
-    def create(self, name: str, text: str, files: dict[str, Path]) -> PipelineFile:
+    def create(self, name: str, text: str, files: dict[str, Path], parent_run: dict | None = None) -> PipelineFile:
         folder = self._folder(name)
+        pipeline_id = secrets.token_hex(8)
         dests: list[tuple[Path, Path]] = []
         for rel, src in files.items():
             r = Path(rel)
@@ -102,10 +144,14 @@ class FilesystemPipelineStore:
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(src, dest)
                 self._write(folder, text)
+                body: dict = {"pipeline_id": pipeline_id}
+                if parent_run is not None:
+                    body["parent_run"] = parent_run
+                _write_lineage(folder, body)
             except BaseException:
                 shutil.rmtree(folder, ignore_errors=True)
                 raise
-        return PipelineFile(name, text, _sha(text), folder)
+        return PipelineFile(name, text, _sha(text), folder, pipeline_id, parent_run)
 
     def add_file(self, name: str, filename: str, data: bytes) -> str:
         check_file_name(filename)
@@ -149,8 +195,20 @@ class FilesystemPipelineStore:
                     source,
                     dst,
                     symlinks=True,
-                    ignore=shutil.ignore_patterns("preview", tmp_pattern(_CONFIG_TMP), tmp_pattern(_UPLOAD_TMP)),
+                    ignore=shutil.ignore_patterns(
+                        "preview",
+                        LINEAGE,
+                        tmp_pattern(_CONFIG_TMP),
+                        tmp_pattern(_UPLOAD_TMP),
+                        tmp_pattern(_LINEAGE_TMP),
+                    ),
                 )
+                # Two pipelines are two things however alike they start, so the copy gets an id of its own. The
+                # source's parent run is carried over: the config did come from that run, and a copy of it still did.
+                body: dict = {"pipeline_id": secrets.token_hex(8)}
+                if (parent := _read_lineage(source).get("parent_run")) is not None:
+                    body["parent_run"] = parent
+                _write_lineage(dst, body)
             except BaseException:
                 shutil.rmtree(dst, ignore_errors=True)
                 raise

@@ -210,7 +210,11 @@ class Issue(BaseModel):
 
 
 class PipelineDoc(BaseModel):
-    """A workspace pipeline: its config text as saved, the hash a save must quote, and what `check()` finds."""
+    """A workspace pipeline: its config text as saved, the hash a save must quote, and what `check()` finds.
+
+    `pipeline_id` is stable across a rename and new after a clone, so a run launched from this pipeline can name it
+    without naming a folder. `parent_run` is the finished run it was built from, and None for one that was not.
+    """
 
     name: str
     toml: str
@@ -219,6 +223,8 @@ class PipelineDoc(BaseModel):
     ok: bool
     issues: list[Issue]
     notes: list[str] = []
+    pipeline_id: str | None = None
+    parent_run: dict[str, Any] | None = None
 
 
 class PipelinePut(BaseModel):

@@ -331,3 +331,44 @@ def test_a_second_next_round_from_the_same_run_gets_its_own_name(client_for, run
     assert first.status_code == 201 and second.status_code == 201, second.text
     assert first.json()["name"] == "round2" and second.json()["name"] == "round2-2"
     assert sorted(c.get("/api/pipelines").json()) == ["round2", "round2-2"]
+
+
+def test_a_pipeline_built_from_a_run_records_which_run(client_for, run_dir):
+    """`from_run` was a request parameter and was written down nowhere, so no run pointed at its parent and no
+    parent at its children, which is what makes a fork untraceable. The pipeline now records the run it was built
+    from, by content: the run's input digest and the hash of the record file that answered."""
+    c, _ = client_for(run_dir)
+    run = run_id_of(c)
+    rec = json.loads(record_path(run_dir).read_text())
+
+    body = c.post("/api/pipelines", json={"name": "next", "from_run": run}).json()
+    assert body["parent_run"]["input_digest"] == rec["input_digest"]
+    assert body["parent_run"]["record_sha256"] == rec["record_sha256"], "the record's own stamp, not the file's"
+    assert body["pipeline_id"], "and an id of its own, so a run need not name the folder"
+
+    again = c.get("/api/pipelines/next").json()
+    assert again["parent_run"] == body["parent_run"] and again["pipeline_id"] == body["pipeline_id"]
+
+
+def test_a_pipeline_that_came_from_no_run_says_so(client_for):
+    """A blank pipeline has no parent, and None is the honest answer: an empty object would read as a run whose
+    details could not be read."""
+    c, _ = client_for()
+    body = c.post("/api/pipelines", json={"name": "p1", "blank": BLANK}).json()
+    assert body["parent_run"] is None and body["pipeline_id"]
+
+
+def test_renaming_a_pipeline_keeps_its_identity_and_cloning_it_does_not(client_for, run_dir):
+    """The reason the id exists: a user renames a pipeline and every run launched from it must still resolve to it.
+    A clone is a different pipeline, so it gets an id of its own while keeping the run its config came from."""
+    c, _ = client_for(run_dir)
+    made = c.post("/api/pipelines", json={"name": "next", "from_run": run_id_of(c)}).json()
+
+    renamed = c.post("/api/pipelines/next/rename", json={"new_name": "next-v2"})
+    assert renamed.status_code in (200, 201), renamed.text
+    assert renamed.json()["pipeline_id"] == made["pipeline_id"]
+
+    copy = c.post("/api/pipelines/next-v2/clone", json={"new_name": "next-v3"})
+    assert copy.status_code in (200, 201), copy.text
+    assert copy.json()["pipeline_id"] != made["pipeline_id"]
+    assert copy.json()["parent_run"] == made["parent_run"]

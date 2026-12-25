@@ -13,6 +13,12 @@ NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 
 #: The file in a pipeline's folder that holds its config; an upload may not take this name.
 CONFIG = "config.toml"
+
+#: The file in a pipeline's folder that holds its identity and where it came from: a stable `pipeline_id` and, for
+#: a pipeline built from a finished run, that run's `parent_run`. A dotfile, so `FILENAME` cannot name it and no
+#: upload can overwrite it, and `files()` never lists it as an input. It travels with a rename, because a rename
+#: moves the folder, which is the point: a run record must not have to name a folder the user may rename.
+LINEAGE = ".lineage.json"
 # An uploaded input's name: one path component, no leading dot, so it can neither leave the folder nor hide in it.
 # Spaces and parentheses are allowed because that is what a browser hands over ("7lcj (1).pdb"); what is excluded is
 # the separators and the characters a shell or TOML would have to be escaped for. A bundle's entries are held to it
@@ -43,10 +49,20 @@ class StaleWrite(Exception):
 
 @dataclass(frozen=True)
 class PipelineFile:
+    """A pipeline's config as stored, with the identity that outlives its name.
+
+    `pipeline_id` is stable across a rename and new after a clone, so a run can say which pipeline it came from
+    without naming a folder. A pipeline that predates the id adopts one the first time it is read, which is why
+    this is never None. `parent_run` is the finished run a pipeline was built from, as
+    `{"input_digest": ..., "record_sha256": ...}`, and None for one that was not.
+    """
+
     name: str
     text: str
     sha256: str
     folder: Path
+    pipeline_id: str
+    parent_run: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -69,8 +85,9 @@ class PipelineStore(Protocol):
         """Replace the config text. `StaleWrite` unless `base_sha256` is the stored file's hash."""
         ...
 
-    def create(self, name: str, text: str, files: dict[str, Path]) -> PipelineFile:
-        """A new pipeline: `files` maps a path relative to the folder to the file copied there.
+    def create(self, name: str, text: str, files: dict[str, Path], parent_run: dict | None = None) -> PipelineFile:
+        """A new pipeline: `files` maps a path relative to the folder to the file copied there. `parent_run` is the
+        run it was built from, recorded so that a launch can say so; None for a pipeline that came from no run.
         FileExistsError if the name is taken, ValueError for an invalid name or a path leaving the folder."""
         ...
 
@@ -91,5 +108,7 @@ class PipelineStore(Protocol):
         ...
 
     def clone(self, src: str, new: str) -> PipelineFile:
-        """Copy the whole folder (config, inputs, anything else kept there; not `preview/`) to `new`. Same errors."""
+        """Copy the whole folder (config, inputs, anything else kept there; not `preview/`) to `new`. Same errors.
+        The copy gets a `pipeline_id` of its own, because two pipelines are two things however alike they start,
+        and keeps the source's `parent_run`, because the config did come from that run."""
         ...

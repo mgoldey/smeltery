@@ -207,6 +207,8 @@ def _doc(f: PipelineFile, notes: list[str] | None = None) -> M.PipelineDoc:
         # A next round says in its own config what it carried, so every GET explains it, not only the POST that
         # made it. Without this the user is handed a pipeline whose rejected candidate looks like all the others.
         notes=notes if notes is not None else next_round.notes_in(f.text),
+        pipeline_id=f.pipeline_id,
+        parent_run=f.parent_run,
     )
 
 
@@ -309,6 +311,26 @@ def _from_run(request: Request, run_id: str) -> tuple[str, dict[str, Path], list
     return start.toml, start.files, start.notes
 
 
+def _parent_of(request: Request, run_id: str) -> dict | None:
+    """`{"input_digest": ..., "record_sha256": ...}` for run `run_id`, or None when its record names no digest.
+
+    Both halves are content, not places: the digest says which run, and `record_sha256` says which version of that
+    run's answer, so a pipeline's parent does not become wrong when the run directory is moved or renamed. The hash
+    is the record's own stamp, which is over its canonical JSON and not over the file's bytes
+    (`smeltery.record.stamp`), so reformatting the file does not change it either; it is the same quantity a
+    dataset's `source_runs[].record_sha256` carries, under the same name. A record that carries no stamp yields its
+    digest alone, because half a provenance is better than a pipeline that will not be created.
+    """
+    rec = record(request, run_id)
+    digest = rec.get("input_digest")
+    if not isinstance(digest, str) or not digest:
+        return None
+    parent: dict = {"input_digest": digest}
+    if isinstance(stamp := rec.get("record_sha256"), str) and stamp:
+        parent["record_sha256"] = stamp
+    return parent
+
+
 def _next_round(request: Request, spec: M.NextRoundIn, staging: Path) -> tuple[str, dict[str, Path], list[str]]:
     """The next round of run `spec.run`: its recorded config with the decisions and accepted proposals carried in.
 
@@ -360,6 +382,7 @@ def create_pipeline(request: Request, body: M.PipelineCreate) -> Any:
     store = _store(request)
     notes: list[str] = []
     files: dict[str, Path] = {}
+    parent_run: dict | None = None
     staging: tempfile.TemporaryDirectory[str] | None = None
     name = body.name
     if body.next_round is not None:
@@ -399,8 +422,11 @@ def create_pipeline(request: Request, body: M.PipelineCreate) -> Any:
             text, files, notes = _from_run(request, body.from_run)
         except next_round.InputsMissing as e:
             return JSONResponse(status_code=409, content={"reason": str(e)})
+        # `from_run` was a request parameter and was written down nowhere, so no run pointed at its parent and no
+        # parent at its children. The pipeline records it, and a run launched from the pipeline can say so.
+        parent_run = _parent_of(request, body.from_run)
     try:
-        made = store.create(name, text, files)
+        made = store.create(name, text, files, parent_run)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except FileExistsError:
