@@ -369,6 +369,15 @@ DIGESTS_AT_7389ABA = {
     # and the G10 field-clash gate refused the run, so the configs no longer planned as written.
     "examples/mwe_docking.toml": "3e90824e5a07c6101ad4c023d7b715c43d4254f30534b512e058d0219dc38d12",
     "examples/mwe_structure.toml": "5e747450db0a112e1c3618eaa2f93f1701e5387ceff01f0691dde7a5a338d3c8",
+    # Added after 7389aba, pinned as their committed runs record them. benzoic-funnel's plan includes a Vina
+    # search, as docking/ and structure/ do, so it is skipped by `_needs` wherever the docking extra, posebusters
+    # or the recorded pdb2pqr30 is absent.
+    "src/smeltery/prebuilt/benzoic-2tier/pipeline.toml": (
+        "99637d86f32f553e5a2b3bdf5e096f94615a4cd61299caa3a783bd8b2e684b63"
+    ),
+    "src/smeltery/prebuilt/benzoic-funnel/pipeline.toml": (
+        "c731f81cb92c4af99694b07593e42d8794035c458925771141463aebfafd8c2d"
+    ),
     "src/smeltery/prebuilt/benzoic-pbe/pipeline.toml": (
         "d4f8fb6b254bae6abf1f883f40aa062644c5fee0fe58ae0fd7361324c455026e"
     ),

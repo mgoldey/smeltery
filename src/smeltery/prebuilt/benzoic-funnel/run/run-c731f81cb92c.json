@@ -1,0 +1,1429 @@
+{
+  "campaign": "benzoic-funnel",
+  "ferric": {
+    "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+    "dirty": false,
+    "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+    "source": "ferric.__build__",
+    "version": "0.1.0rc15"
+  },
+  "host": {
+    "node": "vm",
+    "python": "3.12.3"
+  },
+  "input_digest": "c731f81cb92c4af99694b07593e42d8794035c458925771141463aebfafd8c2d",
+  "inputs": {
+    "candidates": {
+      "4-Cl": "OC(=O)c1ccc(Cl)cc1",
+      "4-F": "OC(=O)c1ccc(F)cc1",
+      "benzoic": "OC(=O)c1ccccc1"
+    },
+    "cut": {
+      "keep": 1,
+      "z": 2.0
+    },
+    "docking": {
+      "box": {
+        "center": [
+          0.4,
+          -0.1,
+          -0.1
+        ],
+        "size": [
+          22.0,
+          16.0,
+          16.0
+        ]
+      },
+      "receptor": "pocket_pep5.pdbqt",
+      "receptor_sha256": "08cf9e58e976e8cd8b4d3523a897d40513c0eca2ac4dc6602fa7b5d3c713bbca"
+    },
+    "floor": {
+      "source": "config [cut] floor (explicit; the tier's own is unmeasured)",
+      "value": 0.0
+    },
+    "gates": {
+      "forcefield": true,
+      "posebusters": true,
+      "xtb": true
+    },
+    "parent": "benzoic",
+    "pocket": {
+      "center_ang": null,
+      "cutoff_ang": null,
+      "drop_waters": false,
+      "input": "pocket_pep5.pdb",
+      "input_sha256": "79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb",
+      "n_charges": 81,
+      "n_total": 81,
+      "pdb2pqr_ff": "AMBER",
+      "pdb2pqr_version": "pdb2pqr 3.8.0"
+    }
+  },
+  "record_sha256": "1b5161cedc83a35d36df37b2c422598ecbe8e60084e445059d6dd07149cb214b",
+  "results": {
+    "calcs": {
+      "by_model": {
+        "AMBER": 18
+      },
+      "file": "calcs.jsonl",
+      "n": 18,
+      "primary": "AMBER"
+    },
+    "candidate_order": [
+      "benzoic",
+      "4-F",
+      "4-Cl"
+    ],
+    "config": {
+      "file": "config.toml",
+      "inputs": {
+        "docking.receptor": {
+          "copy": "inputs/08cf9e58e976e8cd8b4d3523a897d40513c0eca2ac4dc6602fa7b5d3c713bbca/pocket_pep5.pdbqt",
+          "sha256": "08cf9e58e976e8cd8b4d3523a897d40513c0eca2ac4dc6602fa7b5d3c713bbca",
+          "source": "pocket_pep5.pdbqt"
+        },
+        "pocket.file": {
+          "copy": "inputs/79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb/pocket_pep5.pdb",
+          "sha256": "79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb",
+          "source": "pocket_pep5.pdb"
+        }
+      },
+      "sha256": "c5caaab753978606aa884800cbf05fd173a5e511c84d2d97f9197ac6e622e7ed"
+    },
+    "cut": {
+      "groups": [
+        [
+          "4-Cl",
+          "4-F"
+        ]
+      ],
+      "survivors": null,
+      "unranked": true
+    },
+    "field": [
+      [
+        0.1849,
+        -5.222,
+        1.025,
+        -1.225
+      ],
+      [
+        0.0567,
+        -3.873,
+        1.667,
+        -1.215
+      ],
+      [
+        0.6163,
+        -2.912,
+        0.888,
+        -0.293
+      ],
+      [
+        -0.5722,
+        -1.808,
+        1.309,
+        0.046
+      ],
+      [
+        0.2596,
+        -3.953,
+        3.138,
+        -0.778
+      ],
+      [
+        -0.6714,
+        -4.879,
+        3.279,
+        0.307
+      ],
+      [
+        0.1898,
+        -5.111,
+        0.035,
+        -1.234
+      ],
+      [
+        0.0782,
+        -3.512,
+        1.623,
+        -2.145
+      ],
+      [
+        0.0273,
+        -3.059,
+        3.432,
+        -0.475
+      ],
+      [
+        0.0273,
+        -4.27,
+        3.682,
+        -1.54
+      ],
+      [
+        0.1898,
+        -5.72,
+        1.303,
+        -0.408
+      ],
+      [
+        0.1898,
+        -5.715,
+        1.318,
+        -2.039
+      ],
+      [
+        0.4239,
+        -4.438,
+        2.986,
+        1.151
+      ],
+      [
+        -0.4157,
+        -3.365,
+        -0.364,
+        0.046
+      ],
+      [
+        -0.0518,
+        -2.637,
+        -1.308,
+        0.889
+      ],
+      [
+        0.5973,
+        -1.633,
+        -2.115,
+        0.03
+      ],
+      [
+        -0.5679,
+        -1.634,
+        -3.34,
+        -0.054
+      ],
+      [
+        -0.1102,
+        -3.607,
+        -2.244,
+        1.625
+      ],
+      [
+        0.3531,
+        -4.62,
+        -1.533,
+        2.547
+      ],
+      [
+        -0.4121,
+        -3.939,
+        -0.731,
+        3.656
+      ],
+      [
+        -0.4121,
+        -5.569,
+        -2.565,
+        3.163
+      ],
+      [
+        0.2719,
+        -4.308,
+        -0.574,
+        -0.373
+      ],
+      [
+        0.0922,
+        -2.115,
+        -0.799,
+        1.573
+      ],
+      [
+        0.0457,
+        -4.128,
+        -2.741,
+        0.947
+      ],
+      [
+        0.0457,
+        -3.075,
+        -2.855,
+        2.19
+      ],
+      [
+        -0.0361,
+        -5.22,
+        -2.227,
+        2.959
+      ],
+      [
+        0.1,
+        -3.351,
+        -0.034,
+        3.247
+      ],
+      [
+        0.1,
+        -4.635,
+        -0.292,
+        4.222
+      ],
+      [
+        0.1,
+        -3.388,
+        -1.346,
+        4.219
+      ],
+      [
+        0.1,
+        -5.039,
+        -3.224,
+        3.696
+      ],
+      [
+        0.1,
+        -6.222,
+        -2.099,
+        3.758
+      ],
+      [
+        0.1,
+        -6.059,
+        -3.039,
+        2.433
+      ],
+      [
+        -0.4157,
+        -0.687,
+        -1.333,
+        -0.59
+      ],
+      [
+        -0.0024,
+        0.357,
+        -1.868,
+        -1.463
+      ],
+      [
+        0.5973,
+        1.504,
+        -0.843,
+        -1.599
+      ],
+      [
+        -0.5679,
+        2.3,
+        -0.82,
+        -2.535
+      ],
+      [
+        -0.0343,
+        -0.162,
+        -2.36,
+        -2.825
+      ],
+      [
+        0.0118,
+        -1.042,
+        -1.381,
+        -3.574
+      ],
+      [
+        -0.1256,
+        -0.483,
+        -0.364,
+        -4.359
+      ],
+      [
+        -0.1256,
+        -2.438,
+        -1.49,
+        -3.501
+      ],
+      [
+        -0.1704,
+        -1.303,
+        0.523,
+        -5.058
+      ],
+      [
+        -0.1704,
+        -3.257,
+        -0.606,
+        -4.204
+      ],
+      [
+        -0.1072,
+        -2.69,
+        0.401,
+        -4.982
+      ],
+      [
+        0.2719,
+        -0.794,
+        -0.317,
+        -0.371
+      ],
+      [
+        0.0978,
+        0.746,
+        -2.667,
+        -1.005
+      ],
+      [
+        0.0295,
+        0.626,
+        -2.556,
+        -3.395
+      ],
+      [
+        0.0295,
+        -0.693,
+        -3.184,
+        -2.666
+      ],
+      [
+        0.133,
+        0.502,
+        -0.273,
+        -4.421
+      ],
+      [
+        0.133,
+        -2.846,
+        -2.206,
+        -2.942
+      ],
+      [
+        0.143,
+        -0.886,
+        1.25,
+        -5.614
+      ],
+      [
+        0.143,
+        -4.262,
+        -0.701,
+        -4.143
+      ],
+      [
+        0.1297,
+        -3.272,
+        1.036,
+        -5.486
+      ],
+      [
+        -0.4157,
+        1.629,
+        -0.015,
+        -0.498
+      ],
+      [
+        0.0143,
+        2.809,
+        0.814,
+        -0.297
+      ],
+      [
+        0.5973,
+        3.906,
+        -0.002,
+        0.422
+      ],
+      [
+        -0.5679,
+        3.717,
+        -1.122,
+        0.894
+      ],
+      [
+        -0.2041,
+        2.46,
+        2.103,
+        0.448
+      ],
+      [
+        0.713,
+        1.841,
+        1.868,
+        1.809
+      ],
+      [
+        0.2719,
+        0.818,
+        -0.054,
+        0.138
+      ],
+      [
+        0.1048,
+        3.174,
+        1.047,
+        -1.199
+      ],
+      [
+        0.0797,
+        3.3,
+        2.634,
+        0.567
+      ],
+      [
+        0.0797,
+        1.814,
+        2.623,
+        -0.111
+      ],
+      [
+        -0.5931,
+        1.56,
+        0.772,
+        2.276
+      ],
+      [
+        -0.9191,
+        1.593,
+        3.011,
+        2.517
+      ],
+      [
+        0.4196,
+        1.809,
+        3.892,
+        2.131
+      ],
+      [
+        0.4196,
+        1.19,
+        2.93,
+        3.427
+      ],
+      [
+        -0.3821,
+        5.14,
+        0.613,
+        0.483
+      ],
+      [
+        -0.242,
+        6.208,
+        0.056,
+        1.325
+      ],
+      [
+        0.781,
+        6.051,
+        0.501,
+        2.783
+      ],
+      [
+        -0.8044,
+        6.729,
+        0.12,
+        3.724
+      ],
+      [
+        0.3025,
+        7.593,
+        0.516,
+        0.819
+      ],
+      [
+        -0.6496,
+        7.559,
+        0.808,
+        -0.587
+      ],
+      [
+        -0.1853,
+        8.67,
+        -0.537,
+        1.054
+      ],
+      [
+        -0.8044,
+        5.103,
+        1.446,
+        2.977
+      ],
+      [
+        0.2681,
+        5.222,
+        1.452,
+        -0.091
+      ],
+      [
+        0.1207,
+        6.146,
+        -0.947,
+        1.293
+      ],
+      [
+        0.0078,
+        7.855,
+        1.374,
+        1.315
+      ],
+      [
+        0.0586,
+        8.27,
+        -1.453,
+        0.979
+      ],
+      [
+        0.0586,
+        9.396,
+        -0.437,
+        0.371
+      ],
+      [
+        0.0586,
+        9.061,
+        -0.423,
+        1.969
+      ],
+      [
+        0.4119,
+        6.611,
+        0.799,
+        -0.921
+      ]
+    ],
+    "funnel": [
+      {
+        "candidates_in": 1,
+        "candidates_out": 1,
+        "kind": "search",
+        "stage": "docking"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "pair",
+        "stage": "poses"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "field",
+        "stage": "pocket"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "gate",
+        "stage": "parity"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "gate",
+        "stage": "field_clash"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "gate",
+        "stage": "posebusters"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "recorded",
+        "stage": "forcefield"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "recorded",
+        "stage": "xtb"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "measure",
+        "seconds": 25.272324766999986,
+        "stage": "field_dft_interaction"
+      },
+      {
+        "candidates_in": 2,
+        "candidates_out": null,
+        "kind": "rank",
+        "stage": "cut",
+        "unranked": true
+      }
+    ],
+    "gates": {
+      "field_clash": {
+        "clashing_pose_indices": [],
+        "closest_ang": {
+          "4-Cl": [
+            2.0238854609611745,
+            1.9108172028179213,
+            3.029283405014971
+          ],
+          "4-F": [
+            2.0238854609611745,
+            1.9108172028179213,
+            3.029283405014971
+          ],
+          "benzoic": [
+            2.0238854609611745,
+            1.9108172028179213,
+            3.029283405014971
+          ]
+        },
+        "enabled": true,
+        "min_distance_ang": 1.0,
+        "on_clash": "raise"
+      },
+      "posebusters": {
+        "4-Cl": {
+          "all_passed": true,
+          "config": "dock",
+          "posebusters_version": "0.6.5",
+          "poses": [
+            {
+              "failed_checks": [],
+              "passed": true,
+              "passed_checks": [
+                "mol_pred_loaded",
+                "mol_cond_loaded",
+                "sanitization",
+                "inchi_convertible",
+                "all_atoms_connected",
+                "no_radicals",
+                "bond_lengths",
+                "bond_angles",
+                "internal_steric_clash",
+                "aromatic_ring_flatness",
+                "non-aromatic_ring_non-flatness",
+                "double_bond_flatness",
+                "internal_energy",
+                "protein-ligand_maximum_distance",
+                "minimum_distance_to_protein",
+                "minimum_distance_to_organic_cofactors",
+                "minimum_distance_to_inorganic_cofactors",
+                "minimum_distance_to_waters",
+                "volume_overlap_with_protein",
+                "volume_overlap_with_organic_cofactors",
+                "volume_overlap_with_inorganic_cofactors",
+                "volume_overlap_with_waters"
+              ]
+            },
+            {
+              "failed_checks": [],
+              "passed": true,
+              "passed_checks": [
+                "mol_pred_loaded",
+                "mol_cond_loaded",
+                "sanitization",
+                "inchi_convertible",
+                "all_atoms_connected",
+                "no_radicals",
+                "bond_lengths",
+                "bond_angles",
+                "internal_steric_clash",
+                "aromatic_ring_flatness",
+                "non-aromatic_ring_non-flatness",
+                "double_bond_flatness",
+                "internal_energy",
+                "protein-ligand_maximum_distance",
+                "minimum_distance_to_protein",
+                "minimum_distance_to_organic_cofactors",
+                "minimum_distance_to_inorganic_cofactors",
+                "minimum_distance_to_waters",
+                "volume_overlap_with_protein",
+                "volume_overlap_with_organic_cofactors",
+                "volume_overlap_with_inorganic_cofactors",
+                "volume_overlap_with_waters"
+              ]
+            },
+            {
+              "failed_checks": [],
+              "passed": true,
+              "passed_checks": [
+                "mol_pred_loaded",
+                "mol_cond_loaded",
+                "sanitization",
+                "inchi_convertible",
+                "all_atoms_connected",
+                "no_radicals",
+                "bond_lengths",
+                "bond_angles",
+                "internal_steric_clash",
+                "aromatic_ring_flatness",
+                "non-aromatic_ring_non-flatness",
+                "double_bond_flatness",
+                "internal_energy",
+                "protein-ligand_maximum_distance",
+                "minimum_distance_to_protein",
+                "minimum_distance_to_organic_cofactors",
+                "minimum_distance_to_inorganic_cofactors",
+                "minimum_distance_to_waters",
+                "volume_overlap_with_protein",
+                "volume_overlap_with_organic_cofactors",
+                "volume_overlap_with_inorganic_cofactors",
+                "volume_overlap_with_waters"
+              ]
+            }
+          ],
+          "receptor": "inputs/79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb/pocket_pep5.pdb"
+        },
+        "4-F": {
+          "all_passed": true,
+          "config": "dock",
+          "posebusters_version": "0.6.5",
+          "poses": [
+            {
+              "failed_checks": [],
+              "passed": true,
+              "passed_checks": [
+                "mol_pred_loaded",
+                "mol_cond_loaded",
+                "sanitization",
+                "inchi_convertible",
+                "all_atoms_connected",
+                "no_radicals",
+                "bond_lengths",
+                "bond_angles",
+                "internal_steric_clash",
+                "aromatic_ring_flatness",
+                "non-aromatic_ring_non-flatness",
+                "double_bond_flatness",
+                "internal_energy",
+                "protein-ligand_maximum_distance",
+                "minimum_distance_to_protein",
+                "minimum_distance_to_organic_cofactors",
+                "minimum_distance_to_inorganic_cofactors",
+                "minimum_distance_to_waters",
+                "volume_overlap_with_protein",
+                "volume_overlap_with_organic_cofactors",
+                "volume_overlap_with_inorganic_cofactors",
+                "volume_overlap_with_waters"
+              ]
+            },
+            {
+              "failed_checks": [],
+              "passed": true,
+              "passed_checks": [
+                "mol_pred_loaded",
+                "mol_cond_loaded",
+                "sanitization",
+                "inchi_convertible",
+                "all_atoms_connected",
+                "no_radicals",
+                "bond_lengths",
+                "bond_angles",
+                "internal_steric_clash",
+                "aromatic_ring_flatness",
+                "non-aromatic_ring_non-flatness",
+                "double_bond_flatness",
+                "internal_energy",
+                "protein-ligand_maximum_distance",
+                "minimum_distance_to_protein",
+                "minimum_distance_to_organic_cofactors",
+                "minimum_distance_to_inorganic_cofactors",
+                "minimum_distance_to_waters",
+                "volume_overlap_with_protein",
+                "volume_overlap_with_organic_cofactors",
+                "volume_overlap_with_inorganic_cofactors",
+                "volume_overlap_with_waters"
+              ]
+            },
+            {
+              "failed_checks": [],
+              "passed": true,
+              "passed_checks": [
+                "mol_pred_loaded",
+                "mol_cond_loaded",
+                "sanitization",
+                "inchi_convertible",
+                "all_atoms_connected",
+                "no_radicals",
+                "bond_lengths",
+                "bond_angles",
+                "internal_steric_clash",
+                "aromatic_ring_flatness",
+                "non-aromatic_ring_non-flatness",
+                "double_bond_flatness",
+                "internal_energy",
+                "protein-ligand_maximum_distance",
+                "minimum_distance_to_protein",
+                "minimum_distance_to_organic_cofactors",
+                "minimum_distance_to_inorganic_cofactors",
+                "minimum_distance_to_waters",
+                "volume_overlap_with_protein",
+                "volume_overlap_with_organic_cofactors",
+                "volume_overlap_with_inorganic_cofactors",
+                "volume_overlap_with_waters"
+              ]
+            }
+          ],
+          "receptor": "inputs/79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb/pocket_pep5.pdb"
+        },
+        "benzoic": {
+          "all_passed": true,
+          "config": "dock",
+          "posebusters_version": "0.6.5",
+          "poses": [
+            {
+              "failed_checks": [],
+              "passed": true,
+              "passed_checks": [
+                "mol_pred_loaded",
+                "mol_cond_loaded",
+                "sanitization",
+                "inchi_convertible",
+                "all_atoms_connected",
+                "no_radicals",
+                "bond_lengths",
+                "bond_angles",
+                "internal_steric_clash",
+                "aromatic_ring_flatness",
+                "non-aromatic_ring_non-flatness",
+                "double_bond_flatness",
+                "internal_energy",
+                "protein-ligand_maximum_distance",
+                "minimum_distance_to_protein",
+                "minimum_distance_to_organic_cofactors",
+                "minimum_distance_to_inorganic_cofactors",
+                "minimum_distance_to_waters",
+                "volume_overlap_with_protein",
+                "volume_overlap_with_organic_cofactors",
+                "volume_overlap_with_inorganic_cofactors",
+                "volume_overlap_with_waters"
+              ]
+            },
+            {
+              "failed_checks": [],
+              "passed": true,
+              "passed_checks": [
+                "mol_pred_loaded",
+                "mol_cond_loaded",
+                "sanitization",
+                "inchi_convertible",
+                "all_atoms_connected",
+                "no_radicals",
+                "bond_lengths",
+                "bond_angles",
+                "internal_steric_clash",
+                "aromatic_ring_flatness",
+                "non-aromatic_ring_non-flatness",
+                "double_bond_flatness",
+                "internal_energy",
+                "protein-ligand_maximum_distance",
+                "minimum_distance_to_protein",
+                "minimum_distance_to_organic_cofactors",
+                "minimum_distance_to_inorganic_cofactors",
+                "minimum_distance_to_waters",
+                "volume_overlap_with_protein",
+                "volume_overlap_with_organic_cofactors",
+                "volume_overlap_with_inorganic_cofactors",
+                "volume_overlap_with_waters"
+              ]
+            },
+            {
+              "failed_checks": [],
+              "passed": true,
+              "passed_checks": [
+                "mol_pred_loaded",
+                "mol_cond_loaded",
+                "sanitization",
+                "inchi_convertible",
+                "all_atoms_connected",
+                "no_radicals",
+                "bond_lengths",
+                "bond_angles",
+                "internal_steric_clash",
+                "aromatic_ring_flatness",
+                "non-aromatic_ring_non-flatness",
+                "double_bond_flatness",
+                "internal_energy",
+                "protein-ligand_maximum_distance",
+                "minimum_distance_to_protein",
+                "minimum_distance_to_organic_cofactors",
+                "minimum_distance_to_inorganic_cofactors",
+                "minimum_distance_to_waters",
+                "volume_overlap_with_protein",
+                "volume_overlap_with_organic_cofactors",
+                "volume_overlap_with_inorganic_cofactors",
+                "volume_overlap_with_waters"
+              ]
+            }
+          ],
+          "receptor": "inputs/79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb/pocket_pep5.pdb"
+        }
+      },
+      "strain_kcal": {
+        "4-Cl": [
+          2.6915154693170162,
+          5.7921577885876605,
+          2.2907133525823653
+        ],
+        "4-F": [
+          2.7503358765520733,
+          5.851933955202348,
+          2.3480611698873606
+        ],
+        "benzoic": [
+          2.6766729796801734,
+          5.776338950234942,
+          2.2764757276090393
+        ]
+      }
+    },
+    "paired_ddE": {
+      "4-Cl": {
+        "mean": -1.1481929024139819,
+        "n": 3,
+        "per_pose": [
+          -1.4369562598483734,
+          -2.9691969664155637,
+          0.9615745190219918
+        ],
+        "sem": 1.143864695543115
+      },
+      "4-F": {
+        "mean": 0.1641733088379101,
+        "n": 3,
+        "per_pose": [
+          0.4588922752561251,
+          0.22496858720455792,
+          -0.19134093594695273
+        ],
+        "sem": 0.19015156817797152
+      }
+    },
+    "per_pose": {
+      "4-Cl": {
+        "E_d3": [
+          -10.847435774419061,
+          -10.817574581076459,
+          -10.851846115136254
+        ],
+        "E_gfn2": [
+          -18967.11036848122,
+          -18964.336891350988,
+          -18963.16948939021
+        ],
+        "E_mmff": [
+          12.84240647642056,
+          15.94304879555321,
+          12.44160435960833
+        ],
+        "E_mmff_relaxed": [
+          10.150891007103544,
+          10.15089100696555,
+          10.150891007025965
+        ],
+        "dE_int": [
+          -8.629063646804019,
+          -4.647331332373356,
+          1.1514106878969952
+        ]
+      },
+      "4-F": {
+        "E_d3": [
+          -9.706389203652638,
+          -9.676509000053567,
+          -9.710724107231437
+        ],
+        "E_gfn2": [
+          -19078.249952750943,
+          -19075.66785089862,
+          -19074.382619868684
+        ],
+        "E_mmff": [
+          11.537423958192736,
+          14.6390220368366,
+          11.135149251448595
+        ],
+        "E_mmff_relaxed": [
+          8.787088081640663,
+          8.787088081634252,
+          8.787088081561235
+        ],
+        "dE_int": [
+          -6.73321511169952,
+          -1.4531657787532344,
+          -0.001504767071949277
+        ]
+      },
+      "benzoic": {
+        "E_d3": [
+          -9.601035907960563,
+          -9.571143697388964,
+          -9.605380170268855
+        ],
+        "E_gfn2": [
+          -16422.950067568774,
+          -16419.020264618626,
+          -16422.030694356377
+        ],
+        "E_mmff": [
+          14.129262174490231,
+          17.228928145283923,
+          13.729064922433732
+        ],
+        "E_mmff_relaxed": [
+          11.452589194810058,
+          11.452589195048981,
+          11.452589194824693
+        ],
+        "dE_int": [
+          -7.192107386955645,
+          -1.6781343659577923,
+          0.18983616887500346
+        ],
+        "dock_score": [
+          -2.993,
+          -2.696,
+          -2.383
+        ]
+      }
+    },
+    "pose_maps": {
+      "4-Cl": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          9,
+          8
+        ],
+        [
+          10,
+          9
+        ],
+        [
+          11,
+          10
+        ],
+        [
+          12,
+          11
+        ],
+        [
+          13,
+          13
+        ],
+        [
+          14,
+          14
+        ]
+      ],
+      "4-F": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          9,
+          8
+        ],
+        [
+          10,
+          9
+        ],
+        [
+          11,
+          10
+        ],
+        [
+          12,
+          11
+        ],
+        [
+          13,
+          13
+        ],
+        [
+          14,
+          14
+        ]
+      ]
+    },
+    "poses": {
+      "4-Cl": {
+        "file": "poses/4-Cl.sdf",
+        "n_poses": 3,
+        "sha256": "e0bdb04e638ba7ebab52d2b52d914a90a846c6bf94c3d607934f6539f8a4c1a5"
+      },
+      "4-F": {
+        "file": "poses/4-F.sdf",
+        "n_poses": 3,
+        "sha256": "ab83f8f651a53e0793eb304bc26e1ac9b51b8f23405017cea03e094a0179013e"
+      },
+      "benzoic": {
+        "file": "poses/benzoic.sdf",
+        "n_poses": 3,
+        "sha256": "e4a21934ef53500578a38ea80714f53968597da0900e2e3684b99e6ec6270df8"
+      }
+    },
+    "receptor": {
+      "file": "inputs/79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb/pocket_pep5.pdb",
+      "sha256": "79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb"
+    },
+    "stages": [
+      {
+        "candidates_in": 1,
+        "candidates_out": 1,
+        "kind": "search",
+        "scores": [
+          -2.993,
+          -2.696,
+          -2.383
+        ],
+        "seconds": 2.630576495000014,
+        "stage": "docking",
+        "summary": "docking benzoic: 3 pose(s), best -2.99 kcal/mol"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "pair",
+        "seconds": 0.044042305999937525,
+        "stage": "poses",
+        "summary": "paired poses: 3 per candidate, 3 candidates"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "field",
+        "seconds": 1.1669699610000634,
+        "stage": "pocket",
+        "summary": "pocket pocket_pep5.pdb: 81 point charges"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "gate",
+        "seconds": 0.0006993260000172086,
+        "stage": "field_clash",
+        "summary": "field clash (>= 1 A): all 3 pose(s) clear"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "gate",
+        "posebusters_version": "0.6.5",
+        "seconds": 0.8056254279999848,
+        "stage": "posebusters",
+        "summary": "posebusters (ligand + protein): all 9 pose(s) of 3 candidate(s) pass"
+      },
+      {
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "recorded",
+        "seconds": 0.025932025000088288,
+        "stage": "forcefield",
+        "strain": {
+          "4-Cl": [
+            2.6915154693170162,
+            5.7921577885876605,
+            2.2907133525823653
+          ],
+          "4-F": [
+            2.7503358765520733,
+            5.851933955202348,
+            2.3480611698873606
+          ],
+          "benzoic": [
+            2.6766729796801734,
+            5.776338950234942,
+            2.2764757276090393
+          ]
+        },
+        "summary": "forcefield MMFF94 recorded, no rejection threshold; largest pose strain 5.9 kcal/mol"
+      },
+      {
+        "E_gfn2": {
+          "4-Cl": [
+            -18967.11036848122,
+            -18964.336891350988,
+            -18963.16948939021
+          ],
+          "4-F": [
+            -19078.249952750943,
+            -19075.66785089862,
+            -19074.382619868684
+          ],
+          "benzoic": [
+            -16422.950067568774,
+            -16419.020264618626,
+            -16422.030694356377
+          ]
+        },
+        "candidates_in": 3,
+        "candidates_out": 3,
+        "kind": "recorded",
+        "seconds": 1.9122205200000053,
+        "stage": "xtb",
+        "summary": "xtb GFN2 recorded (a failed xtb run is a stage error; no energy threshold; not a ranker)"
+      }
+    ],
+    "units": {
+      "E_d3": "kcal/mol",
+      "E_gfn2": "kcal/mol",
+      "E_mmff": "kcal/mol",
+      "E_mmff_relaxed": "kcal/mol",
+      "dE_int": "kcal/mol",
+      "dock_score": "kcal/mol"
+    },
+    "unpaired_sem": {
+      "4-Cl": 3.6018790043064177,
+      "4-F": 3.0155934359030976
+    }
+  },
+  "schema_version": 1,
+  "smeltery": {
+    "commit": "8394434dc74fa8edb2db9060c88603c11058b951",
+    "dirty": true,
+    "git_branch": "feat/benzoic-funnel-examples",
+    "git_remote": "https://github.com/mgoldey/smeltery",
+    "provenance": "INFERRED from the local source directory's current git state",
+    "source": "file:///home/claude/smeltery",
+    "version": "0.1.dev1+g88cdbac84"
+  },
+  "smeltery_version": "0.1.dev1+g88cdbac84",
+  "started_utc": "2026-12-24T21:14:36Z",
+  "tiers": [
+    {
+      "exhaustiveness": 4,
+      "name": "docking",
+      "provider": "vina",
+      "provider_settings": {
+        "cpu": 1,
+        "engine": "vina",
+        "exhaustiveness": 4,
+        "n_poses": 3,
+        "scoring": "vina"
+      },
+      "score_unit": "kcal/mol",
+      "seeds": [
+        7
+      ]
+    },
+    {
+      "analogue_poses_given": false,
+      "jitter_ang": 0.5,
+      "jitter_deg": 15.0,
+      "mcs_timeout_s": 10,
+      "min_core_heavy": 3,
+      "n_poses": 6,
+      "name": "paired_poses",
+      "parent_poses_given": true,
+      "relax_unmapped": true,
+      "seed": 20261005
+    },
+    {
+      "max_iters": 2000,
+      "name": "forcefield",
+      "path": "mmff",
+      "rdkit": "2026.09.3",
+      "variant": "MMFF94"
+    },
+    {
+      "engine": "xtb subprocess, threads=1",
+      "field": {
+        "center_ang": null,
+        "cutoff_ang": null,
+        "drop_waters": false,
+        "input": "pocket_pep5.pdb",
+        "input_sha256": "79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb",
+        "n_charges": 81,
+        "n_total": 81,
+        "pdb2pqr_ff": "AMBER",
+        "pdb2pqr_version": "pdb2pqr 3.8.0"
+      },
+      "method": "GFN2-xTB",
+      "name": "gfn2",
+      "point_charge_unit": "bohr",
+      "role": "gate, not ranker",
+      "xtb_path": "/root/.local/bin/xtb",
+      "xtb_version": "6.7.1"
+    },
+    {
+      "basis": "sto-3g",
+      "density_conv": 1e-08,
+      "dispersion": "D3(BJ), reported as E_d3; cancels in dE_int at fixed geometry",
+      "energy_conv": 1e-10,
+      "engine": "ferric",
+      "field": {
+        "center_ang": null,
+        "cutoff_ang": null,
+        "drop_waters": false,
+        "input": "pocket_pep5.pdb",
+        "input_sha256": "79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb",
+        "n_charges": 81,
+        "n_total": 81,
+        "pdb2pqr_ff": "AMBER",
+        "pdb2pqr_version": "pdb2pqr 3.8.0"
+      },
+      "functional": "PBE",
+      "max_iter": null,
+      "memory_budget_gb": 8.0,
+      "method": "KS-DFT PBE + D3(BJ)",
+      "name": "field_dft_interaction",
+      "require_free_gb": null
+    }
+  ]
+}

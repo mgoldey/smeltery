@@ -11,7 +11,16 @@ from smeltery.bench.adapters.prebuilt_source import NOT_INPUTS
 from smeltery.bench.adapters.run_store import FilesystemRunStore
 from smeltery.bench.app import Settings, create_app
 
-NAMES = ["azo-dyes", "benzoic-pbe", "benzoic-rhf", "danuglipron-halogen", "docking", "structure"]
+NAMES = [
+    "azo-dyes",
+    "benzoic-2tier",
+    "benzoic-funnel",
+    "benzoic-pbe",
+    "benzoic-rhf",
+    "danuglipron-halogen",
+    "docking",
+    "structure",
+]
 PREBUILT = Path(__file__).resolve().parents[2] / "src" / "smeltery" / "prebuilt"
 
 
@@ -46,6 +55,8 @@ def test_the_route_lists_every_prebuilt_with_their_three_lines_and_the_example_v
         assert [by[n]["about"], by[n]["needs"], by[n]["teaches"]] == three
     assert {n: by[n]["verdict"]["state"] for n in NAMES} == {
         "azo-dyes": "UNRANKED",  # its own calibration measures a 49 nm floor, so six dyes tie across keep=5
+        "benzoic-2tier": "RESOLVED",
+        "benzoic-funnel": "UNRANKED",  # three docked poses cannot separate two para halogens
         "benzoic-pbe": "RESOLVED",
         "benzoic-rhf": "RESOLVED",
         "danuglipron-halogen": "UNRANKED",  # the record: keep=3 falls inside an unresolved group
@@ -68,7 +79,7 @@ def test_the_route_returns_the_curated_order_not_the_alphabet(client_for):
 
 
 def test_every_prebuilt_is_ranked_and_tiered_deliberately():
-    """A sixth prebuilt must be given a place, not appear silently at the end of the list."""
+    """A new prebuilt must be given a place, not appear silently at the end of the list."""
     from smeltery.bench.adapters.prebuilt_source import names, ordered_names, places
 
     assert set(ordered_names()) == set(names()) == set(places())
@@ -95,7 +106,13 @@ def test_each_tier_has_one_card_and_each_variant_names_its_parent(client_for):
     assert [p["name"] for p in cards] == ["benzoic-rhf", "docking", "danuglipron-halogen"]
     assert [p["tier"] for p in cards] == ["start_here", "teaches_unranked", "real_campaign"]
     variants = {n: p["variant_of"] for n, p in got.items() if p["tier"] == "variant"}
-    assert variants == {"benzoic-pbe": "benzoic-rhf", "structure": "docking", "azo-dyes": "danuglipron-halogen"}
+    assert variants == {
+        "benzoic-pbe": "benzoic-rhf",
+        "benzoic-2tier": "benzoic-rhf",
+        "benzoic-funnel": "docking",
+        "structure": "docking",
+        "azo-dyes": "danuglipron-halogen",
+    }
     assert all(p["variant_of"] is None for p in cards)
     assert set(variants.values()) <= set(got)  # a variant never points at a prebuilt that is not shipped
 

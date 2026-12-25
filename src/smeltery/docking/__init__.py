@@ -24,6 +24,7 @@ from .united_atom import (
     parse_smiles_idx_remark,
     restore_hydrogens,
     smiles_from_pdbqt_remark,
+    template_order,
 )
 from .vina_dock import Receptor, prepare_receptor
 
@@ -51,6 +52,7 @@ __all__ = [
     "pose_to_structure",
     "restore_hydrogens",
     "smiles_from_pdbqt_remark",
+    "template_order",
 ]
 
 
