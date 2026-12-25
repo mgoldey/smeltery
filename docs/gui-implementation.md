@@ -236,8 +236,11 @@ Not owned by a component above, and each a few lines:
 16. A read state for comments. `CommentOut` carries none and the store is keyed by the run's input digest rather
     than by a reader, so "unread" cannot honestly be shown to anyone.
 
-One mislabel found on the way, which is not a gap but a wrong fact: `catalog()['gfn2'].quantity` is `dE_int`,
-while `Gfn2.produces()` is a total energy, `E_gfn2`, and the tier's own code says it is never a ranker.
+A seventeenth was listed here and is wrong: that `catalog()['gfn2'].quantity` reads `dE_int` where GFN2 produces a
+total energy. It did, and the measure-and-rank split had already fixed it before this list was written. On main the
+catalog says `measures = "E_gfn2"`, `ranks_on = None` and `is_delta_g = False`, which is what the tier's own code
+says. The line is kept, struck, rather than quietly deleted, because the list is the sort of thing a reader works
+through and a removed entry reads as an oversight.
 
 ---
 
