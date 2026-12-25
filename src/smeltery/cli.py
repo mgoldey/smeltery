@@ -498,16 +498,34 @@ def _run_excited(cfg: dict, args, explicit_out: bool, config_info: dict | None) 
 
 
 def _enforce_engine_pins(cfg: dict, args) -> None:
-    """Refuse the run when an engine on this machine is not the build the pipeline declares (`[run] require_engines`,
-    `--require-engine`), read from the installed binary or distribution before any work.
+    """Refuse the run when an engine on this machine is not the build the pipeline declares -- `[run] require_engines`
+    for every stage, `require_engine` in a block's own section for that block, or `--require-engine` for this
+    invocation -- read from the installed binary or distribution before any work.
 
     The declaration is only as good as what can be read about the build, so `smeltery.engines.check` reports what it
     read rather than asserting a verdict: a build whose banner names no version is refused as unreadable, not passed
     as matching, and a version pin is reported as what it is -- a pin one rebuild of that version satisfies."""
-    from .config import require_engines
+    from .config import block_engine_pins, require_engines
     from .engines import EnginePinError, enforce
 
     pins = require_engines(cfg)
+    blocks = block_engine_pins(cfg)
+    # A block's own pin wins over the run's for the engine it names, and two blocks that pin one engine to two
+    # builds are refused here rather than at the second stage: one machine has one build installed, so the run
+    # cannot satisfy both and the hour before it fails is wasted.
+    by_engine: dict[str, list[tuple[str, str]]] = {}
+    for section, wants in sorted(blocks.items()):
+        for name, want in sorted(wants.items()):
+            by_engine.setdefault(name, []).append((section, want))
+    for name, claims in by_engine.items():
+        distinct = {want for _, want in claims}
+        if len(distinct) > 1:
+            where = ", ".join(f"[{section}] wants {want}" for section, want in claims)
+            raise ConfigError(
+                f"two blocks pin {name} to different builds, and one machine runs one build: {where}. "
+                f"Pin them to the same build, or run them as two pipelines."
+            )
+        pins[name] = claims[0][1]
     for item in getattr(args, "require_engine", None) or []:
         name, _, want = str(item).partition("=")
         if not want:

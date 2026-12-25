@@ -307,3 +307,52 @@ a.button {
   border-top: 1px solid var(--hairline);
   padding-top: 1rem;
 }
+
+/* The pipeline editor: palette | ladder, with the inspector in the shell's own right-hand column.
+   The ladder is a grid whose rows alternate place, card, place, card; the places are one radio group laid out with
+   `display: contents`, so each radio lands in its own row without the group owning the cards. */
+.editor-cols { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.editor-cols > * { min-width: 0; }
+.editor-actions { margin: 0 0 14px; }
+.palette h2, .ladder-wrap h2 { margin-top: 0; }
+.palette-group { margin: 0 0 18px; }
+.palette-group h3 { font-size: 11px; letter-spacing: 0.02em; color: var(--ink-muted); margin: 0 0 6px; font-weight: 600; text-transform: uppercase; }
+.palette-count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--sunken); color: var(--ink-muted); font-size: 11px; text-align: center; }
+.palette-list { list-style: none; margin: 0; padding: 0; }
+.palette-block { border: 1px solid var(--hairline); border-radius: 4px; background: var(--panel); padding: 8px 10px; margin: 0 0 8px; }
+.palette-block[data-fits="false"] { opacity: 0.82; }
+.palette-pick { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: 0; }
+.palette-pick[aria-pressed="true"] .palette-name { text-decoration: underline; text-decoration-color: var(--accent); }
+.palette-name { font-weight: 600; }
+.palette-badge { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); font-weight: 700; }
+.palette-block .flow { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 10px; margin: 6px 0 0; }
+.palette-block .flow dt { font-size: 11px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.02em; }
+.palette-block .flow dd { margin: 0; font-size: 12.5px; }
+.verdict-line { margin: 8px 0 6px; font-size: 12.5px; }
+.verdict-line[data-fits="true"] { color: var(--ok); }
+.verdict-line[data-fits="false"] { color: var(--ink-muted); }
+.palette-block button.primary { font-size: 12px; padding: 3px 9px; }
+
+.ladder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.ladder-places { display: contents; }
+.ladder-inputs { border: 1px solid var(--hairline); border-radius: 4px; background: var(--sunken); padding: 8px 12px; }
+.ladder-inputs h3 { font-size: 11px; letter-spacing: 0.02em; color: var(--ink-muted); margin: 0 0 4px; font-weight: 600; text-transform: uppercase; }
+.ladder-inputs p { margin: 0 0 2px; }
+.ladder-place { display: flex; gap: 8px; align-items: center; margin: 0; padding: 5px 12px; color: var(--ink-muted); font-size: 12.5px; border-left: 2px dashed var(--hairline); margin-left: 14px; }
+.ladder-place:has(input:checked) { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+.ladder-place input { margin: 0; }
+.block-card { border: 1px solid var(--hairline); border-radius: 4px; background: var(--panel); padding: 8px 12px; }
+.block-card[data-selected] { border-color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
+.block-card[data-role="rank"] { background: var(--sunken); }
+.block-head { display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: 0; }
+.block-name { font-weight: 600; }
+.block-engine { color: var(--ink-muted); }
+.block-task, .block-reuse { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-muted); }
+.conflict { border-left: 3px solid var(--pending); background: var(--ground); padding: 6px 10px; margin: 8px 0 0; }
+.conflict-sentence { margin: 0 0 6px; }
+.conflict-outcome { display: flex; gap: 8px; align-items: start; margin: 0 0 4px; color: var(--ink); font-size: 12.5px; }
+.conflict-outcome input { margin-top: 3px; }
+.conflict-in-force { color: var(--accent); }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin: 0 0 12px; }
+.facts dd { margin: 0; }
+.flow-list { list-style: none; margin: 0 0 12px; padding: 0; }

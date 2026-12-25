@@ -112,3 +112,34 @@ export function useRunDigest(runId: string | undefined) {
   const runs = useQuery({ ...runsQuery(), enabled: runId !== undefined });
   return { digest: runByRef(runs.data, runId)?.digest ?? undefined, runs };
 }
+
+/**
+ * The pipeline editor's two reads. The ladder changes only when the draft does; the palette's verdicts change
+ * every time the chosen place does, so they are separate keys and clicking from place to place refetches only the
+ * palette.
+ */
+export const ladderQuery = (toml: string, baseline: string | null, from: "last run" | "kept config") =>
+  queryOptions({
+    queryKey: ["ladder", toml, baseline, from],
+    queryFn: () =>
+      unwrap(
+        api.POST("/api/pipelines/ladder", { body: { toml, baseline_toml: baseline, baseline_from: from } }),
+      ),
+    retry: false,
+  });
+
+/** `at` is the chosen insertion point's id; null means none is chosen, and every verdict comes back null. */
+export const paletteQuery = (toml: string, at: string | null) =>
+  queryOptions({
+    queryKey: ["palette", toml, at],
+    queryFn: () => unwrap(api.POST("/api/pipelines/palette", { body: { toml, at } })),
+    retry: false,
+  });
+
+/** The config file a run was executed from, as text: the editor's baseline for what reuse it projects. */
+export const runConfigQuery = (runId: string | null) =>
+  queryOptions({
+    queryKey: ["run-config", runId],
+    queryFn: () => unwrap(api.GET("/api/runs/{run_id}/config", { params: { path: { run_id: runId ?? "" } } })),
+    retry: false,
+  });

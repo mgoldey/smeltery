@@ -20,7 +20,7 @@ from typing import cast
 import numpy as np
 from rdkit import Chem
 
-from .config import ConfigError, StageError, gate_keys
+from .config import ConfigError, StageError, _without_pin, gate_keys
 from .cost import available_memory_gb
 from .decisions import DecisionSet
 from .funnel import DEFAULT_MIN_PAIRS, cut, paired_delta, tier_floor, unpaired_delta
@@ -661,7 +661,8 @@ def _hook_inputs(cfg: dict, extra: dict) -> None:
     for spec in registry().values():
         if spec.hook is None or spec.section is None or not active(spec, cfg):
             continue
-        section = json.loads(json.dumps(cfg.get(spec.section, {}), sort_keys=True, default=str))
+        raw = _without_pin(cfg.get(spec.section, {}))  # the engine pin is not a knob: it must not move the digest
+        section = json.loads(json.dumps(raw, sort_keys=True, default=str))
         for k in spec.file_knobs:
             v = section.get(k)
             if isinstance(v, str) and _resolve(cfg, v).is_file():
@@ -741,7 +742,7 @@ def build_plan(cfg: dict, out_dir: Path | None = None, fetch=None) -> Plan:
         poses = cast(CandidatePoses, placers[0].hook).candidate_poses(cfg, cands, parent, ctx)
         _stage(placers[0].key, lambda: poses.run(cands, {"parent": parent}))
     else:
-        poses = PairedPoses(parent_poses_given=docked, **cfg.get("poses", {}))
+        poses = PairedPoses(parent_poses_given=docked, **_without_pin(cfg.get("poses", {})))
         _stage("poses", lambda: poses.run(cands, {"parent": parent}))
     counts = {len(c.poses) for c in cands}
     if len(counts) != 1 or counts == {0}:
@@ -796,8 +797,8 @@ def measurement_tier(cfg: dict) -> FieldInteraction | FieldDftInteraction:
     if hooks:  # validate_config allows at most one measurement section
         return cast(Measure, hooks[0].hook).tier(cfg)
     if "field_dft_interaction" in cfg:
-        return FieldDftInteraction(**cfg["field_dft_interaction"])
-    return FieldInteraction(**cfg.get("field_interaction", {}))
+        return FieldDftInteraction(**_without_pin(cfg["field_dft_interaction"]))
+    return FieldInteraction(**_without_pin(cfg.get("field_interaction", {})))
 
 
 def funnel_counts(plan: Plan, res=None) -> list[dict]:

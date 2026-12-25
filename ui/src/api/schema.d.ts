@@ -335,6 +335,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pipelines/ladder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pipeline Ladder
+         * @description The run's stages top to bottom: the frozen inputs, each block with its identity, wiring, knobs and any
+         *     constraint conflict, the named places between them, and what the baseline projects for reuse.
+         */
+        post: operations["pipeline_ladder_api_pipelines_ladder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipelines/ligands": {
         parameters: {
             query?: never;
@@ -392,6 +413,28 @@ export interface paths {
          *     Rows RDKit cannot read, and names or molecules already present, are returned as `rejected` with the reason.
          */
         post: operations["ligands_import_api_pipelines_ligands_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipelines/palette": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pipeline Palette
+         * @description The blocks on offer, grouped by the step they belong to, each with what it takes and gives in words and a
+         *     verdict about the chosen place. With no place chosen every verdict is null: the screen asks for a place first,
+         *     rather than showing a judgement that is about nothing.
+         */
+        post: operations["pipeline_palette_api_pipelines_palette_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1640,6 +1683,120 @@ export interface components {
             /** Parent */
             parent: string;
         };
+        /** BlockConflict */
+        BlockConflict: {
+            /** Block */
+            block: string;
+            /** Outcomes */
+            outcomes: components["schemas"]["BlockOutcome"][];
+            /** Sentence */
+            sentence: string;
+            /**
+             * With Block
+             * @description the upstream block whose constraint handling this one conflicts with
+             */
+            with_block: string;
+        };
+        /** BlockFlow */
+        BlockFlow: {
+            /**
+             * Block
+             * @description the block at the other end; null for the pipeline's own inputs
+             */
+            block: string | null;
+            /**
+             * Text
+             * @description what moves, in words
+             */
+            text: string;
+        };
+        /** BlockIdentity */
+        BlockIdentity: {
+            /** Engine */
+            engine: string;
+            /**
+             * Task
+             * @description what this block asks the engine for
+             */
+            task: string;
+            /**
+             * Version
+             * @description the installed build; null when this machine cannot be asked
+             */
+            version: string | null;
+            /**
+             * Version Basis
+             * @description how that version was read, or why there is none
+             */
+            version_basis: string;
+        };
+        /**
+         * BlockOutcome
+         * @description One real outcome of a constraint conflict, and the knob edit that puts it in force (apply it with
+         *     `POST /api/pipelines/edit`, op `set`).
+         */
+        BlockOutcome: {
+            /** Id */
+            id: string;
+            /** In Force */
+            in_force: boolean;
+            /** Method */
+            method: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Text */
+            text: string;
+        };
+        /** BlockParam */
+        BlockParam: {
+            /**
+             * Accepts
+             * @description what this knob takes, in words: its bound
+             */
+            accepts: string;
+            /**
+             * Choices
+             * @default []
+             */
+            choices: unknown[];
+            /** Default */
+            default: unknown;
+            /** Help */
+            help: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Optional */
+            optional: boolean;
+            /** Required */
+            required: boolean;
+            /** Value */
+            value: unknown;
+        };
+        /** BlockReuse */
+        BlockReuse: {
+            /**
+             * Basis
+             * @description why, in the words to print beside it; never a reading of a live run
+             */
+            basis: string;
+            /** From Baseline */
+            from_baseline: boolean;
+        };
+        /**
+         * BlockVerdict
+         * @description Whether a block fits the CHOSEN place. Its text names the place, because a block is not valid or invalid on
+         *     its own: it fits a place, or it does not, for a reason about that place.
+         */
+        BlockVerdict: {
+            /** Fits */
+            fits: boolean;
+            /** Text */
+            text: string;
+        };
         /** BulkDecisionIn */
         BulkDecisionIn: {
             /** Candidates */
@@ -2310,6 +2467,30 @@ export interface components {
              */
             size: number;
         };
+        /**
+         * InsertionPoint
+         * @description A named place in the ladder: the gap between two neighbouring stages. The user chooses one; it is `chosen`,
+         *     never `selected` -- a block is what gets selected.
+         */
+        InsertionPoint: {
+            /**
+             * After
+             * @description the stage above it; null just under the frozen inputs row
+             */
+            after: string | null;
+            /**
+             * Before
+             * @description the stage below it; null at the bottom of the ladder
+             */
+            before: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Name
+             * @description where it sits, e.g. "after Pocket field, before MMFF94 energy and strain"
+             */
+            name: string;
+        };
         /** Issue */
         Issue: {
             /**
@@ -2321,6 +2502,90 @@ export interface components {
             message: string;
             /** Stage */
             stage: string | null;
+        };
+        /** LadderBlock */
+        LadderBlock: {
+            /**
+             * Candidates In
+             * @description analogues reaching this stage, from the config's candidate list
+             */
+            candidates_in: number | null;
+            /**
+             * Candidates Out
+             * @description analogues leaving it; null for a stage that changes no count, and for a cut whose keep is unset or is not a number (an error Pipeline.check() reports rather than a count this row invents)
+             */
+            candidates_out: number | null;
+            conflict: components["schemas"]["BlockConflict"] | null;
+            identity: components["schemas"]["BlockIdentity"];
+            /**
+             * Implicit
+             * @description always runs; it is shown, not placed
+             */
+            implicit: boolean;
+            /** Issues */
+            issues: components["schemas"]["Issue"][];
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Params */
+            params: components["schemas"]["BlockParam"][];
+            /** Phase */
+            phase: string;
+            /** Read By */
+            read_by: components["schemas"]["BlockFlow"][];
+            /** Reads */
+            reads: components["schemas"]["BlockFlow"][];
+            reuse: components["schemas"]["BlockReuse"];
+            /** Role */
+            role: string;
+            /** Summary */
+            summary: string;
+        };
+        /**
+         * LadderInputs
+         * @description The frozen top row: what the pipeline starts from, which no block places.
+         */
+        LadderInputs: {
+            /** Campaign */
+            campaign: string;
+            /** Candidates */
+            candidates: {
+                [key: string]: string;
+            };
+            /** Parent */
+            parent: string;
+        };
+        /** LadderOut */
+        LadderOut: {
+            /** Blocks */
+            blocks: components["schemas"]["LadderBlock"][];
+            inputs: components["schemas"]["LadderInputs"];
+            /**
+             * Pipeline Issues
+             * @description issues about no one block
+             */
+            pipeline_issues: components["schemas"]["Issue"][];
+            /** Places */
+            places: components["schemas"]["InsertionPoint"][];
+            reuse: components["schemas"]["ReuseProjection"];
+        };
+        /** LadderRequest */
+        LadderRequest: {
+            /**
+             * Baseline From
+             * @description what the baseline is; the screen prints it beside every count from it
+             * @default last run
+             * @enum {string}
+             */
+            baseline_from: "last run" | "kept config";
+            /**
+             * Baseline Toml
+             * @description the config to project reuse against: the last run's, or the kept one
+             */
+            baseline_toml?: string | null;
+            /** Toml */
+            toml: string;
         };
         /** LigandCheck */
         LigandCheck: {
@@ -2847,6 +3112,56 @@ export interface components {
              */
             run: string;
         };
+        /** PaletteBlock */
+        PaletteBlock: {
+            /**
+             * Gives
+             * @description what it gives, in words
+             */
+            gives: string[];
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Placed */
+            placed: boolean;
+            /** Summary */
+            summary: string;
+            /**
+             * Takes
+             * @description what it takes, in words
+             */
+            takes: string[];
+            /** @description null when no place is chosen: a verdict never floats */
+            verdict: components["schemas"]["BlockVerdict"] | null;
+        };
+        /** PaletteGroup */
+        PaletteGroup: {
+            /** Blocks */
+            blocks: components["schemas"]["PaletteBlock"][];
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** PaletteOut */
+        PaletteOut: {
+            chosen: components["schemas"]["InsertionPoint"] | null;
+            /** Groups */
+            groups: components["schemas"]["PaletteGroup"][];
+        };
+        /** PaletteRequest */
+        PaletteRequest: {
+            /**
+             * At
+             * @description the id of the chosen insertion point; null for none chosen
+             */
+            at?: string | null;
+            /** Toml */
+            toml: string;
+        };
         /** ParamOut */
         ParamOut: {
             /**
@@ -3162,6 +3477,23 @@ export interface components {
              * @description the run directory, relative to ROOT when not absolute
              */
             out: string;
+        };
+        /** ReuseProjection */
+        ReuseProjection: {
+            /** Basis */
+            basis: string;
+            /**
+             * Blocks
+             * @description stages a run would start from the baseline's result for
+             */
+            blocks: number;
+            /**
+             * Label
+             * @description what the baseline is, for the screen to print, e.g. "last run"
+             */
+            label: string;
+            /** Of */
+            of: number;
         };
         /** Root */
         Root: {
@@ -4673,6 +5005,57 @@ export interface operations {
             };
         };
     };
+    pipeline_ladder_api_pipelines_ladder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LadderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadderOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     ligands_check_api_pipelines_ligands_post: {
         parameters: {
             query?: never;
@@ -4808,6 +5191,57 @@ export interface operations {
             };
             /** @description Request Entity Too Large */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pipeline_palette_api_pipelines_palette_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaletteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaletteOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

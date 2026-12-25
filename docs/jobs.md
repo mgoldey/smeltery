@@ -234,6 +234,20 @@ it is not that build. It sits in `[run]`, so it never moves `input_digest`. A ve
 that version, which is what `sha256:` is for; a build whose `--version` names no version is refused as unreadable
 rather than passed, and an engine that is absent is told apart from one that answers nothing.
 
+**A block's own build.** A pin in `[run]` covers every stage that drives that engine, which is what a whole-run
+upgrade wants. A funnel does not upgrade as a whole: MMFF, Vina, xtb and ferric move on their own schedules, and a
+fork that changes one stage's engine should not discard the cached work of every other stage. So a block may pin its
+own build in its own section -- `[field_interaction] require_engine = "0.1.0rc15"`, or a table
+(`require_engine = { xtb = "6.7.1" }`) where a stage drives more than one engine. A block's pin wins over the run's
+for the engine it names and leaves the run's other pins alone, and naming an engine the block does not drive is
+refused rather than ignored, because a pin nothing enforces reads as protection and is none.
+
+Two blocks that pin one engine to two builds are refused before any work: one machine has one build installed, so
+the run cannot satisfy both, and finding that out at the second of the two stages wastes everything before it.
+
+Like the run's, a block's pin never moves `input_digest`. It is not a knob of the tier: it is taken out of the
+section before the tier is built and before a hook-bearing method's section goes into the inputs.
+
 **Seeing the store.** `smeltery cache status | adopt | prune | drop` reads a store (`--store DIR`, or
 `SMELTERY_STAGE_CACHE`): what it holds by stage and outcome, how much of it is keyed by the code that ran, and this
 install's engine builds.
