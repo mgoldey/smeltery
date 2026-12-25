@@ -13,6 +13,9 @@ const Compare = lazy(() =>
 const Methods = lazy(() =>
   import("./pages/Methods").then((m) => ({ default: m.Methods })),
 );
+const PipelineEditor = lazy(() =>
+  import("./pages/PipelineEditor").then((m) => ({ default: m.PipelineEditor })),
+);
 const Notebook = lazy(() =>
   import("./pages/Notebook").then((m) => ({ default: m.Notebook })),
 );
@@ -65,6 +68,16 @@ export function App() {
             element={
               <NeedsWrite what="Pipeline editor">
                 <Workspace />
+              </NeedsWrite>
+            }
+          />
+          {/* The editor screen: the palette, the ladder of named places and the inspector. The step workspace at
+              /pipelines/:name stays as it is; this is the same draft seen as blocks filling the fixed funnel. */}
+          <Route
+            path="/pipelines/:name/editor"
+            element={
+              <NeedsWrite what="Pipeline editor">
+                <PipelineEditor />
               </NeedsWrite>
             }
           />

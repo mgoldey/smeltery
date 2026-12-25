@@ -18,6 +18,7 @@ export function routes(): string[] {
     "/compare",
     "/methods",
     `/pipelines/${PIPELINE}`,
+    `/pipelines/${PIPELINE}/editor`,
     `/report/${IDX.a_resolved}`,
     `/report/${IDX.c_incomplete}`,
     "/no/such/page",

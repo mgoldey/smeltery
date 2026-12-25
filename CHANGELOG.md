@@ -93,6 +93,19 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   shared-motion ΔΔE can never share a digest with a core-copied one; the two are different quantities. New tier
   `given_poses` (`docs/tiers/given_poses.md`), new `candidate_poses` hook slot, and `[structure]` beside such a hook
   now supplies only the field and receptor instead of docking the parent.
+- **Bench's pipeline editor: blocks filling the funnel's named places.** `/pipelines/<name>/editor` shows the
+  palette, the ladder and the inspector side by side. The funnel's phases are fixed in code, so there are no wires:
+  the ladder is the frozen inputs row, one card per stage the run executes (the implicit electron-parity gate
+  included) and the cut, with a radio group of named places between them ("after Pocket field, before MMFF94 energy
+  and strain"). Choosing a place is what makes the palette's verdicts mean anything: each block then says either that
+  it fits that place or why it does not, naming the place every time. A block reads what it takes and gives in
+  words rather than artefact keys, and the inspector names the engine, the build of it installed here, what the
+  block asks that engine for, what reads it, what each knob accepts and what reuse an earlier config projects --
+  labelled with which config that was, so no count reads as a measurement of the run in front of you. Where MMFF94
+  strain is measured over a core that paired poses pinned, the card states it in one sentence and offers the two
+  outcomes `[poses] relax_unmapped` actually has, with the one in force marked. `POST /api/pipelines/ladder` and
+  `/api/pipelines/palette` serve it (`smeltery.gui.blocks`); the step workspace at `/pipelines/<name>` is unchanged
+  and links to it.
 
 ### Changed
 - `docs/tiers/paired_poses.md` records a constraint that was undocumented: when the parent is **docked**, prefer the
