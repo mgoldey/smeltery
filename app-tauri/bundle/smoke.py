@@ -134,7 +134,7 @@ def first_start(exe: Path, root: Path, shots: Path) -> None:
     time.sleep(1.5)
     app.shot("1-starting")
     url = app.url()
-    print(f"  server up {time.monotonic() - began:.1f} s after opening")
+    print(f"  server up {time.monotonic() - began:.1f} s after opening", flush=True)
     runs = api(url, "api/runs")
     assert len(runs) >= 6, f"expected the example runs, got {len(runs)}"
     print(f"  {len(runs)} finished example runs")

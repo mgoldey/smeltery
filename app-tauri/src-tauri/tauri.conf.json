@@ -38,7 +38,6 @@
     },
     "category": "Education",
     "shortDescription": "Rank a lead and its analogues, and know when you cannot",
-    "licenseFile": "../../LICENSE-MIT",
     "homepage": "https://github.com/mgoldey/smeltery"
   },
   "mainBinaryName": "smeltery-app"

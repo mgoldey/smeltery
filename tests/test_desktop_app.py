@@ -106,3 +106,9 @@ def test_the_server_stops_when_the_app_goes_away(tmp_path):
         if p.poll() is None:
             p.kill()
             p.wait()
+
+
+def test_the_installers_ask_nobody_to_accept_a_licence():
+    """MIT needs no agreement. With `licenseFile` set, the Mac disk image will not open until one is given."""
+    conf = json.loads((ROOT / "app-tauri" / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
+    assert "licenseFile" not in conf["bundle"]
