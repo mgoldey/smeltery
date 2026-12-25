@@ -367,7 +367,7 @@ class SubprocessTaskQueue:
                 (utc(), reason),
             )
         groups = [pid for _, status, pid, start in rows if status == "running" and pid and same_process(pid, start)]
-        for pgid in groups:  # ask them all first, so the grace periods overlap instead of adding up
+        for pgid in groups if hasattr(os, "killpg") else ():  # ask them all first, so the grace periods overlap
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(pgid, signal.SIGTERM)
         for pgid in groups:

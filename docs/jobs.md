@@ -186,18 +186,57 @@ recomputes the rest. The full design is in `smeltery.reuse`'s docstring; in shor
 | the cut | no: recomputed | arithmetic on the measurement, cheaper than a lookup; digested |
 | an analysis | yes, unless it builds fields with an outside program | `[charge_sensitivity]` runs pdb2pqr, whose build smeltery cannot verify |
 
-**Digest.** A stage's key is the sha256 of its name, its upstream (the measurement: the digest of every candidate's
-exact poses, the per-pose values recorded so far, the point charges and their provenance; an analysis: everything it
-can read, the record's inputs, tiers and results so far, with timings and file paths dropped), its settings (the
-tier's `settings()`, or the analysis's section), and the code identity: a sha256 of smeltery's own source files,
-Python and numpy versions, and ferric's build. Changing one setting therefore invalidates exactly that stage and every
-stage after it.
+**Digest: a block's identity.** A stage's key is the sha256 of its name, its upstream (the measurement: the digest of
+every candidate's exact poses, the per-pose values recorded so far, the point charges and their provenance; an
+analysis: everything it can read, the record's inputs, tiers and results so far, with timings and file paths dropped),
+its settings (the tier's `settings()`, or the analysis's section), **the engines it declares it drives, each by what
+names its build, and the task it asks them for**, plus Python, numpy, RDKit and ferric's build. Changing one setting
+therefore invalidates exactly that stage and every stage after it.
+
+* **Engines.** A tier declares `engines` (names in `smeltery.engines.ENGINES`) and a `task`
+  (`smeltery.engines.TASKS`). A binary engine is keyed by the **sha256 of its file**, not by the version string it
+  prints: `xtb 6.7.1` from conda, from apt and from source are three programs under one string, and the string pins
+  none of them. The hash does not cover the shared libraries the binary loads or its parameter files, and the
+  provenance sentence says so. A Python engine is keyed by `record.package_identity`'s ladder, the same one ferric
+  goes through. `smeltery cache status` prints each build.
+* **Task.** A single point, a geometry optimization and a frequency are different blocks of one engine, not one block
+  with a hidden switch, so they key apart. An excited-state molecule's geometry optimization and its spectrum are one
+  engine on one molecule and were told apart only by the stage name a caller passed.
+* **Not smeltery's own source.** The key carries `code: TRACED` and the entry keeps the sha256 of the smeltery files
+  the stage actually ran, and the modules those import by name (`smeltery.code_trace`); an entry is served only while
+  those bytes are unchanged. Before this the key hashed every `.py` of the package -- 239 files, `bench/` and `gui/`
+  among them -- so a release that changed only a Bench view emptied every user's store.
 
 **What counts as identical.** Conservative: stages are reused or stored only when ferric's identity is VERIFIED
-(`ferric.__build__`, a git install, or an index release) and clean. A dirty ferric build, or one only inferred from a
-checkout, is never reused and never stored (the record says why: `results.reuse.why_not`). Different ferric builds
-never share a stage. smeltery is identified by the bytes of its source, so an edited checkout is reusable exactly
-when its source is byte-identical.
+(`ferric.__build__`, a git install, or an index release) and clean, **and the same question answers for every engine
+the stage declares**. A dirty ferric build, or one only inferred from a checkout, is never reused and never stored
+(the record says why: `results.reuse.why_not`, and per stage `why`). A declared engine that is not installed, whose
+file cannot be read, or whose distribution is only inferred (a conda rebuild) refuses reuse for the stages that
+declare it, and only for those: a stage driving ferric alone is unaffected by an unverifiable xtb. Different builds
+never share a stage.
+
+**What is not a measurement is not served.** An entry carries an outcome class. A leg that did not converge and one
+the clock ended are stored, reported by `smeltery cache status` and by the record, and recomputed rather than handed
+to every later run; within one run the remedy ladder still replays them from `OUT/calcs.partial.jsonl`.
+`smeltery cache prune` deletes them.
+
+**Carrying a store across this change.** An entry made under the old whole-package key is adopted, with no
+recomputation, when its stored identity is exactly this process's -- `smeltery_source_sha256` included, which says the
+package on disk now is the package that computed it. It is then stored under its new key with the whole-package
+manifest as its code: reusable while nothing in smeltery changes, exactly as strong as the entry it came from and no
+stronger, because nothing can say which files an untraced entry read. It happens on a lookup, and in bulk with
+`smeltery cache adopt`. A store whose smeltery has ALREADY changed cannot be adopted -- the old bytes are gone, and
+inventing a manifest would serve a stale result -- and `adopt` reports those entries as skipped with that reason.
+
+**Declaring the build a pipeline needs.** `[run] require_engines = { xtb = "6.7.1" }` (or
+`smeltery run --require-engine xtb=sha256:<hex>`) reads the installed engine and refuses the run before any work when
+it is not that build. It sits in `[run]`, so it never moves `input_digest`. A version pin cannot refuse a rebuild of
+that version, which is what `sha256:` is for; a build whose `--version` names no version is refused as unreadable
+rather than passed, and an engine that is absent is told apart from one that answers nothing.
+
+**Seeing the store.** `smeltery cache status | adopt | prune | drop` reads a store (`--store DIR`, or
+`SMELTERY_STAGE_CACHE`): what it holds by stage and outcome, how much of it is keyed by the code that ran, and this
+install's engine builds.
 
 **The store** is per workspace and content-addressed, `ROOT/.smeltery/stages/<k[:2]>/<k>.json`, rather than a search
 of earlier run directories: those live anywhere, can be moved, edited or deleted, and keep no per-stage output in a
@@ -226,8 +265,10 @@ its unfinished SCFs on a rerun into the same OUT; a resubmission after the measu
 a measurement interrupted in one run directory was lost to a resubmission into another. On a stage miss each SCF leg
 is now looked up on its own key: the sha256 of the molecule exactly as ferric reads it (the xyz text, comment line
 included, and the net charge), a field leg's point charges (a vacuum leg has none, so it is shared across pockets),
-the rung, the tier's settings (without the field's provenance: the charges themselves are keyed), and the same code
-identity and refusal as a stage. Same key, same SCF: it is not run. Legs live in the stage store's `scf/` directory,
+the rung, the tier's settings (without the field's provenance: the charges themselves are keyed), and the same
+engines, task, identity and refusal as a stage (its code manifest is the measurement's own open trace: everything that
+ran before a leg finished is a superset of what that leg depended on, and nothing that ran after it can have
+influenced it). Same key, same SCF: it is not run. Legs live in the stage store's `scf/` directory,
 in the same entry format, written the moment each SCF finishes, so a killed job's finished SCFs are reused by the
 resubmission into a new run directory. Order: the run's own checkpoint, then the leg store, then ferric. The record
 says what was reused and from where in `results.reuse.scf` (`ext.smeltery.reuse.scf`): `computed`, `stored`,

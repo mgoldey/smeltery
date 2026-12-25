@@ -32,11 +32,17 @@ def append_row(out: str | Path, row: dict, name: str = CALCS) -> None:
     line = json.dumps(row) + "\n"
     p = calcs_path(out, name)
     with _LOG_LOCK:
-        fd = os.open(p, os.O_RDWR | os.O_APPEND | os.O_CREAT, 0o644)
+        fd = os.open(p, os.O_RDWR | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o644)
         try:
             size = os.fstat(fd).st_size
-            if size and os.pread(fd, 1, size - 1) != b"\n":
-                line = "\n" + line
+            if size:
+                if hasattr(os, "pread"):
+                    last = os.pread(fd, 1, size - 1)
+                else:  # Windows; O_APPEND still writes at the end
+                    os.lseek(fd, size - 1, os.SEEK_SET)
+                    last = os.read(fd, 1)
+                if last != b"\n":
+                    line = "\n" + line
             os.write(fd, line.encode())
             os.fsync(fd)
         finally:

@@ -86,7 +86,7 @@ import sys
 import uuid
 from pathlib import Path
 
-from . import code_trace, liveness
+from . import code_trace, engines, liveness
 from .record import utc_now
 
 SCHEMA = "smeltery.stage/1"
@@ -171,12 +171,68 @@ def base_identity() -> dict:
     return ident
 
 
-#: Marks an item key whose smeltery code is checked against the entry's traced manifest, not hashed into the key.
+#: Marks a key whose smeltery code is checked against the entry's traced manifest, not hashed into the key.
 TRACED = "traced/1"
+#: An entry's outcome class. Only `ok` is served: a leg that did not converge and a leg the clock ended are real
+#: results, kept and reported, but serving one forever is how a cache turns a bad afternoon into a permanent answer.
+OK = "ok"
+#: `code` of an entry adopted from the whole-package identity: valid while the WHOLE package is unchanged, exactly
+#: as strong as the entry it came from and no stronger (`adopt_stages`).
+WHOLE_PACKAGE = "whole-package"
 
 
-def refusal(ident: dict) -> str | None:
-    """Why stages of this identity may not be reused or stored; None when they may."""
+def declared_engines(stage_obj) -> tuple[str, ...]:
+    """The engines a stage declares it drives (`engines`, a tuple or a method), in name order. An engine outside
+    `smeltery.engines.ENGINES` is a typo, not a new engine, and raises."""
+    got = getattr(stage_obj, "engines", None)
+    if callable(got):
+        # A method, because which engine a tier drives can follow from how it was built (a force field's backend, a
+        # docking provider). Read off the CLASS it is unbound and cannot answer: the catalog asks an instance.
+        got = got() if getattr(got, "__self__", None) is not None else ()
+    names = tuple(sorted(set(got or ())))
+    unknown = [n for n in names if n not in engines.ENGINES]
+    if unknown:
+        who = getattr(stage_obj, "name", type(stage_obj).__name__)
+        raise ValueError(f"{who}: unknown engine(s) {unknown}; one of {list(engines.known())}")
+    return names
+
+
+def block_identities(stage_objs) -> tuple[list[dict], dict[str, dict]]:
+    """What a run records about the blocks it ran: one `{stage, task, engines}` row per stage, in order, and
+    `{engine: what names its build}` for every engine any of them declared.
+
+    This is the half of a block's identity that is NOT its parameters. It is deliberately kept out of the record's
+    `tiers` list, whose settings are hashed into `input_digest`: a version string there would move every run's
+    identity on every upgrade of an engine, which is a different claim from "this run drove that build"."""
+    rows, names = [], set()
+    for obj in stage_objs:
+        declared = declared_engines(obj)
+        names |= set(declared)
+        rows.append(
+            {
+                "stage": getattr(obj, "name", type(obj).__name__),
+                "task": declared_task(obj),
+                "engines": list(declared),
+            }
+        )
+    return rows, engines.identities(names)
+
+
+def declared_task(stage_obj) -> str | None:
+    """The task a stage declares it asks its engines for (`task`), checked against `smeltery.engines.TASKS`."""
+    task = getattr(stage_obj, "task", None)
+    engines.check_task(task, getattr(stage_obj, "name", type(stage_obj).__name__))
+    return task
+
+
+def refusal(ident: dict, engine_names=()) -> str | None:
+    """Why stages of this identity may not be reused or stored; None when they may.
+
+    ferric is asked first, because every run carries it. Then the same question is asked of each DECLARED engine
+    (`smeltery.engines.refusal`): a build that cannot be named cannot key a result. An engine whose version string
+    verifies nothing is still cacheable through the sha256 of its binary; an engine that is absent, unreadable or
+    installed by a channel that rebuilds one version is not. A stage declaring no engine beyond ferric is unaffected.
+    """
     f = ident.get("ferric") or {}
     if f.get("dirty") is not False:
         state = "dirty" if f.get("dirty") else "of unknown cleanliness"
@@ -185,7 +241,7 @@ def refusal(ident: dict) -> str | None:
         return f"ferric's build is not verified ({f.get('provenance')}), so no stage is reused or stored"
     if not (f.get("commit") or f.get("version")):
         return "ferric's build names neither a commit nor a version, so no stage is reused or stored"
-    return None
+    return engines.refusal(engine_names)
 
 
 # ---- digests of what a stage sees --------------------------------------------------------------------------------
@@ -262,6 +318,18 @@ def visible_digest(rec) -> str:
 # ---- the store -------------------------------------------------------------------------------------------------
 
 
+def _served(entry: Entry | None) -> Entry | None:
+    """An entry a lookup may hand back: a terminal one. A non-terminal entry stays in the store, is listed by
+    `entries` and `smeltery cache status`, and is recomputed."""
+    if entry is None or entry.terminal:
+        return entry
+    print(
+        f"stage store entry {entry.key[:12]} for {entry.stage} is {entry.outcome}, not a measurement: recomputing",
+        file=sys.stderr,
+    )
+    return None
+
+
 @dataclasses.dataclass(frozen=True)
 class Entry:
     key: str
@@ -269,8 +337,13 @@ class Entry:
     output: dict
     output_digest: str
     origin: dict  # {"run_id", "run_dir", "created_at"}
-    code: dict | None = None  # a traced entry's {source file: sha256} (`measure_item`); None for a whole stage
+    code: dict | None = None  # a traced entry's {source file: sha256}; None for a whole-package entry
     key_doc: dict | None = None
+    outcome: str = OK  # `OK`, or why this result is not terminal ("not_converged", "timeout", ...)
+
+    @property
+    def terminal(self) -> bool:
+        return self.outcome == OK
 
 
 class StageStore:
@@ -286,16 +359,24 @@ class StageStore:
         return self.root / key[:2] / f"{key}.{sha(code)[:16]}.json"
 
     def get(self, key: str) -> Entry | None:
-        """The verified entry of `key`, or None. A corrupt entry is set aside, reported on stderr, and is a miss."""
-        return self._read(self.path(key), key)
+        """The verified, TERMINAL entry of `key`, or None. A corrupt entry is set aside, reported on stderr, and is a
+        miss; a non-terminal one (a leg that did not converge, one the clock ended) is kept and is a miss."""
+        return _served(self._read(self.path(key), key))
 
-    def get_traced(self, key: str) -> Entry | None:
-        """The verified entry of `key` whose traced code is the code on disk now, or None. An entry made by other code
-        is left in place (that code may come back) and is a miss; a corrupt one is set aside, as by `get`."""
+    def get_traced(self, key: str, prefer: dict | None = None) -> Entry | None:
+        """The verified, terminal entry of `key` whose traced code is the code on disk now, or None. An entry made by
+        other code is left in place (that code may come back) and is a miss; a corrupt one is set aside, as by `get`.
+
+        `prefer` is a code manifest to try by name before scanning the bucket: every leg of one run shares one
+        manifest, so after the first entry the lookup is a single stat instead of a directory listing."""
+        if prefer is not None:
+            got = self._read(self.traced_path(key, prefer), key, traced=True)
+            if got is not None and code_trace.matches(got.code or {}):
+                return _served(got)
         for p in sorted(self.root.glob(f"{key[:2]}/{key}.*.json")):
             got = self._read(p, key, traced=True)
             if got is not None and code_trace.matches(got.code or {}):
-                return got
+                return _served(got)
         return None
 
     def _read(self, p: Path, key: str, traced: bool = False) -> Entry | None:
@@ -335,6 +416,7 @@ class StageStore:
             dict(doc.get("origin") or {}),
             doc.get("code") if traced else None,
             doc.get("key_doc"),
+            str(doc.get("outcome") or OK),
         )
 
     def entries(self, stage: str):
@@ -346,9 +428,28 @@ class StageStore:
             if got is not None and got.stage == stage:
                 yield got
 
-    def put(self, key: str, key_doc: dict, stage: str, output: dict, origin: dict, code: dict | None = None) -> bool:
+    def all_entries(self):
+        """Every verified entry in the store, of any stage, in path order: what `smeltery cache status|adopt` walk.
+        Non-terminal entries are included, because the point of listing is to see them."""
+        for p in sorted(self.root.glob("*/*.json")):
+            key, _, code_sig = p.stem.partition(".")
+            got = self._read(p, key, traced=bool(code_sig))
+            if got is not None:
+                yield got
+
+    def put(
+        self,
+        key: str,
+        key_doc: dict,
+        stage: str,
+        output: dict,
+        origin: dict,
+        code: dict | None = None,
+        outcome: str = OK,
+    ) -> bool:
         """Store one completed stage; False when an entry of `key` already exists (the first complete one wins).
-        With `code` (a traced item's manifest), the entry is stored beside any made by other code."""
+        With `code` (a traced manifest), the entry is stored beside any made by other code. `outcome` names what
+        kind of result it is: anything but `OK` is kept for the record and never served."""
         if sha(key_doc) != key:
             raise ValueError("a stage key must be the sha256 of its key document")
         doc = {
@@ -359,6 +460,7 @@ class StageStore:
             "output": output,
             "output_sha256": sha(output),
             "origin": origin,
+            "outcome": outcome,
         }
         if code is not None:
             doc["code"] = code
@@ -374,14 +476,26 @@ class StageStore:
             try:
                 os.link(tmp, final)
             except FileExistsError:
-                return False
+                # First writer wins -- unless what is there is not a measurement. A leg that did not converge used
+                # to hold the key's one file, so the run that finally converged could never store its result.
+                standing = self._read(final, key, traced=code is not None)
+                if standing is None:
+                    # `_read` set a corrupt entry aside, so the name is free again: one retry, then give up.
+                    try:
+                        os.link(tmp, final)
+                        return True
+                    except OSError:
+                        return False
+                if outcome != OK or standing.terminal:
+                    return False
+                os.replace(tmp, final)
             return True
         finally:
             with contextlib.suppress(OSError):
                 tmp.unlink()
 
 
-def adopt_items(store: StageStore, stage: str, settings, recompute, agrees) -> dict:
+def adopt_items(store: StageStore, stage: str, settings, recompute, agrees, engine_names=(), task=None) -> dict:
     """Carry per-item entries keyed by the old whole-package identity (`identity`) over to traced keys, once one of
     them is shown to come out the same from the code on disk now. Never on trust:
 
@@ -406,7 +520,7 @@ def adopt_items(store: StageStore, stage: str, settings, recompute, agrees) -> d
         if old != base:
             skipped.append({"key": e.key, "why": "made under another Python, numpy or ferric"})
             continue
-        if stages.has_item(stage, doc["upstream"], settings):
+        if stages.has_item(stage, doc["upstream"], settings, engine_names, task):
             skipped.append({"key": e.key, "why": "already stored under its traced key"})
             continue
         legacy.append(e)
@@ -415,7 +529,7 @@ def adopt_items(store: StageStore, stage: str, settings, recompute, agrees) -> d
         return report
     probe = min(legacy, key=lambda e: float(e.output.get("cpu_s") or math.inf))
     fresh = recompute(probe)
-    new_key = stages.item_key(stage, probe.key_doc["upstream"], settings)
+    new_key = stages.item_key(stage, probe.key_doc["upstream"], settings, engine_names, task)
     hit = store.get_traced(new_key)
     report.update(checked=probe.key, verified_by=new_key, agrees=bool(hit is not None and agrees(probe.output, fresh)))
     if not report["agrees"]:
@@ -423,10 +537,104 @@ def adopt_items(store: StageStore, stage: str, settings, recompute, agrees) -> d
     for e in legacy:
         if e is probe:
             continue
-        key, doc = stages._item_key(stage, e.key_doc["upstream"], settings)
+        key, doc = stages._item_key(stage, e.key_doc["upstream"], settings, engine_names, task)
         origin = {**e.origin, "adopted": {"from": e.key, "verified_by": new_key, "checked": probe.key, "at": now()}}
         store.put(key, doc, stage, e.output, origin, hit.code)
         report["adopted"].append({"from": e.key, "to": key})
+    return report
+
+
+def _declarations_for(stage: str, kind: str) -> tuple[tuple[str, ...], str | None]:
+    """The engines and task of a stored stage, read from the code that stage names: a tier by its registered name,
+    an analysis by its method's hook. An unknown name declares nothing, so its entry keys exactly as before."""
+    if kind == "rank":
+        return (), "rank"
+    from .tier_registry import registered_tiers
+
+    cls = registered_tiers().get(stage)
+    if cls is not None:
+        try:
+            obj = cls()
+        except Exception:  # needs constructor inputs: its class attributes are what can be read
+            obj = cls
+        return declared_engines(obj), declared_task(obj)
+    from .methods import registry
+
+    spec = registry().get(stage)
+    hook = None if spec is None else spec.hook
+    if hook is None:
+        return (), None
+    return declared_engines(hook), declared_task(hook) or ("analysis" if kind == "analysis" else None)
+
+
+def _adopted_doc(doc: dict, base: dict) -> tuple[str, dict] | None:
+    """(key, key document) this stored entry would have under traced keys, or None when it cannot be carried over.
+
+    Two shapes are carried: a whole stage (`stage`/`kind`/`upstream`/`settings`) and one SCF leg (`molecule`/
+    `method`, `smeltery.scf_reuse`). Both had smeltery's whole source hashed into them through `identity`; both
+    now carry `code: TRACED` instead, with the engines the stage declares and the task it asks them for."""
+    if "molecule" in doc and isinstance(doc.get("method"), dict):
+        engine_names, task = _declarations_for(str(doc["method"].get("tier")), "measure")
+        new = {**doc, "engines": engines.key_identities(engine_names), "task": task, "identity": base, "code": TRACED}
+        return sha(new), new
+    if not all(k in doc for k in ("stage", "kind", "upstream", "settings")):
+        return None
+    engine_names, task = _declarations_for(str(doc["stage"]), str(doc["kind"]))
+    new = {
+        "stage": doc["stage"],
+        "kind": doc["kind"],
+        "upstream": doc["upstream"],
+        "settings": doc["settings"],
+        "identity": base,
+        "engines": engines.key_identities(engine_names),
+        "task": task,
+        "code": TRACED,
+    }
+    return sha(new), new
+
+
+def adopt_stages(store: StageStore, dry_run: bool = False) -> dict:
+    """Carry a store built under the whole-package key over to traced keys, so an upgrade costs no entry.
+
+    Sound with no recomputation, and only this far: an entry is adopted when its stored `identity` is EXACTLY this
+    process's, `smeltery_source_sha256` included, which says the package on disk now is the package that computed it.
+    It is then stored under its new key with the whole-package manifest as its code -- reusable while nothing in
+    smeltery changes, which is precisely as strong as the entry it came from, and no stronger. Nothing here pretends
+    to know which files an untraced entry read; new entries are traced, so a store narrows as it is used.
+
+    So the one thing this cannot do is adopt a store after smeltery has already changed: there is no way to learn
+    what the old bytes were, and inventing a manifest would serve a stale result. Such entries are reported as
+    skipped with that reason, and recomputed as they always were.
+
+    Returns `{"adopted", "skipped", "already", "legs", "stages"}` with a reason beside each skipped key.
+    """
+    ident, base = identity(), base_identity()
+    whole = code_trace.whole_package()
+    report: dict = {"adopted": [], "skipped": [], "already": 0, "legs": 0, "stages": 0}
+    for root in (store, StageStore(store.root / "scf")):
+        if not root.root.is_dir():
+            continue
+        for e in root.all_entries():
+            doc = e.key_doc or {}
+            if e.code is not None:
+                report["already"] += 1
+                continue
+            if doc.get("identity") != ident:
+                report["skipped"].append({"key": e.key, "why": "made by other code: what it read cannot be known"})
+                continue
+            made = _adopted_doc(doc, base)
+            if made is None:
+                report["skipped"].append({"key": e.key, "why": "its key document is not a stage or a leg"})
+                continue
+            new_key, new_doc = made
+            if root.get_traced(new_key, whole) is not None:
+                report["already"] += 1
+                continue
+            report["legs" if "molecule" in doc else "stages"] += 1
+            if not dry_run:
+                origin = {**e.origin, "adopted": {"from": e.key, "at": now(), "code": WHOLE_PACKAGE}}
+                root.put(new_key, new_doc, e.stage, e.output, origin, whole, e.outcome)
+            report["adopted"].append({"from": e.key, "to": new_key, "stage": e.stage})
     return report
 
 
@@ -497,6 +705,14 @@ class RunStages:
         self.plan_digest: str | None = None
         self._prev_output: str | None = None
         self.run_id: str | None = None
+        #: The live set of smeltery files the measurement has run so far, while `measure` is tracing it. The per-SCF
+        #: store reads it: everything that ran before a leg finished is a SUPERSET of what that leg depended on, and
+        #: nothing that runs after it can have influenced it.
+        self.traced_files: set[str] | None = None
+        #: The last traced manifest this run stored, so a leg lookup is a stat rather than a bucket scan.
+        self.code_sig: dict | None = None
+        #: `{engine: identity}` of every engine any stage of this run declared: the run record's `engines`.
+        self.engines: dict[str, dict] = {}
         if self.out_dir is not None and not lookup_only:
             discard_progress(self.out_dir)  # a rerun into OUT logs its own stages from the start
 
@@ -507,38 +723,105 @@ class RunStages:
             append_line(self.out_dir / PROGRESS, entry)
             liveness.beat(self.out_dir)  # a completed stage is progress (a campaign job's heartbeat; else nothing)
 
-    def _key(self, stage: str, kind: str, upstream: str, settings) -> tuple[str, dict]:
+    def _engines_doc(self, engine_names) -> dict:
+        """`{engine: what names its build}` for the key, and the same engines (in full) kept for the record."""
+        names = tuple(engine_names or ())
+        if names:
+            for name, ident in engines.identities(names).items():
+                self.engines.setdefault(name, ident)
+        return engines.key_identities(names)
+
+    def _key(self, stage, kind, upstream, settings, engine_names=(), task=None) -> tuple[str, dict]:
+        """(the key, the document it is the sha256 of) of one whole stage: the block's identity.
+
+        Smeltery's own code is NOT hashed in. The key carries `code: TRACED` and the entry keeps the sha256 of the
+        files that actually ran (`smeltery.code_trace`), so an edit to a CLI flag or a Bench view no longer empties
+        the store. What is in the key is the block: the engines it declares with their builds, the task it asks them
+        for, its settings, and what it reads."""
+        doc = {"stage": stage, "kind": kind, "upstream": upstream, "settings": _plain(settings)}
+        doc["identity"] = self.base
+        doc["engines"] = self._engines_doc(engine_names)
+        doc["task"] = task
+        doc["code"] = TRACED
+        return sha(doc), doc
+
+    def _whole_package_key(self, stage: str, kind: str, upstream: str, settings) -> tuple[str, dict]:
+        """The key this stage had while smeltery's whole source was hashed into it. Looked up on a miss, so a store
+        built before traced stage keys keeps answering (`_adopt`)."""
         doc = {"stage": stage, "kind": kind, "upstream": upstream, "settings": _plain(settings)}
         doc["identity"] = self.identity
         return sha(doc), doc
 
-    def stage_key(self, stage: str, kind: str, upstream: str, settings) -> str:
+    def stage_key(self, stage: str, kind: str, upstream: str, settings, engine_names=(), task=None) -> str:
         """The key a whole stage of this run's identity is stored under."""
-        return self._key(stage, kind, upstream, settings)[0]
+        return self._key(stage, kind, upstream, settings, engine_names, task)[0]
 
-    def _item_key(self, stage: str, upstream: str, settings) -> tuple[str, dict]:
+    def _item_key(self, stage: str, upstream: str, settings, engine_names=(), task=None) -> tuple[str, dict]:
+        doc = {"stage": stage, "kind": "measure", "upstream": upstream, "settings": _plain(settings)}
+        doc["identity"] = self.base
+        doc["engines"] = self._engines_doc(engine_names)
+        doc["task"] = task
+        doc["code"] = TRACED
+        return sha(doc), doc
+
+    def _item_key_without_engines(self, stage: str, upstream: str, settings) -> tuple[str, dict]:
+        """The item key from before engines and the task were declared. Adopted on a miss: the entry already carries
+        a traced manifest, so carrying it over costs nothing and loses nothing."""
         doc = {"stage": stage, "kind": "measure", "upstream": upstream, "settings": _plain(settings)}
         doc["identity"] = self.base
         doc["code"] = TRACED
         return sha(doc), doc
 
-    def item_key(self, stage: str, upstream: str, settings) -> str:
+    def item_key(self, stage: str, upstream: str, settings, engine_names=(), task=None) -> str:
         """The key one item of a measurement is stored under (what `measure_item` looks up)."""
-        return self._item_key(stage, upstream, settings)[0]
+        return self._item_key(stage, upstream, settings, engine_names, task)[0]
 
-    def has_item(self, stage: str, upstream: str, settings) -> bool:
+    def has_item(self, stage: str, upstream: str, settings, engine_names=(), task=None) -> bool:
         """Whether `measure_item` would reuse a stored item (computed by the code on disk now)."""
         if not self.enabled or self.store is None:
             return False
-        return self.store.get_traced(self.item_key(stage, upstream, settings)) is not None
+        return self.store.get_traced(self.item_key(stage, upstream, settings, engine_names, task)) is not None
 
     def _origin(self) -> dict:
         return {"run_id": self.run_id, "run_dir": None if self.out_dir is None else str(self.out_dir), "at": now()}
 
-    def _lookup(self, key: str) -> Entry | None:
+    def _lookup(self, key: str, doc: dict, old: tuple[str, dict] | None = None) -> Entry | None:
+        """The stored entry of `key`, or one adopted from the key this stage had before (`_adopt`), or None."""
         if not self.enabled or self.store is None:
             return None
-        return self.store.get(key)
+        hit = self.store.get_traced(key, self.code_sig)
+        if hit is not None or old is None:
+            return hit
+        return self._adopt(key, doc, old)
+
+    def _adopt(self, key: str, doc: dict, old: tuple[str, dict]) -> Entry | None:
+        """Carry an entry stored under this stage's earlier key over to `key`, with no recomputation.
+
+        Sound without one: the earlier key was derived from THIS process's identity, so an entry found under it was
+        computed by the package that is on disk now, with this Python, numpy and ferric. What it is stored with
+        decides how long it lasts:
+
+        * an entry that already carries a traced manifest (an item key that only lacked the engines and the task)
+          keeps that manifest, so it survives an unrelated edit exactly as a new entry would;
+        * an entry from the whole-package key has no manifest, and nothing can say which files it read, so it is
+          adopted under the whole-package manifest: reusable while nothing in smeltery changes, which is exactly as
+          strong as the entry it came from. New entries of that stage are traced, so a store converges as it is used.
+        """
+        assert self.store is not None
+        old_key, old_doc = old
+        hit = self.store.get_traced(old_key) if (old_doc.get("code") == TRACED) else self.store.get(old_key)
+        if hit is None:
+            return None
+        code = hit.code or code_trace.whole_package()
+        origin = {
+            **hit.origin,
+            "adopted": {"from": old_key, "at": now(), "code": "traced" if hit.code else WHOLE_PACKAGE},
+        }
+        try:
+            self.store.put(key, doc, hit.stage, hit.output, origin, code, hit.outcome)
+        except OSError as e:
+            print(f"warning: stage {hit.stage} not adopted into its new key: {e}", file=sys.stderr)
+        return dataclasses.replace(hit, key=key, code=code, key_doc=doc, origin=origin)
 
     def _reused(self, entry: dict, hit: Entry) -> dict:
         entry.update(
@@ -552,10 +835,12 @@ class RunStages:
         )
         return entry
 
-    def _store(self, key: str, doc: dict, stage: str, output: dict, code: dict | None = None) -> None:
+    def _store(self, key, doc, stage, output, code=None, outcome: str = OK) -> None:
         if self.enabled and self.store is not None:
+            if code is not None:
+                self.code_sig = code
             try:
-                self.store.put(key, doc, stage, output, self._origin(), code)
+                self.store.put(key, doc, stage, output, self._origin(), code, outcome)
             except OSError as e:  # a full disk must not cost the run its record: it only loses the reuse
                 print(f"warning: stage {stage} not stored for reuse: {e}", file=sys.stderr)
 
@@ -584,19 +869,27 @@ class RunStages:
         tier = plan.tier
         upstream = self.plan_digest or plan_digest(plan)
         settings = tier.settings()
-        key, doc = self._key(tier.name, "measure", upstream, settings)
+        engine_names, task = declared_engines(tier), declared_task(tier)
+        key, doc = self._key(tier.name, "measure", upstream, settings, engine_names, task)
         cacheable = tier.name in CACHEABLE_TIERS and type(tier).__module__ == "smeltery.tiers"
+        why = None if cacheable else "recomputed every run: a measurement hook may change more than it reports"
+        if cacheable and (engine_why := engines.refusal(engine_names)):
+            cacheable, why = False, engine_why
         entry = {
             "stage": tier.name,
             "kind": "measure",
             "cacheable": cacheable,
-            "why": None if cacheable else "recomputed every run: a measurement hook may change more than it reports",
+            "why": why,
             "digest": key,
             "upstream": upstream,
+            "engines": list(engine_names),
+            "task": task,
+            "outcome": OK,  # what kind of result this is; a reused entry is terminal by construction
             "reused": False,
             "reused_from": None,
         }
-        hit = self._lookup(key) if cacheable else None
+        old_key = self._whole_package_key(tier.name, "measure", upstream, settings)
+        hit = self._lookup(key, doc, old_key) if cacheable else None
         if hit is not None:
             for c in plan.candidates:
                 for q, values in (hit.output.get("per_pose") or {}).get(c.name, {}).items():
@@ -610,7 +903,12 @@ class RunStages:
         if self.lookup_only:
             raise Miss(tier.name)
         before = {c.name: _plain(c.per_pose) for c in plan.candidates}
-        run()
+        with code_trace.trace() as ran:
+            self.traced_files = ran  # the per-SCF store reads it while the legs run
+            try:
+                run()
+            finally:
+                self.traced_files = None
         output = {
             "per_pose": {
                 c.name: {q: _plain(v) for q, v in c.per_pose.items() if before[c.name].get(q) != _plain(v)}
@@ -621,15 +919,17 @@ class RunStages:
         if getattr(tier, "failures", None):  # only when there are some, so ordinary stage digests keep their value
             output["scf_failures"] = _plain(list(tier.failures))
         entry["output_digest"] = self._prev_output = sha(output)
+        outcome = OK if not output.get("scf_failures") else "not_converged"
+        entry["outcome"] = outcome
         if cacheable and sha(tier.settings()) == sha(settings):  # settings that changed while running: not reusable
-            self._store(key, doc, tier.name, output)
+            self._store(key, doc, tier.name, output, code_trace.manifest_or_whole(ran), outcome)
         elif cacheable:
             entry.update(cacheable=False, why="the tier's recorded settings changed while it ran")
         self._done(entry)
 
     # -- a measurement made one item at a time
 
-    def measure_item(self, stage: str, item: str, upstream: str, settings, run) -> dict:
+    def measure_item(self, stage, item, upstream, settings, run, engine_names=(), task=None) -> dict:
         """One item of a measurement that is computed item by item (an excited-state run's molecules): the stored
         output of an identical earlier item, or `run()`'s, stored as soon as it returns. So a run that fails on
         one item reuses every item finished before it, in this run or any other with the same store. `upstream`
@@ -639,20 +939,29 @@ class RunStages:
         The code identity of an item is what ran: `run()` is traced (`smeltery.code_trace`), the entry keeps the
         sha256 of every smeltery source file that ran (and the modules those import directly), and a stored item is
         reused only while those files are unchanged. An edit to code the item never ran leaves it reusable. Python,
-        numpy, RDKit and ferric's build are in the key (`base_identity`)."""
-        key, doc = self._item_key(stage, upstream, settings)
+        numpy, RDKit and ferric's build are in the key (`base_identity`), and so are the engines the item declares
+        with their builds, and the task it asks them for."""
+        engine_names, task = tuple(engine_names or ()), task
+        key, doc = self._item_key(stage, upstream, settings, engine_names, task)
+        cacheable = True
+        why = None
+        if engine_why := engines.refusal(engine_names):
+            cacheable, why = False, engine_why
         entry = {
             "stage": stage,
             "item": item,
             "kind": "measure",
-            "cacheable": True,
-            "why": None,
+            "cacheable": cacheable,
+            "why": why,
             "digest": key,
             "upstream": upstream,
+            "engines": list(engine_names),
+            "task": task,
             "reused": False,
             "reused_from": None,
         }
-        hit = self.store.get_traced(key) if self.enabled and self.store is not None else None
+        old_key = self._item_key_without_engines(stage, upstream, settings) if engine_names or task else None
+        hit = self._lookup(key, doc, old_key) if cacheable else None
         if hit is not None:
             self._done(self._reused(entry, hit))
             return json.loads(json.dumps(hit.output, allow_nan=True))
@@ -661,7 +970,8 @@ class RunStages:
         with code_trace.trace() as ran:
             output = json.loads(json.dumps(run(), allow_nan=True))
         entry["output_digest"] = sha(output)
-        self._store(key, doc, stage, output, code_trace.manifest(ran))
+        if cacheable:
+            self._store(key, doc, stage, output, code_trace.manifest_or_whole(ran))
         self._done(entry)
         return output
 
@@ -670,7 +980,7 @@ class RunStages:
     def cut(self, plan, results: dict) -> None:
         settings = {"keep": plan.cfg["cut"]["keep"], "z": plan.cfg["cut"].get("z", 2.0), "floor": plan.floor}
         upstream = self._prev_output or ""
-        key, _doc = self._key("cut", "rank", upstream, settings)
+        key, _doc = self._key("cut", "rank", upstream, settings, (), "rank")
         out = {k: _plain(results.get(k)) for k in ("paired_ddE", "unpaired_sem", "cut")}
         self._prev_output = sha(out)
         self._done(
@@ -679,6 +989,8 @@ class RunStages:
                 "kind": "rank",
                 "cacheable": False,
                 "why": WHY_CUT,
+                "engines": [],
+                "task": "rank",
                 "digest": key,
                 "upstream": upstream,
                 "output_digest": self._prev_output,
@@ -693,29 +1005,40 @@ class RunStages:
         """The analysis's dict: the stored one, or `run()`'s (stored when it can be)."""
         upstream = visible_digest(rec)
         settings = {"key": spec.key, "section": _plain(plan.cfg.get(spec.section))}
-        key, doc = self._key(spec.key, "analysis", upstream, settings)
+        engine_names = declared_engines(spec.hook)
+        task = declared_task(spec.hook) or "analysis"
+        key, doc = self._key(spec.key, "analysis", upstream, settings, engine_names, task)
         cacheable = not hasattr(spec.hook, "extra_fields")
+        why = (
+            None
+            if cacheable
+            else "recomputed every run: it builds its fields with an external program whose build smeltery cannot "
+            "verify"
+        )
+        if cacheable and (engine_why := engines.refusal(engine_names)):
+            cacheable, why = False, engine_why
         entry = {
             "stage": spec.key,
             "kind": "analysis",
             "cacheable": cacheable,
-            "why": None
-            if cacheable
-            else "recomputed every run: it builds its fields with an external program whose build smeltery cannot "
-            "verify",
+            "why": why,
             "digest": key,
             "upstream": upstream,
+            "engines": list(engine_names),
+            "task": task,
             "reused": False,
             "reused_from": None,
         }
-        hit = self._lookup(key) if cacheable else None
+        old_key = self._whole_package_key(spec.key, "analysis", upstream, settings)
+        hit = self._lookup(key, doc, old_key) if cacheable else None
         if hit is not None:
             self._prev_output = hit.output_digest
             self._done(self._reused(entry, hit))
             return json.loads(json.dumps(hit.output["result"], allow_nan=True))
         if self.lookup_only:
             raise Miss(spec.key)
-        got = run()
+        with code_trace.trace() as ran:
+            got = run()
         try:
             if not isinstance(got, dict):
                 raise TypeError("not a dict")
@@ -725,7 +1048,7 @@ class RunStages:
             entry.update(cacheable=False, why="its result is not plain JSON, so it cannot be stored")
         entry["output_digest"] = self._prev_output = sha(output if output is not None else repr(got))
         if cacheable and output is not None:
-            self._store(key, doc, spec.key, output)
+            self._store(key, doc, spec.key, output, code_trace.manifest_or_whole(ran))
         self._done(entry)
         return got
 
@@ -746,6 +1069,7 @@ class RunStages:
             "enabled": self.enabled,
             "why_not": self.why_not,
             "identity": self.identity,
+            "engines": dict(self.engines),
             "plan_digest": self.plan_digest,
             "reused": n,
             "reusable": m,

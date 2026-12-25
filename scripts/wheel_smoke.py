@@ -155,6 +155,8 @@ EXTRA_CHECKS: dict[str, list[str]] = {
     "desktop": ["import webview, marimo", "from smeltery.gui.app import main"],
     "bench": [
         "import fastapi, uvicorn, plotly, molviewspec",
+        # `--demo` seeds pipelines with a .pdb pocket, which cannot be planned without it
+        "from smeltery.pocket.loader import pdb2pqr_version; assert pdb2pqr_version(), 'no working pdb2pqr30'",
         # each snippet is its own interpreter, so the import and the assert share one
         "from smeltery.bench.app import create_app, WEB_DIR; assert (WEB_DIR / 'index.html').is_file(), WEB_DIR",
         # the prebuilt pipelines ship as package data: each has its config and a finished run

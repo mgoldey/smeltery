@@ -22,6 +22,23 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   which opens the path in C++ like the rest, so a bound-pose run could not read a parent from a folder with an
   accent in its name; it now goes through `sdf_io.read_xyz`. `generate/_sbdd_runner.py` runs under DiffSBDD's own
   Python and imports nothing from smeltery, so it carries the same approach inline rather than importing it.
+- **A block's identity is `(engine, engine version, task, parameters)`, and that identity is the cache key.** Every
+  tier now declares the `engines` it drives (`smeltery.engines.ENGINES`) and the `task` it asks them for
+  (`smeltery.engines.TASKS`: a single point, a geometry optimization and a frequency are different blocks of one
+  engine, not one block with a hidden switch), and both go into the stage, analysis and per-SCF keys. A binary engine
+  is keyed by the **sha256 of its file**, not the version string it prints -- `xtb 6.7.1` from conda, from apt and
+  from source are three programs under one string -- so a stage computed under one xtb is no longer served under
+  another. `refusal()` now asks of every declared engine the question it asked of ferric alone, so a declared engine
+  that is absent, unreadable, or installed by a channel that rebuilds one version refuses reuse for the stages that
+  declare it and only those. The run record carries `blocks` (stage, task, engines) and `engines` (each build),
+  outside `input_digest`: which build answered is a fact about the run, not a change to the question.
+- `smeltery cache status | adopt | prune | drop`: the stage store was invisible from the command line -- no way to
+  ask how large it is, what is in it, or to throw an entry away. `status` also prints this install's engine builds.
+- `[run] require_engines = { xtb = "6.7.1" }` and `smeltery run --require-engine NAME=VERSION|NAME=sha256:HEX`: read
+  the installed engine and refuse the run, before any work, when it is not the build the pipeline declares. A version
+  pin cannot refuse a rebuild of that version, which is what `sha256:` is for; a build whose `--version` names no
+  version is refused as unreadable rather than passed, and an absent engine is told apart from one that answers
+  nothing. In `[run]`, so it never moves `input_digest`.
 - **Bench draws an excited-state run's spectra.** The Results page of a run with an `[excited_states]` step opens
   on them, with the ranking underneath: each molecule's recorded excitations as sticks under the band they broaden into,
   beside the parent's, with the target, the band the cut ranked (moved by the `[calibration]` shift when there is one)
@@ -55,6 +72,20 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   cleared G10 at the crystal pose with it). Opt-in. `xtb = true` adds tier 2: GFN2-xTB in the field plus the same
   wall, continuing from the tier-1 geometry (`tiers.xtb_energy_gradient` reads xtb's gradient, which includes the
   field's force). The wall is soft against a full charge, so tier 2 can end closer to a site than tier 1; G10 judges.
+- **Smeltery as an app** for Windows, Macs with Apple silicon, and Linux ([docs/install.md](docs/install.md)). It carries
+  its own Python, ferric and the versions in `uv.lock`, and the xTB binary, so nothing has to be installed first. It
+  opens on a finished example and says on the first start which engines the system lacks: Vina, off Linux. Closing it
+  with a run computing asks whether to let the run carry on. The `desktop` workflow builds, installs and uses it on all
+  three systems, and a release attaches the installers.
+- Runs started from Bench, and `smeltery submit` on macOS, now work without `/proc`. Bench identified its processes
+  through it, so on macOS and Windows every live run would have been declared lost. psutil answers there; it is a
+  dependency on those systems only, and Linux is unchanged.
+- On Windows a run no longer stops at its second SCF, and Bench can show its log: both read files with `os.pread`,
+  which Windows does not have.
+- The interface builds from a checkout on macOS and Windows. `Markdown.tsx` and `markdown.ts` are one file name on
+  their disks; the parser is now `parseMarkdown.ts`.
+- The `bench` extra includes `pdb2pqr`. `smeltery bench --demo` seeds pipelines with a `.pdb` pocket, which need
+  `pdb2pqr30` before they can be planned or previewed.
 - `tests/test_core_record_conformance.py`: every record smeltery writes (converted prebuilt runs, a job's failed
   record) passes attestation's conformance suite (`attestation_schema.conformance.check_run_dir`), the check
   attestation's ledger quarantines on, so a non-conforming record fails here rather than in a user's `attest runs
@@ -112,6 +143,24 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   now supplies only the field and receptor instead of docking the parent.
 
 ### Changed
+- **A stored stage is keyed by the code that ran, not by smeltery's whole source.** The stage and per-SCF keys hashed
+  every `.py` of the package -- 239 files, `bench/` and `gui/` among them -- so a release that changed only a Bench
+  view emptied every user's store. They now carry `code: TRACED`, and each entry keeps the sha256 of the smeltery
+  files the stage actually ran (`smeltery.code_trace`, the mechanism `measure_item` already used), so an edit to code
+  a computation never touched leaves it reusable. **Existing entries are not lost:** one whose stored identity is
+  exactly this process's was computed by the package on disk now, and is adopted into its new key with no
+  recomputation, on a lookup and in bulk with `smeltery cache adopt`. It is carried over under the whole-package
+  manifest, as strong as the entry it came from and no stronger; new entries are traced, so a store narrows as it is
+  used. A store whose smeltery has already changed cannot be adopted (the old bytes are gone) and is reported as
+  skipped.
+  Recording what ran needs `sys.monitoring`, so the narrow key is Python 3.12 and later; on 3.11, and wherever
+  no tool slot is free, a trace is the whole package, which is coarser and never stale, so a UI change still
+  invalidates a store there.
+- **A result that is not a measurement is kept and never served.** `checkpoint.put` runs before the convergence
+  check, so the store took every failed rung and handed it back to every later run: one bad afternoon became the
+  permanent answer. Entries now carry an outcome class; a leg that did not converge and one the clock ended are
+  stored, reported, and recomputed, while the run's own `calcs.partial.jsonl` still replays them so the remedy ladder
+  is unchanged. A non-terminal entry no longer holds a key's one file against the run that finally converges.
 - **A method declares what it measures and what may be ranked on it, separately.** `MethodSpec.quantity` becomes
   `measures` (the physical quantity, and the only axis `Method.comparable_rigour` compares on) plus `ranks_on` (what a
   downstream cut may consume) and `rank_evidence` (the correlation that settles which it is). `gfn2` measured
@@ -143,8 +192,19 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   dataset` works from a plain install and tests/test_dataset_record.py no longer skips in CI, and it carries the draft
   attestation.heartbeat/1 sidecar the job runners can write. compat/stack.toml and compat/constraints.txt pin 0.3.0, and
   the stack's attestation moves to the 0.5.1 release commit (3a554f5).
+- `Gfn2.settings()` no longer records `xtb_path`. The plan digest hashes a tier's settings, so an absolute path gave
+  one pipeline two identities on two machines: CI reads `/home/runner/.local/bin/xtb` where a container reads
+  `/root/.local/bin/xtb`, and a pinned reference digest stops matching for a reason that is nothing to do with the
+  chemistry. What the binary *is* keys the cache (`engines.key_identity`, the sha256 of the file); where it sits is
+  provenance, and `engines.identity()` still records it for the run record.
 
 ### Fixed
+- `smeltery.code_trace`: two traces open at once shared one list, so each recorded what the other ran. Temporal runs
+  stage activities concurrently (`asyncio.to_thread`), so every stored manifest named code the computation never
+  touched and an unrelated edit invalidated it. Traces are now per thread; a thread holding no trace of its own (a
+  worker pool a traced computation started) still feeds every open trace, because over-recording costs a reuse while
+  under-recording would serve a stale entry. An empty trace now means the whole package rather than no constraint at
+  all.
 - **`[cut]` can no longer be configured so that it cannot refuse to rank.** `Param` carries `min`, `exclusive_min`,
   `max` and `unit`, enforced in `Param.check`, which both the GUI and the CLI go through; `[cut] floor` is bounded at
   0.0 kcal/mol, `z` at 0.5 and `min_pairs` at 2. `_validate_cut` checked `keep` and `min_pairs` and never looked at

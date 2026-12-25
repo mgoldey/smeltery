@@ -28,6 +28,10 @@
 # only job that can write to the repo (contents: write), it has no access to the pypi environment, and it runs only
 # after PyPI accepted the files. Same logic as attestation's release workflow (attestation PR #74).
 #
+# The desktop app (docs/install.md) is built and tried on the tag too, by desktop.yml, before PyPI gets anything, and
+# `github-release` attaches its installers. An app that fails on one system holds the release back; re-running the failed
+# jobs carries on from there.
+#
 # Actions are pinned by commit SHA, the same pins ferric uses.
 name: release
 
@@ -62,6 +66,7 @@ jobs:
       smoke-command: |
         export OPENBLAS_NUM_THREADS=1
         python scripts/wheel_smoke.py check dist/*.whl --extra "$SMOKE_CELL" --config examples/mwe_benzoic.toml --full
+        if [ "$SMOKE_CELL" = bench ]; then python scripts/quickstart_smoke.py dist/*.whl; fi
         if [ "$SMOKE_CELL" = none ]; then
           python scripts/wheel_smoke.py check dist/*.whl --extra none --example examples/mwe_benzoic.py
           python -m venv /tmp/venv
@@ -74,8 +79,14 @@ jobs:
           /tmp/venv/bin/python mwe_benzoic.py
         fi
 
-  publish:
+  # The app's installers, built and tried before anything is published: docs/install.md links to the latest release, so
+  # a release without them would be a page of broken downloads.
+  desktop:
     needs: build
+    uses: ./.github/workflows/desktop.yml
+
+  publish:
+    needs: [build, desktop]
     runs-on: ubuntu-24.04
     environment:
       name: pypi
@@ -104,3 +115,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/github_release.sh "$GITHUB_REF_NAME" release-files
+      # docs/install.md links these names under releases/latest/download/, so they carry no version
+      # (tests/test_quickstart_docs.py compares the two).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: smeltery-app-*
+          merge-multiple: true
+          path: app-files/
+      - name: Add the app's installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: app-files
+        run: |
+          files=(
+            Smeltery-windows-x86_64-setup.exe
+            Smeltery-macos-arm64.dmg
+            Smeltery-linux-x86_64.deb
+            Smeltery-linux-x86_64.AppImage
+          )
+          sha256sum "${files[@]}" > SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" SHA256SUMS --clobber
