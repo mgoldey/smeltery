@@ -43,8 +43,10 @@ def wait(what: str, ready, timeout: float, every: float = 0.25):
     raise AssertionError(f"after {timeout:g} s: {what}")
 
 
-def processes(needle: str) -> list[str]:
-    """Command lines of running processes that mention `needle`."""
+def processes(root: Path) -> list[str]:
+    """Command lines of running processes that mention the workspace, by the plain end of its name: Windows prints the
+    accent in another encoding than it is read back in."""
+    needle = root.name.partition("ö")[2]
     if WINDOWS:
         cmd = ["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | % { $_.CommandLine }"]
     else:
@@ -163,6 +165,7 @@ def first_start(exe: Path, root: Path, shots: Path) -> None:
     assert "\r" not in api(url, f"api/tasks/{tid}/log")["log"], "the run's log came back with stray carriage returns"
     print(f"  {len(logged)} calculations logged, and Bench can show the run's log")
     assert any("xtb" in t or "gfn2" in t for t in tiers), f"the bundled xTB did not take part: {tiers}"
+    assert processes(root), "the server's process is not listed, so its absence later would say nothing"
     print(f"  closed in {app.close():.1f} s")
     nothing_left(root, "after closing")
 
@@ -193,12 +196,12 @@ def second_start(exe: Path, root: Path, shots: Path) -> None:
 
 def nothing_left(root: Path, when: str) -> None:
     def gone():
-        return not processes(root.name)
+        return not processes(root)
 
     try:
         wait(f"processes left {when}", gone, 20)
     except AssertionError as e:
-        raise AssertionError(f"{e}: {processes(root.name)}") from None
+        raise AssertionError(f"{e}: {processes(root)}") from None
     print(f"  no process left {when}")
 
 
@@ -223,7 +226,7 @@ def main() -> int:
         if log.is_file():
             print(f"--- app.log\n{log.read_text(encoding='utf-8', errors='replace')[-6000:]}", file=sys.stderr)
         if not WINDOWS:
-            subprocess.run(["pkill", "-f", root.name], check=False)
+            subprocess.run(["pkill", "-f", root.name.partition("ö")[2]], check=False)
     return 1 if failed else 0
 
 

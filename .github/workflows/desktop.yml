@@ -20,6 +20,8 @@ on:
       - uv.lock
       - src/smeltery/bench/app.py
       - src/smeltery/bench/adapters/task_*.py
+      - src/smeltery/tasks.py
+      - src/smeltery/calc_log.py
       - scripts/quickstart_smoke.py
       - .github/workflows/desktop.yml
   workflow_dispatch:

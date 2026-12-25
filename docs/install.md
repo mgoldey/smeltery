@@ -46,7 +46,8 @@ your home folder on all three systems, the same folder `smeltery bench` uses. To
 `SMELTERY_BENCH_ROOT`. Updating or removing the app leaves it alone; deleting it is up to you.
 
 If you close the window while something is computing, the app asks whether to let it carry on or stop it. (The AppImage
-can only stop it: its files are there only while it is open.)
+can only stop it: its files are there only while it is open.) Quitting from the Mac's Dock does not ask, and the run
+carries on.
 
 ### If it does not start
 
