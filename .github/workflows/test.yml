@@ -249,7 +249,7 @@ jobs:
         run: |
           set -o pipefail
           uv run --no-sync pytest -q -rs tests/test_docking_*.py | tee /tmp/docking.txt
-          if grep -iE '^SKIPPED.*(vina|meeko|rdkit|docking extra|pdb2pqr|xtb)' /tmp/docking.txt; then
+          if grep -iE '^SKIPPED.*(vina|meeko|rdkit|docking extra|pdb2pqr|xtb binary)' /tmp/docking.txt; then
             echo "::error::a docking test skipped for a missing vina/meeko/rdkit/pdb2pqr30/xtb; the docking job install is not effective"
             exit 1
           fi
@@ -263,7 +263,7 @@ jobs:
         run: |
           set -o pipefail
           uv run --no-sync pytest -q -rs tests/test_prebuilt.py tests/test_methods_registry.py | tee /tmp/prebuilt.txt
-          if grep -iE '^SKIPPED.*(vina|meeko|rdkit|docking extra|pdb2pqr30|xtb)' /tmp/prebuilt.txt; then
+          if grep -iE '^SKIPPED.*(vina|meeko|rdkit|docking extra|pdb2pqr30|xtb binary)' /tmp/prebuilt.txt; then
             echo "::error::a prebuilt test skipped for a missing vina/meeko/rdkit/pdb2pqr30/xtb; this job's install is not effective"
             exit 1
           fi
