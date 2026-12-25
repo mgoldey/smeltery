@@ -174,6 +174,19 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   outcomes `[poses] relax_unmapped` actually has, with the one in force marked. `POST /api/pipelines/ladder` and
   `/api/pipelines/palette` serve it (`smeltery.gui.blocks`); the step workspace at `/pipelines/<name>` is unchanged
   and links to it.
+- **Bench's run view: every result is clickable through to what produced it.** A new Trace tab on a run
+  (`/run/<id>/trace`) walks from an analogue's paired ΔΔE to the poses behind it, from a pose to that pose's SCF
+  log, and from any stage of the ladder to the settings, engine and build it ran under, with one panel beside the
+  work that the number just clicked names and takes focus in. Each pair carries both of the cut's comparisons, so
+  which of the two it failed is readable rather than only that it was not resolved, and the verdict itself is
+  `GET /api/runs/<id>/resolved`, the funnel's own predicate. The ladder reads its per-stage seconds from
+  `GET /api/runs/<id>/lineage`, which is the only route that serves them. What the record cannot answer is said and
+  not drawn: no row claims a stage was computed here or served from the store, because `results.reuse` is written
+  and no route serves it; the recompute control is off with the route it would need named beside it; a record with
+  no funnel says it holds no list of stages rather than showing an empty ladder; and a staged config that was never
+  named is told apart from one that has gone from beside the run. `GET /api/runs/<id>/stages` now also carries what
+  each stage takes and gives, in the method catalog's own words (`Method.needs`, `provides`, `summary`), so the
+  ladder reads in sentences rather than artefact keys.
 
 ### Changed
 - **A stored stage is keyed by the code that ran, not by smeltery's whole source.** The stage and per-SCF keys hashed

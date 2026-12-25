@@ -144,3 +144,49 @@ def test_the_route_serves_the_ladder_with_what_the_cut_ranked_on(client_for, run
 def test_the_route_refuses_an_unknown_run(client_for, run_dir):
     client, _ = client_for(run_dir)
     assert client.get("/api/runs/nope-nope/stages").status_code == 404
+
+
+# ------------------------------------------------------------- what a stage takes and gives, in the catalog's words
+
+
+def test_a_stage_says_what_it_takes_and_gives_in_the_catalog_s_words():
+    by_stage = {s.stage: s for s in stages(_run("docking"))}
+    scf = by_stage["field_interaction"]
+    # the artefact sentences, not a gloss written beside the screen that shows them
+    assert scf.takes == (
+        "a paired pose ensemble for every candidate",
+        "the pocket's point charges, in the poses' frame",
+    )
+    assert scf.gives == ("per-pose field interaction energy, kcal/mol",)
+    assert scf.summary.startswith("dE_int = E(in field) - E(vacuum) per pose")
+
+
+def test_a_gate_gives_nothing_and_says_so_as_an_empty_list():
+    """A gate passes its candidates on unchanged, so it provides no artefact. That is a different fact from a stage
+    whose method the catalog does not know, and both come back as an empty list: the screen says which it is from
+    whether the stage has a label of its own."""
+    parity = {s.stage: s for s in stages(_run("docking"))}["parity"]
+    assert parity.takes == ("a paired pose ensemble for every candidate",)
+    assert parity.gives == ()
+    assert parity.summary
+
+
+@pytest.mark.parametrize("name", ["benzoic-rhf", "benzoic-pbe", "docking", "structure", "azo-dyes"])
+def test_every_sentence_a_stage_carries_comes_from_the_catalog(name: str):
+    from smeltery.methods.catalog import ARTEFACTS
+
+    sentences = set(ARTEFACTS.values())
+    for s in stages(_run(name)):
+        assert set(s.takes) <= sentences
+        assert set(s.gives) <= sentences
+
+
+def test_the_route_serves_what_each_stage_takes_and_gives(client_for, run_dir):
+    client, _ = client_for(run_dir)
+    body = client.get(f"/api/runs/{run_id_of(client)}/stages").json()
+    by_stage = {s["stage"]: s for s in body["stages"]}
+    assert by_stage["field_interaction"]["gives"] == ["per-pose field interaction energy, kcal/mol"]
+    assert by_stage["cut"]["takes"] == ["per-pose field interaction energy, kcal/mol"]
+    for s in body["stages"]:
+        assert isinstance(s["takes"], list) and isinstance(s["gives"], list)
+        assert isinstance(s["summary"], str)

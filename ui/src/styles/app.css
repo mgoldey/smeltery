@@ -356,3 +356,47 @@ a.button {
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin: 0 0 12px; }
 .facts dd { margin: 0; }
 .flow-list { list-style: none; margin: 0 0 12px; padding: 0; }
+
+/* Trace: the ladder, the numbers that open it, and the panel beside it.
+   The panel is part of the screen, not an overlay: it reuses `.inspector`'s column so a click changes something
+   already in view. Below 980px the shell drops the second column, so the panel stacks under the work and the
+   ladder's rows keep their full width. */
+.ladder { list-style: none; margin: 0 0 8px; padding: 0; }
+.ladder > li { display: flex; gap: 10px; align-items: stretch; }
+.ladder .rail { display: flex; flex-direction: column; align-items: center; width: 24px; flex: none; padding-top: 10px; border: 0; background: none; }
+.ladder .dot { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--hairline); background: var(--panel); font-size: 11px; line-height: 18px; text-align: center; color: var(--ink-muted); font-variant-numeric: tabular-nums; flex: none; }
+.ladder .wire { flex: 1; width: 1px; background: var(--hairline); margin: 2px 0; }
+.ladder > li:last-child .wire { background: transparent; }
+.ladder button.stage { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 120px 180px; gap: 3px 12px; text-align: left; background: var(--panel); border: 1px solid var(--hairline); border-radius: 4px; padding: 8px 10px; margin-bottom: 6px; font: inherit; color: inherit; cursor: pointer; }
+.ladder button.stage:hover { border-color: var(--accent); }
+.ladder button.stage[aria-current="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.ladder .stage .name { grid-column: 1; font-weight: 600; }
+.ladder .stage .takes { grid-column: 1; color: var(--ink-muted); font-size: 12.5px; }
+.ladder .stage .count { grid-column: 2; grid-row: 1 / span 2; color: var(--ink-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ladder .stage .where { grid-column: 3; grid-row: 1 / span 2; color: var(--ink-muted); font-size: 12.5px; }
+.ladder .stage .where b { display: block; font-weight: 600; color: var(--ink); }
+@media (max-width: 980px) {
+  .ladder button.stage { grid-template-columns: minmax(0, 1fr); }
+  .ladder .stage .count, .ladder .stage .where { grid-column: 1; grid-row: auto; }
+}
+
+/* A number that opens what produced it. Underlined as well as coloured, so it does not rely on colour alone. */
+button.val { font: inherit; font-variant-numeric: tabular-nums; background: none; border: 0; padding: 1px 3px; margin: -1px -3px; border-radius: 3px; color: var(--accent); border-bottom: 1px dotted var(--accent); cursor: pointer; }
+button.val:hover { background: var(--sunken); }
+button.val[aria-current="true"] { background: var(--accent); color: var(--accent-ink); border-bottom-color: var(--accent); }
+
+.trace-panel { width: 420px; }
+.trace-panel h2:focus-visible, .trace-panel h3:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.trace-panel h3 { font-size: 11px; letter-spacing: 0.02em; color: var(--ink-muted); margin: 16px 0 6px; font-weight: 600; text-transform: uppercase; }
+.panel-headline { font-size: 15px; margin: 0 0 2px; }
+.kv { margin: 0; font-size: 13px; }
+.kv > div { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--hairline); }
+.kv dt { flex: none; width: 42%; color: var(--ink-muted); }
+.kv dd { margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* A route this screen would need and does not have, or one a figure was read at: a name, never a link. */
+.route { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.consequence { font-size: 12px; color: var(--ink-muted); margin: 6px 0 0; }
+/* Something the record does not carry: set apart so it is never read as a figure that came back empty. */
+.unrecorded { border: 1px solid var(--hairline); border-left: 3px solid var(--pending); background: var(--sunken); border-radius: 4px; padding: 8px 10px; font-size: 13px; }
+.unrecorded p { margin: 0 0 6px; }
+.unrecorded p:last-child { margin: 0; }

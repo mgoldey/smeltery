@@ -398,6 +398,14 @@ class RunStage(BaseModel):
         description='where the settings were read from ("tiers", "inputs.<section>", "gates"), null when the stage '
         "records none"
     )
+    takes: list[str] = Field(
+        description="what this stage takes, one sentence per artefact the catalog says its method needs; empty when "
+        "no method owns the stage, which is not the same as taking nothing"
+    )
+    gives: list[str] = Field(description="what it gives, likewise from the method's declared artefacts")
+    summary: str = Field(
+        description="the catalog's one-line summary of the method; empty when no method owns the stage"
+    )
 
 
 class RunStages(BaseModel):

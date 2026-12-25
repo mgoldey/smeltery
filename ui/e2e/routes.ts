@@ -11,6 +11,9 @@ export function routes(): string[] {
     `/run/${IDX.a_resolved}/provenance`,
     `/run/${IDX.c_incomplete}/provenance`,
     ...Object.values(IDX).map((i) => `/run/${i}/results`),
+    // the trace screen, for every fixture: the unranked, incomplete and no-funnel cases are the ones whose
+    // wording about what the record does not carry this page is responsible for
+    ...Object.values(IDX).map((i) => `/run/${i}/trace`),
     `/run/${IDX.a_resolved}/poses`,
     `/run/${IDX.e_noposes}/poses`,
     `/structure`,

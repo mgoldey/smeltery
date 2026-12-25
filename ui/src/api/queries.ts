@@ -66,6 +66,32 @@ export const perPoseQuery = (id: string) =>
     queryFn: () => unwrap(api.GET("/api/runs/{run_id}/per_pose", { params: { path: { run_id: id } } })),
   });
 
+/** Which pairs the cut resolved, as the funnel's own predicate decided: names in ddE order and a boolean matrix. */
+export const resolvedQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["resolved", id],
+    queryFn: () => unwrap(api.GET("/api/runs/{run_id}/resolved", { params: { path: { run_id: id } } })),
+  });
+
+/**
+ * What made one candidate's paired ΔΔE: its poses, the steps that ran with the settings and seconds each one took,
+ * and the engine, build, config and calc log behind them. The key is the one `LineageInspector` has always used, so
+ * the inspector and the trace share one cache entry per candidate.
+ *
+ * This is also the only route that carries per-stage seconds (`LineageStep.seconds`, read off `results.stages`):
+ * `GET /api/runs/{id}/stages` reports `seconds: null` for every row but the measurement.
+ */
+export const lineageQuery = (id: string, candidate: string | undefined) =>
+  queryOptions({
+    queryKey: ["lineage", id, candidate],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/runs/{run_id}/lineage", {
+          params: { path: { run_id: id }, query: { candidate: candidate ?? "" } },
+        }),
+      ),
+  });
+
 /** The stages a run executed, with the settings each one ran under: the knobs beside the numbers. */
 export const stagesQuery = (id: string) =>
   queryOptions({

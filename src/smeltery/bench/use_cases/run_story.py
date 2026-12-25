@@ -25,7 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from smeltery.methods.catalog import Method, catalog
+from smeltery.methods.catalog import ARTEFACTS, Method, catalog
 
 #: Keys of a tier's recorded settings that say what ran rather than how it was configured: the tier's own name, and
 #: the library versions a tier stamps into its settings. They are useful provenance and they are not knobs, so they
@@ -57,6 +57,12 @@ class StoryStage:
     settings: list[Setting]
     #: where `settings` was read from: "tiers", "inputs.<section>", "gates", or None when nothing was recorded
     settings_from: str | None
+    #: what the stage takes, one entry per artefact its method declares it `needs`, in the catalog's own words
+    takes: tuple[str, ...] = ()
+    #: what it gives, likewise from `provides`
+    gives: tuple[str, ...] = ()
+    #: the catalog's one-line summary of the method; "" when no method owns this stage
+    summary: str = ""
 
 
 def _method_for(stage: str, methods: dict[str, Method]) -> Method | None:
@@ -115,6 +121,19 @@ def _settings_of(record: dict, stage: str, m: Method | None) -> tuple[list[Setti
     return [], None
 
 
+def _words(m: Method | None) -> tuple[tuple[str, ...], tuple[str, ...], str]:
+    """What a stage takes and gives, in the catalog's words and nobody else's.
+
+    A `Method` declares the artefacts it `needs` and `provides`, and `ARTEFACTS` holds one sentence for each; both
+    are checked against each other in `Method.__post_init__`, so every name here has a sentence. A stage no method
+    owns takes and gives nothing that the catalog names, which is said as an empty list rather than guessed at from
+    the stage's kind: a reader deciding whether to trust a number must not be shown prose the catalog never wrote.
+    """
+    if m is None:
+        return (), (), ""
+    return tuple(ARTEFACTS[a] for a in m.needs), tuple(ARTEFACTS[a] for a in m.provides), m.summary
+
+
 def stages(run: Any) -> list[StoryStage]:
     """Every stage of `run`'s funnel in execution order, each with the settings it ran under.
 
@@ -130,6 +149,7 @@ def stages(run: Any) -> list[StoryStage]:
         key = str(row.get("stage"))
         m = _method_for(key, methods)
         settings, source = _settings_of(record, key, m)
+        takes, gives, summary = _words(m)
         seconds = row.get("seconds")
         out.append(
             StoryStage(
@@ -144,6 +164,9 @@ def stages(run: Any) -> list[StoryStage]:
                 rung=m.rung if m is not None else None,
                 settings=settings,
                 settings_from=source,
+                takes=takes,
+                gives=gives,
+                summary=summary,
             )
         )
     return out

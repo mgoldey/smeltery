@@ -3613,6 +3613,11 @@ export interface components {
             candidates_in: number | null;
             /** Candidates Out */
             candidates_out: number | null;
+            /**
+             * Gives
+             * @description what it gives, likewise from the method's declared artefacts
+             */
+            gives: string[];
             /** Kind */
             kind: string;
             /** Label */
@@ -3632,6 +3637,16 @@ export interface components {
             settings_from: string | null;
             /** Stage */
             stage: string;
+            /**
+             * Summary
+             * @description the catalog's one-line summary of the method; empty when no method owns the stage
+             */
+            summary: string;
+            /**
+             * Takes
+             * @description what this stage takes, one sentence per artefact the catalog says its method needs; empty when no method owns the stage, which is not the same as taking nothing
+             */
+            takes: string[];
             /** Unranked */
             unranked: boolean;
         };
