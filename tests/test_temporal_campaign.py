@@ -519,3 +519,32 @@ def test_an_execution_of_the_frozen_workflow_still_completes_and_carries_the_arm
     rec = _record(out)
     assert rec["arm"] == "legacy-arm" and rec["ext"]["smeltery.test"] == {"old": True}
     assert Path(summary.record).is_file()
+
+
+def test_a_durable_run_records_what_it_reused_and_a_second_one_reuses_the_measurement(fake, tmp_path, server, queue):
+    """A durable run carries `--stage-cache` on its `RunInput`, so its plan activity opens the store and the
+    measurement is asked for it, exactly as a plain run's is (`tests/test_stage_reuse.py`). Two things follow, and
+    both are asserted here because a run that reused nothing and a run that reused everything looked alike before:
+    the record carries `results.reuse`, and a second identical run into a fresh OUT is served the measurement from
+    the first one's entry. Per-SCF reuse is not wired on this path: its legs run in their own activities, so the
+    second run still schedules its score activities. That is the next piece, not a failure of this one."""
+    store = tmp_path / "store"
+    first, second = tmp_path / "a", tmp_path / "b"
+    records = []
+    for out in (first, second):
+        inp = _staged(tmp_path, TINY, out, stage_cache=str(store))
+        wid = temporal_run.workflow_id(out, Path(inp.config).read_text())
+        try:
+            with worker(server, queue):
+
+                async def go(client, inp=inp):
+                    return await temporal_run.start_and_wait(client, inp, queue, poll_s=0.5, log=lambda *_: None)
+
+                records.append(json.loads(Path(_run(server, go).record).read_text()))
+        finally:
+            _terminate(server, wid)
+
+    a, b = (r["results"]["reuse"] for r in records)  # KeyError here means the store never reached the workflow
+    assert a["reusable"] >= 1 and a["reused"] == 0, a  # nothing to reuse yet: the store was empty
+    assert b["reused"] == b["reusable"] == a["reusable"], b  # everything reusable came from the first run
+    assert records[0]["input_digest"] == records[1]["input_digest"]

@@ -771,14 +771,6 @@ def main(argv: list[str] | None = None) -> int:
         if "excited_states" in cfg:  # no pocket, poses or field: its own short path (smeltery.excited_run)
             return _run_excited(cfg, args, explicit_out, config_info)
         if args.temporal and not args.plan:
-            if args.stage_cache:
-                # The durable path builds its stage bookkeeping with no store (temporal_run's plan activity), so the
-                # flag would be accepted and do nothing. Said here rather than silently, because a run that reuses
-                # nothing looks exactly like a run that reused everything.
-                print(
-                    "stage reuse off: --stage-cache is not used on the durable path (--temporal) yet",
-                    file=sys.stderr,
-                )
             from .temporal_run import run_cli
 
             ts = temporal_settings
@@ -794,6 +786,7 @@ def main(argv: list[str] | None = None) -> int:
                 run_id=args.run_id,
                 arm=args.arm,  # the workflow's record stage writes them into the core record at its first write
                 ext=extra_ext,
+                stage_cache=args.stage_cache,  # the plan activity builds its RunStages with this store
             )
         if args.only_candidate is not None:
             if args.only_candidate not in cfg["candidates"]:

@@ -66,6 +66,17 @@ export const perPoseQuery = (id: string) =>
     queryFn: () => unwrap(api.GET("/api/runs/{run_id}/per_pose", { params: { path: { run_id: id } } })),
   });
 
+/**
+ * What this run reused and what it stored, as its record holds it: `stages` with each entry's provenance, and the
+ * `scf` sub-block. `present` is false for a run made without a stage store, which is not the same as a run that
+ * reused nothing, so a screen must say which rather than drawing both as zero.
+ */
+export const reuseQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["reuse", id],
+    queryFn: () => unwrap(api.GET("/api/runs/{run_id}/reuse", { params: { path: { run_id: id } } })),
+  });
+
 /** Which pairs the cut resolved, as the funnel's own predicate decided: names in ddE order and a boolean matrix. */
 export const resolvedQuery = (id: string) =>
   queryOptions({

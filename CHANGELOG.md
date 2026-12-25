@@ -12,12 +12,14 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   took nothing looked exactly like one whose store took everything. Each cacheable stage in `results.reuse` now
   carries `published`: `written`, `already_present`, or `failed: <reason>`. A stage nothing can store carries none,
   rather than claiming a write that never happened.
-- **A durable run is no longer launched with a stage cache it would ignore.** The workflow's plan activity builds its
-  stage bookkeeping with no store, so `--stage-cache` on that path was accepted and did nothing, and the record
-  carried no `results.reuse` to say so. Bench leaves the flag off a durable launch, and `smeltery run --temporal
-  --stage-cache` says on stderr that the store is not used there yet. A plain run reuses the workspace's store as
-  before. The flag goes back on that path when the store is threaded through `RunInput`
-  (docs/gui-implementation.md, C7).
+- **A durable run reuses the stage store and records what it reused.** `--stage-cache` reached the argv and nothing
+  else: the workflow's plan activity built its stage bookkeeping with no store, so the flag was accepted, did
+  nothing, and left no `results.reuse` in the record to say so -- a run that reused nothing and a run that reused
+  everything were indistinguishable afterwards. `RunInput` now carries the store, its plan activity opens it, and
+  the record written at the end carries the block, so an identical second run is served the measurement from the
+  first one's entry. Per-SCF reuse is not wired on that path yet; its legs run in their own activities. The store
+  survives the stage checkpoints, which is what lets the measurement see it, and a payload from an execution
+  started before the field decodes with it unset, as that run behaved.
 - **A block can pin its own engine build.** `require_engine` in a method's own section
   (`[field_interaction] require_engine = "0.1.0rc15"`, or a table where a stage drives more than one engine) pins
   that stage's build, where `[run] require_engines` pins every stage that drives the engine. A funnel's engines move
@@ -27,6 +29,11 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   build. Like the run's, it never moves `input_digest`: it is not a knob, and it is taken out of the section before
   the tier is built and before a hook-bearing method's section goes into the inputs.
 
+- **The API serves what a run reused.** `results.reuse` was written and no route served it, so the one question the
+  stage ladder exists to answer -- computed here, or served from the store -- could not be asked of the API at all.
+  `GET /api/runs/{id}/reuse` serves the block unchanged, its per-stage provenance and its `scf` sub-block included.
+  A run made without a store answers `present: false` with a reason rather than a block of zeros, because being
+  offered no store and reusing nothing are different facts (docs/gui-implementation.md, C7).
 - **One rule about where a block may go.** `Pipeline.addable` listed the conditions itself -- wired, not implicit,
   not placed, not ruled out by something placed -- and the editor's per-place verdict (`gui.blocks.fit`) listed the
   same four again with its own sentences. Both now read `gui.blocks.why_not_placeable`, so the blocks the palette

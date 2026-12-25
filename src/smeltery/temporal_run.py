@@ -168,6 +168,10 @@ class RunInput:
     #: decodable (a workflow started before they existed carries neither).
     arm: str | None = None
     ext: dict | None = None
+    #: `--stage-cache`: the stage store this run reuses from and stores into (`smeltery.reuse`). None, and a durable
+    #: run records no `results.reuse` at all, which is what it did before this field existed -- an old history
+    #: decodes to None and behaves as it did.
+    stage_cache: str | None = None
 
 
 @dataclass
@@ -834,6 +838,8 @@ def record_sync(done: _Finishing, inp: RunInput) -> RunSummary:
         rec.results["dropped_poses"] = done.dropped
     if inp.config_info is not None:
         rec.results["config"] = inp.config_info
+    if done.stages is not None and (reuse := done.stages.summary()) is not None:
+        rec.results["reuse"] = reuse  # what this run reused and stored; absent without a store, as before
     _stamp_runner(rec, rows, done.builds)
     _refuse_settled(out)  # before the legacy record and pose files: a cancelled job's directory gains none
     path = write_outputs(plan, rec, out, calc_rows=rows)  # calcs.jsonl rewritten atomically, duplicates removed
@@ -1144,8 +1150,14 @@ if TEMPORAL_AVAILABLE:
                 from .reuse import RunStages
 
                 prep, plan = _prepare(inp)
-                stages = RunStages(inp.out)  # the stage log (OUT/stages.partial.jsonl): what a stopped job completed
+                from .reuse import store_for
+
+                # The stage log (OUT/stages.partial.jsonl): what a stopped job completed. With a store, also what
+                # this run reused and stored, which is the block the record carries as `results.reuse`.
+                stages = RunStages(inp.out, store_for(inp.stage_cache))
                 stages.run_id = plan.input_digest[:12]
+                if stages.why_not:
+                    activity.logger.info("stage reuse off: %s", stages.why_not)
                 stages.plan_built(plan, funnel_counts(plan))
                 ref = save_checkpoint(inp.out, {"plan": plan, "stages": stages})
                 return PlanResult(prep, analysis_order(plan.cfg), ref)
@@ -1662,9 +1674,11 @@ def run_cli(
     run_id: str | None = None,
     arm: str | None = None,
     ext: dict | None = None,
+    stage_cache: str | None = None,
 ) -> int:
     """`smeltery run --temporal`: 0 done, 2 the server is down (never a silent fallback), 3 the run failed. `arm` /
-    `ext` (`--arm`, `--ext-json`) reach the core record at its first write, as in a plain run."""
+    `ext` (`--arm`, `--ext-json`) reach the core record at its first write, as in a plain run. `stage_cache`
+    (`--stage-cache`) is the store this run reuses from and stores into, as a plain run's is."""
     if not TEMPORAL_AVAILABLE:
         print("config error: --temporal needs temporalio (the `temporal` extra)", file=sys.stderr)
         return 2
@@ -1686,6 +1700,7 @@ def run_cli(
             run_id=run_id,
             arm=arm,
             ext=ext,
+            stage_cache=stage_cache,
         )
         try:
             s = await start_and_wait(client, inp, task_queue, poll_s)

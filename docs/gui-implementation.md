@@ -187,16 +187,17 @@ than the record behind it: every one of these is a sentence a reader would other
 
 Owned by **C7 (computation identity)**:
 
-1. `GET /api/runs/{id}/reuse`, serving the record's `results.reuse` block unchanged, its `scf` sub-block included.
-   The block is written and no route serves it, so the one question the ladder exists to answer -- computed here
-   or served from the store -- cannot be asked of the API at all.
-2. Write `results.reuse` on the Temporal path. `temporal_run.py`'s plan activity builds its `RunStages` with no
-   store, and `RunStages` records no reuse block without one, so a durable run records nothing about reuse.
-3. Stop passing `--stage-cache` together with `--temporal`, or honour it there. `LaunchRun._command` appends both
-   in one argv today, so the flag is accepted and silently inert for every run Bench launches on the queue.
-4. Record whether a stage entry was published. `StageStore.put` returns False when an entry is already there and
-   reports a failed link to stderr; `RunStages._store` keeps neither, so "stored for later" is not a fact the
-   record holds. A `published` field beside `reused`, carrying written / already-present / failed, would make it one.
+1. ~~`GET /api/runs/{id}/reuse`, serving the record's `results.reuse` block unchanged, its `scf` sub-block
+   included.~~ Done: the route serves the block as the record holds it, and answers `present: false` with a reason
+   for a run made without a store, because being offered no store and reusing nothing are different facts.
+2. ~~Write `results.reuse` on the Temporal path.~~ Done: `RunInput` carries the store, the plan activity opens it,
+   and the record carries the block. The store survives the stage checkpoints, which is what lets the measurement
+   see it. Per-SCF reuse is still not wired on that path: its legs run in their own activities, so a second
+   identical run is served the measurement but still schedules its score activities. That remainder stays here.
+3. ~~Stop passing `--stage-cache` together with `--temporal`, or honour it there.~~ Done, by honouring it: Bench
+   passes the workspace store on both paths again, and a durable run reuses from it.
+4. ~~Record whether a stage entry was published.~~ Done: each cacheable stage carries `published`, one of
+   `written`, `already_present` or `failed: <reason>`, so "stored for later" is a fact the record holds.
 5. A per-key bypass for `--stage-cache`. Without one there is no way to recompute a single stage and compare, which
    is what verifying a cached number means.
 6. `POST /api/runs/{id}/stages/{stage}/recompute`, which needs 5 to exist: relaunch this run's staged config into a

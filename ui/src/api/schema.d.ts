@@ -1275,6 +1275,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/reuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Reuse
+         * @description What this run reused and what it stored (`results.reuse`), as the record holds it.
+         *
+         *     Served unchanged, its per-stage entries and its `scf` sub-block included: whether a stage was computed here or
+         *     served from the store, and where it was served from, is the question the stage ladder exists to answer, and the
+         *     record is the only thing that knows. A run made without a store reports `present = False` rather than an empty
+         *     block, because being offered no store and reusing nothing are different facts.
+         */
+        get: operations["run_reuse_api_runs__run_id__reuse_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/scene": {
         parameters: {
             query?: never;
@@ -3603,6 +3628,24 @@ export interface components {
             verdict: components["schemas"]["Verdict"];
             /** Z */
             z: number;
+        };
+        /**
+         * RunReuse
+         * @description What a run reused and stored, as its record holds it.
+         *
+         *     `reuse` is the record's `results.reuse` block unchanged, `stages` and `scf` included. It is None when the run
+         *     was made without a stage store; `present` then says so and `reason` says why, because a run that reused nothing
+         *     and a run that was never offered a store are different facts.
+         */
+        RunReuse: {
+            /** Present */
+            present: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Reuse */
+            reuse: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * RunStage
@@ -7236,6 +7279,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Resolved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    run_reuse_api_runs__run_id__reuse_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunReuse"];
                 };
             };
             /** @description Validation Error */
