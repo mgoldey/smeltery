@@ -127,6 +127,7 @@ def run_detail(request: Request, run_id: str) -> M.RunDetail:
         unranked=r.unranked,
         has_pose_output=r.has_pose_output,
         makes_poses="excited_states" not in r.record.get("inputs", {}),
+        has_spectra=r.has_spectra,
         calibration=_calibration(r.record["results"].get("calibration")),
         n_poses={k: int(v["n_poses"]) for k, v in poses.items()},
         unit=r.unit,

@@ -95,6 +95,9 @@ class RunDetail(BaseModel):
     # False for a run whose method has no poses at all (an [excited_states] screen ranks molecules by their absorption
     # band: no pocket, poses or receptor), so an empty pose view is what the run is, not an old record to re-run.
     makes_poses: bool = True
+    has_spectra: bool = Field(
+        default=False, description="the run has an [excited_states] step, so `spectra` and `spectrum` have an answer"
+    )
     calibration: Calibration | None = None
     n_poses: dict[str, int]
     unit: str
@@ -524,9 +527,9 @@ class CatalogOut(BaseModel):
 
 class LineagePose(BaseModel):
     pose: int
-    value: float
-    parent_value: float
-    difference: float
+    value: float | None = Field(description="None only when unpaired: the parent has more conformers")
+    parent_value: float | None = Field(description="None only when unpaired: the candidate has more conformers")
+    difference: float | None = Field(description="None when the run's values are not paired")
 
 
 class LineageStep(BaseModel):
@@ -556,14 +559,19 @@ class Lineage(BaseModel):
     """What made one candidate's paired ΔΔE: its poses, the steps that ran, and what the run recorded about itself."""
 
     candidate: str
-    quantity: str
+    quantity: str = Field(description="what the cut ranked on: dE_int, or an excited-state run's target_offset_nm")
+    unit: str
     parent: str
     mean: float
     sem: float
     n: int
+    paired: bool = Field(
+        description="False for an excited-state run: each molecule's conformers are its own, so `mean` is a "
+        "difference of means and a row's two values have nothing to do with each other"
+    )
     poses: list[LineagePose]
     steps: list[LineageStep]
-    field: LineageField
+    field: LineageField | None = Field(description="None for a run whose method has no pocket field")
     engine: dict[str, Any]
     smeltery: dict[str, Any] | None
     digest: str
