@@ -40,7 +40,7 @@ def test_publishing_stays_top_level_in_release_yml():
     """PyPI trusted publishing does not work from a reusable workflow, and the PyPI publisher names release.yml."""
     text = (WORKFLOWS / "release.yml").read_text()
     publish = text[text.index("\n  publish:") :]
-    assert "needs: build" in publish and "id-token: write" in publish and "name: pypi" in publish
+    assert "needs: [build, desktop]" in publish and "id-token: write" in publish and "name: pypi" in publish
     assert re.search(r"uses:\s*pypa/gh-action-pypi-publish@[0-9a-f]{40}", publish)
 
 

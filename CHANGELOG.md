@@ -51,6 +51,20 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   cleared G10 at the crystal pose with it). Opt-in. `xtb = true` adds tier 2: GFN2-xTB in the field plus the same
   wall, continuing from the tier-1 geometry (`tiers.xtb_energy_gradient` reads xtb's gradient, which includes the
   field's force). The wall is soft against a full charge, so tier 2 can end closer to a site than tier 1; G10 judges.
+- **Smeltery as an app** for Windows, Macs with Apple silicon, and Linux ([docs/install.md](docs/install.md)). It carries
+  its own Python, ferric and the versions in `uv.lock`, and the xTB binary, so nothing has to be installed first. It
+  opens on a finished example and says on the first start which engines the system lacks: Vina, off Linux. Closing it
+  with a run computing asks whether to let the run carry on. The `desktop` workflow builds, installs and uses it on all
+  three systems, and a release attaches the installers.
+- Runs started from Bench, and `smeltery submit` on macOS, now work without `/proc`. Bench identified its processes
+  through it, so on macOS and Windows every live run would have been declared lost. psutil answers there; it is a
+  dependency on those systems only, and Linux is unchanged.
+- On Windows a run no longer stops at its second SCF, and Bench can show its log: both read files with `os.pread`,
+  which Windows does not have.
+- The interface builds from a checkout on macOS and Windows. `Markdown.tsx` and `markdown.ts` are one file name on
+  their disks; the parser is now `parseMarkdown.ts`.
+- The `bench` extra includes `pdb2pqr`. `smeltery bench --demo` seeds pipelines with a `.pdb` pocket, which need
+  `pdb2pqr30` before they can be planned or previewed.
 - `tests/test_core_record_conformance.py`: every record smeltery writes (converted prebuilt runs, a job's failed
   record) passes attestation's conformance suite (`attestation_schema.conformance.check_run_dir`), the check
   attestation's ledger quarantines on, so a non-conforming record fails here rather than in a user's `attest runs

@@ -13,9 +13,12 @@ Every pid stored here is stored with its identity (boot id + the start time from
 pid is trusted or signalled unless its identity still matches: after a reboot or PID reuse a stored pid can name an
 unrelated process.
 
-Standard library only, and run by path rather than with `-m`: importing the `smeltery` package pulls in RDKit and
-the rest of the funnel, a cost every task would pay for nothing. That is also why the logging setup shared with
-Bench (`setup_logging`, `JsonFormatter`) lives here: a supervisor cannot import a sibling module.
+macOS and Windows have no /proc, so there the same four questions (who is this pid, what is under it, how much memory
+does that hold, end it) go to psutil, a dependency on those two systems only. Linux never imports it.
+
+Standard library only on Linux (plus psutil elsewhere), and run by path rather than with `-m`: importing the `smeltery`
+package pulls in RDKit and the rest of the funnel, a cost every task would pay for nothing. That is also why the logging
+setup shared with Bench (`setup_logging`, `JsonFormatter`) lives here: a supervisor cannot import a sibling module.
 
 Logging: every lifecycle transition is logged on the `smeltery.bench.tasks` logger with the task id (`task_event`).
 A supervisor outlives the Bench that started it and inherits its stderr and its `SMELTERY_BENCH_LOG_LEVEL` /
@@ -37,6 +40,7 @@ import time
 from collections.abc import Callable, Generator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 BUSY_TIMEOUT_S = 30
 LOG_LEVEL_ENV = "SMELTERY_BENCH_LOG_LEVEL"
@@ -44,6 +48,16 @@ LOG_JSON_ENV = "SMELTERY_BENCH_LOG_JSON"
 _log = logging.getLogger("smeltery.bench.tasks")
 _PAGE_SIZE = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
 _GB = 1024**3
+_WINDOWS = os.name == "nt"
+#: Whether /proc answers here. False on macOS and Windows, where psutil does.
+_HAS_PROC = os.path.isfile("/proc/self/stat")
+#: What keeps a child out of its parent's Ctrl+C: a new session on POSIX, a new process group on Windows (where
+#: `start_new_session` is accepted and ignored). No console window either: the app that starts Bench has none to share.
+DETACHED: dict[str, Any] = (
+    {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)}
+    if _WINDOWS
+    else {"start_new_session": True}
+)
 
 
 def utc() -> str:
@@ -128,10 +142,34 @@ def connect(db: str | Path, *, immediate: bool = False) -> Generator[sqlite3.Con
         con.close()
 
 
-# ---------------------------------------------------------------------------------------------------- /proc
+# ---------------------------------------------------------------------------------------------------- processes
+
+
+def _psutil() -> Any:
+    """psutil, for the systems without /proc. A missing one is an error, never a silent "no such process": that answer
+    would make Bench declare every live run lost."""
+    try:
+        import psutil
+    except ImportError as e:
+        raise RuntimeError(
+            "this system has no /proc, so Bench needs psutil to follow the runs it starts: pip install psutil"
+        ) from e
+    return psutil
+
+
+def _ps(pid: int) -> Any | None:
+    """The live, non-zombie psutil process `pid`, or None."""
+    psutil = _psutil()
+    try:
+        p = psutil.Process(pid)
+        return None if p.status() in (psutil.STATUS_ZOMBIE, psutil.STATUS_DEAD) else p
+    except psutil.Error:
+        return None
 
 
 def _boot_id() -> str:
+    if not _HAS_PROC:
+        return ""
     try:
         return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     except OSError:
@@ -147,6 +185,13 @@ def proc_identity(pid: int | None) -> str | None:
     equal only for the same process: a reused pid has a later start time, and a reboot changes the boot id."""
     if not pid:
         return None
+    if not _HAS_PROC:
+        p = _ps(pid)
+        try:
+            # Wall-clock start time, so a reboot changes it too: no boot id is needed.
+            return None if p is None else f"started:{p.create_time():.6f}"
+        except _psutil().Error:
+            return None
     try:
         with open(f"/proc/{pid}/stat") as fh:
             # comm (field 2) can hold spaces and parens: split after the LAST ')'. Then field 3 is rest[0].
@@ -164,7 +209,13 @@ def same_process(pid: int | None, identity: str | None) -> bool:
 
 
 def descendants(pid: int) -> list[int]:
-    """Every process under `pid`, walked through /proc. Empty when it cannot be determined."""
+    """Every process under `pid`. Empty when it cannot be determined."""
+    if not _HAS_PROC:
+        p = _ps(pid)
+        try:
+            return [] if p is None else [c.pid for c in p.children(recursive=True)]
+        except _psutil().Error:
+            return []
     children: dict[int, list[int]] = {}
     try:
         pids = [int(e) for e in os.listdir("/proc") if e.isdigit()]
@@ -190,6 +241,14 @@ def rss_bytes(pid: int) -> int | None:
     and a cap that ignored the children would never fire. None when it cannot be read."""
     total, seen = 0, False
     for p in (pid, *descendants(pid)):
+        if not _HAS_PROC:
+            one = _ps(p)
+            try:
+                if one is not None:
+                    total, seen = total + one.memory_info().rss, True
+            except _psutil().Error:
+                pass
+            continue
         try:
             with open(f"/proc/{p}/statm") as fh:
                 pages = int(fh.read().split()[1])
@@ -202,7 +261,13 @@ def rss_bytes(pid: int) -> int | None:
 
 def kill_group(pgid: int, grace: float = 2.0) -> None:
     """SIGTERM the task's process group (the task is its own session leader), then SIGKILL what is left after
-    `grace`. The caller must have checked the pid's identity first."""
+    `grace`. The caller must have checked the pid's identity first.
+
+    Windows has neither process groups in this sense nor SIGTERM, so there the task and everything under it is
+    terminated outright."""
+    if _WINDOWS:
+        _kill_tree(pgid)
+        return
     try:
         os.killpg(pgid, signal.SIGTERM)
     except ProcessLookupError:
@@ -225,6 +290,20 @@ def kill_group(pgid: int, grace: float = 2.0) -> None:
         _log.warning("not permitted to SIGKILL process group %s", pgid, exc_info=True)
 
 
+def _kill_tree(pid: int) -> None:
+    """End `pid` and its descendants. The tree is read before anything dies: a dead parent has no children to list."""
+    psutil = _psutil()
+    procs = [p for p in (_ps(q) for q in (pid, *descendants(pid))) if p is not None]
+    for p in procs:
+        try:
+            p.kill()
+        except psutil.NoSuchProcess:
+            pass
+        except psutil.AccessDenied:
+            _log.warning("not permitted to end process %s", p.pid, exc_info=True)
+    psutil.wait_procs(procs, timeout=5)
+
+
 # ---------------------------------------------------------------------------------------------------- scheduling
 
 #: Popen handles of supervisors this process started, kept so they are reaped (a zombie supervisor would otherwise
@@ -242,8 +321,8 @@ def spawn_supervisor(db: str | Path, task_id: str) -> subprocess.Popen:
         # Bench's do. Otherwise (a library caller, a test) the supervisor must not hold open a pipe its parent's own
         # caller is reading to EOF: that caller would wait for the task, not just for the submitter.
         stderr=None if log_env_requested() else subprocess.DEVNULL,
-        start_new_session=True,  # Ctrl+C on Bench, or Bench exiting, must not reach the task
         close_fds=True,
+        **DETACHED,  # Ctrl+C on Bench, or Bench exiting, must not reach the task
     )
     _STARTED.append(p)
     return p
@@ -386,6 +465,12 @@ class Supervisor:
         proc.wait()
         return "stopped", None
 
+    @staticmethod
+    def _own_pids() -> tuple[int, ...]:
+        """The pids whoever started this process may know it by. In a Windows virtual environment `python.exe` is a
+        small launcher that runs the real interpreter as its child and waits, so Popen returned our parent's pid."""
+        return (os.getpid(), os.getppid()) if _WINDOWS else (os.getpid(),)
+
     def run(self) -> int:
         # IMMEDIATE, not a plain read: the promoter that started this process still holds the write lock, and under
         # WAL a plain read would see the row as it was before that transaction (still `queued`) and give up.
@@ -395,7 +480,7 @@ class Supervisor:
                 "FROM tasks WHERE id=?",
                 (self.tid,),
             ).fetchone()
-        if row is None or row[0] != "running" or row[1] != os.getpid():
+        if row is None or row[0] != "running" or row[1] not in self._own_pids():
             return 0  # not this process's task: started by mistake, or already resolved
 
         def _stop(_sig, _frame):
@@ -484,7 +569,7 @@ class Supervisor:
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,
                 env=job.env,
-                start_new_session=True,
+                **DETACHED,
             )
         # A task can exit before the first sampling pass, and /proc is gone the moment it does: read once now.
         peak = rss_bytes(proc.pid) or 0
