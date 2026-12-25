@@ -178,11 +178,14 @@ def test_recompute_runs_a_stage_again_and_keeps_the_entry_it_is_checked_against(
     assert "recomputed on purpose" in stage["why"]
     assert entry_path.read_bytes() == stored  # the entry under test is untouched
 
-    # The recomputed stage is stored beside it rather than over it. Its traced manifest differs, because declining
-    # to serve the legs means different smeltery code ran, and the store keys a traced entry by the code that made
-    # it; `put` keeps the first complete entry under any one manifest, so neither run can overwrite the other.
+    # Nothing replaced it. `put` keeps the first complete entry under any one traced manifest, so the recompute
+    # either found its own manifest already stored and wrote nothing, or stored beside the first under a manifest
+    # of its own; which of the two depends on whether declining to serve the legs changed the set of smeltery
+    # files that ran, and that varies with what is installed. Either way the entry under test survives, which is
+    # the property the bypass needs, so the count is not the thing to assert.
     beside = sorted((store / key[:2]).glob(f"{key}*.json"))
-    assert len(beside) == 2 and entry_path in beside
+    assert entry_path in beside
+    assert stage["published"] in ("written", "already_present")
 
     # And the fresh measurement agrees with the stored one, which is the whole point of the exercise. The
     # comparison is on the timeless digest, not on `output_digest`: the stage's calc log carries each SCF's

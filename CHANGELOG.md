@@ -33,8 +33,9 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   there was no way to verify a cached number: the only lever was deleting the store. `--recompute STAGE`
   (repeatable, and carried onto the durable path) runs that stage rather than serving it, and declines its SCF legs
   too, because serving the legs would recompute nothing and compare a cached number against itself. The stored
-  entry is left where it is, since the run meant to check it must not replace it; the fresh measurement is stored
-  beside it under its own traced manifest. Every entry in `results.reuse` now says whether it was `recomputed`, so
+  entry is left where it is, since the run meant to check it must not replace it: `put` keeps the first complete
+  entry under any one traced manifest, so the fresh measurement either finds its own manifest already stored or
+  lands beside the first under a manifest of its own. Every entry in `results.reuse` now says whether it was `recomputed`, so
   a stage run on purpose and one the store simply did not hold are different facts, and the stage panel says which.
   Each entry also carries `output_digest_timeless`, which is what a comparison has to be made on: the calc log
   carries each SCF's `seconds`, so two identical measurements of the same geometry never share a plain
