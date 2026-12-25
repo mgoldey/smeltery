@@ -13,11 +13,16 @@ A run is a pipeline of **stages**. Each stage is one **method** from the catalog
 
   A rung is a **view of two independent things**, and `Method` exposes both. `phase` (`PHASES`) is *when* a stage
   runs — a real total order over the pipeline, in which `input` is not "less rigorous" than `geometry`. `rigour`
-  (`RIGOUR`) is *how good the physics is*, and it orders methods **only within one `quantity`**: GFN2 is a cheaper
-  estimate of the same `dE_int` as PBE, while a synthesizability heuristic is not a cheaper anything.
+  (`RIGOUR`) is *how good the physics is*, and it orders methods **only within one `measures`**: RHF and KS-DFT are
+  two rigours of the same `dE_int`, while a synthesizability heuristic is not a cheaper anything.
   `m.comparable_rigour(other)` is the predicate, and it is False across quantities — asking whether
   `field_dft_interaction` or `designability` is "more rigorous" is a category error. Note `surface_esp` is
-  `ab_initio` too and still not comparable to `field_interaction`, because it measures `esp`, not `dE_int`.
+  `ab_initio` too and still not comparable to `field_interaction`, because it measures `esp`, not `dE_int`; and
+  `gfn2` is **not** a cheaper estimate of that `dE_int`, because its tier writes `E_gfn2`, a total energy whose
+  ordering against DFT is Spearman 0.011 (n = 20). What a stage measures and what may be ranked on it are two
+  declarations: `measures` names the quantity its tier produces (the rigour axis), `ranks_on` what a downstream cut
+  may consume (`None` for `gfn2` and `forcefield`, which are gates), and `rank_evidence` carries the correlation
+  that settles which it is. `Method.quantity` is a compatibility name for `measures`.
 
   This is load-bearing for what the funnel is for. A candidate worth synthesising needs **affinity and buildability
   and safety**, which are different quantities. A single ladder forces them into one order and invites "scores

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, unwrap, type Schemas } from "../api/client";
 import { Writable } from "./ReadOnly";
 import { useOpenRunPipeline } from "./workspace/openFromRun";
+import { deltaLabel } from "./quantity";
 import { stamp } from "./time";
 
 type Lineage = Schemas["Lineage"];
@@ -10,6 +11,8 @@ const ABSENT = "not recorded for this run";
 function Absent() {
   return <span className="absent">{ABSENT}</span>;
 }
+
+const fixed = (v: number | null) => (v === null ? "—" : v.toFixed(2));
 
 function fmtSeconds(s: number | null): string {
   return s === null ? "not timed" : `${s.toFixed(1)} s`;
@@ -37,19 +40,22 @@ function MadeBy({ l }: { l: Lineage }) {
               </td>
             </tr>
           ))}
-          <tr data-testid="made-field">
-            <td>Field</td>
-            <td>
-              {l.field.n_charges} charges
-              {l.field.provenance === null || miss("field.provenance") ? (
-                <>
-                  , provenance <Absent />
-                </>
-              ) : (
-                `, ${settingsText(l.field.provenance)}`
-              )}
-            </td>
-          </tr>
+          {/* An excited-state run has no pocket: a "0 charges" row would read as a field that failed to load. */}
+          {l.field === null ? null : (
+            <tr data-testid="made-field">
+              <td>Field</td>
+              <td>
+                {l.field.n_charges} charges
+                {l.field.provenance === null || miss("field.provenance") ? (
+                  <>
+                    , provenance <Absent />
+                  </>
+                ) : (
+                  `, ${settingsText(l.field.provenance)}`
+                )}
+              </td>
+            </tr>
+          )}
           <tr data-testid="made-engine">
             <td>Engine</td>
             <td>{Object.keys(l.engine).length === 0 ? <Absent /> : settingsText(l.engine)}</td>
@@ -82,7 +88,7 @@ function MadeBy({ l }: { l: Lineage }) {
   );
 }
 
-/** What made one candidate's paired ΔΔE: its poses, then the steps and records behind them. */
+/** What made one candidate's ΔΔE (or its band's distance from the target): its values, then the steps behind them. */
 export function LineageInspector({ runId, candidate, onClose }: { runId: string; candidate: string; onClose: () => void }) {
   const q = useQuery({
     queryKey: ["lineage", runId, candidate],
@@ -97,26 +103,34 @@ export function LineageInspector({ runId, candidate, onClose }: { runId: string;
       {q.isError ? <p className="field-error">{q.error.message}</p> : null}
       {l ? (
         <>
-          <p className="lede">
-            Paired {l.quantity} = {l.mean.toFixed(2)} ± {l.sem.toFixed(2)}: the mean over {l.n} paired poses of {candidate}'s
-            value minus {l.parent}'s in the same pose.
-          </p>
-          <table className="grid" aria-label="Per-pose values">
+          {l.paired ? (
+            <p className="lede">
+              Paired {l.quantity} = {l.mean.toFixed(2)} ± {l.sem.toFixed(2)}: the mean over {l.n} paired poses of {candidate}'s
+              value minus {l.parent}'s in the same pose.
+            </p>
+          ) : (
+            <p className="lede">
+              {deltaLabel(l.quantity)} = {l.mean.toFixed(2)}
+              {l.sem > 0 ? ` ± ${l.sem.toFixed(2)}` : ""} {l.unit}: {candidate}'s mean over its conformers minus {l.parent}'s
+              over its own. The conformers of two molecules are not pairs.
+            </p>
+          )}
+          <table className="grid" aria-label={l.paired ? "Per-pose values" : "Per-conformer values"}>
             <thead>
               <tr>
-                <th className="num">Pose</th>
+                <th className="num">{l.paired ? "Pose" : "Conformer"}</th>
                 <th className="num">{candidate}</th>
                 <th className="num">{l.parent}</th>
-                <th className="num">Difference</th>
+                {l.paired ? <th className="num">Difference</th> : null}
               </tr>
             </thead>
             <tbody>
               {l.poses.map((p) => (
                 <tr key={p.pose}>
                   <td className="num">{p.pose}</td>
-                  <td className="num">{p.value.toFixed(2)}</td>
-                  <td className="num">{p.parent_value.toFixed(2)}</td>
-                  <td className="num">{p.difference.toFixed(2)}</td>
+                  <td className="num">{fixed(p.value)}</td>
+                  <td className="num">{fixed(p.parent_value)}</td>
+                  {l.paired ? <td className="num">{fixed(p.difference)}</td> : null}
                 </tr>
               ))}
             </tbody>

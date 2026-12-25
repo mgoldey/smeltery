@@ -736,7 +736,9 @@ def main(argv: list[str] | None = None) -> int:
         elif explicit_out:  # a combine writes its record into OUT
             _guard_out(args.out, None)
         cfg = load_config(args.config)
-        given = tomllib.loads(Path(args.config).read_text())  # verbatim: load_config adds `_dir`, a machine path
+        given = tomllib.loads(
+            Path(args.config).read_text(encoding="utf-8")
+        )  # verbatim: load_config adds `_dir`, a machine path
         _enforce_engine_pins(cfg, args)  # before any work: a run on the wrong build is a run to throw away
         # --plan runs no SCF, so planning one candidate of such a config is fine
         if (args.only_candidate is not None and not args.plan) or args.combine:
@@ -798,7 +800,7 @@ def main(argv: list[str] | None = None) -> int:
             # rename to partial-<name>.json and drop cut
             p = Path(path)
             new_path = p.parent / partial_file_name(args.only_candidate)
-            data = json.loads(p.read_text())
+            data = json.loads(p.read_text(encoding="utf-8"))
             data.get("results", {}).pop("cut", None)
             data.get("results", {}).pop("paired_ddE", None)
             if "record_sha256" in data:  # the pops changed the record: restamp it, or verify-run reports an edit
@@ -823,7 +825,7 @@ def main(argv: list[str] | None = None) -> int:
             per_candidate_values = {}
             parent_values = None
             partial_configs = []
-            recs = {p: json.loads(p.read_text()) for p in partials}
+            recs = {p: json.loads(p.read_text(encoding="utf-8")) for p in partials}
             _check_partials(plan, cfg["parent"], recs)
             for p in partials:
                 recp = recs[p]

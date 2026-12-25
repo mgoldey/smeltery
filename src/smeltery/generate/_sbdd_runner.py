@@ -41,7 +41,7 @@ REQUIRED = (
 
 
 def load_request(path):
-    request = json.loads(Path(path).read_text())
+    request = json.loads(Path(path).read_text(encoding="utf-8"))
     missing = [k for k in REQUIRED if k not in request]
     if missing:
         raise ValueError(f"request is missing {missing}")
@@ -170,7 +170,7 @@ def main(argv):
         report, status = run(request), 0
     except BaseException:  # noqa: BLE001 - CUDA out-of-memory and import errors must reach the report too
         report, status = {"ok": False, "error": traceback.format_exc(), "cuda_free_mib": free_gpu_mib()}, 1
-    Path(request["out_report"]).write_text(json.dumps(report, indent=2, sort_keys=True))
+    Path(request["out_report"]).write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
     if status:
         print(report["error"], file=sys.stderr)
     return status

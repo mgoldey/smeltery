@@ -45,7 +45,7 @@ def _place(name: str) -> Place:
     f = root().joinpath(name).joinpath(GALLERY_FILE)
     if not f.is_file():
         raise RuntimeError(f"{name} ships no {GALLERY_FILE}: an example nobody placed has no place on the page")
-    data = tomllib.loads(f.read_text())
+    data = tomllib.loads(f.read_text(encoding="utf-8"))
     rank, tier = data.get("rank"), data.get("tier")
     if not isinstance(rank, int) or isinstance(rank, bool):
         raise RuntimeError(f"{name}/{GALLERY_FILE}: rank must be a whole number, got {rank!r}")
@@ -152,7 +152,7 @@ def example_record(name: str) -> dict[str, Any] | None:
         if d.is_dir():
             records = [c for c in d.iterdir() if c.name.startswith("run-") and c.name.endswith(".json")]
             if records:
-                return json.loads(records[0].read_text())
+                return json.loads(records[0].read_text(encoding="utf-8"))
     return None
 
 
@@ -160,7 +160,7 @@ def about(name: str) -> list[str]:
     """The non-blank lines of `about.md`, stripped."""
     f = folder(name)
     assert f is not None
-    return [ln.strip() for ln in f.joinpath("about.md").read_text().strip().splitlines() if ln.strip()]
+    return [ln.strip() for ln in f.joinpath("about.md").read_text(encoding="utf-8").strip().splitlines() if ln.strip()]
 
 
 class PackagedPrebuilts:

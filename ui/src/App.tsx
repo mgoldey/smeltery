@@ -37,6 +37,9 @@ const Poses = lazy(() =>
 const Results = lazy(() =>
   import("./pages/run/Results").then((m) => ({ default: m.Results })),
 );
+const Summary = lazy(() =>
+  import("./pages/run/Summary").then((m) => ({ default: m.Summary })),
+);
 const Structure = lazy(() =>
   import("./pages/run/Structure").then((m) => ({ default: m.Structure })),
 );
@@ -79,7 +82,10 @@ export function App() {
             }
           />
           <Route path="/run/:runId" element={<RunLayout />}>
-            <Route index element={<Navigate to="results" replace />} />
+            {/* A run opens on what it is and what it answered, not on the ΔΔE table: Results answers a question
+                the reader has not been told yet. Every link that names a tab still lands on that tab. */}
+            <Route index element={<Navigate to="summary" replace />} />
+            <Route path="summary" element={<Summary />} />
             <Route path="results" element={<Results />} />
             <Route path="poses" element={<Poses />} />
             <Route

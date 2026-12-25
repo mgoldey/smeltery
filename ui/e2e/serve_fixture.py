@@ -4,6 +4,8 @@ Builds, under a fresh temporary root, run directories with `tests/gui_fixture.ma
   a_resolved/out     -- RESOLVED
   b_unranked/out     -- UNRANKED (keep=2 falls inside a tie group)
   c_incomplete/out   -- INCOMPLETE (results.cut deleted, as when a task dies mid-SCF)
+and copies the shipped azo-dyes run, a real excited-state run, to f_spectra/out (its calibration shift is -0.04 nm,
+too small to see, so it is made SHIFT_NM here);
 writes what a test needs to know about them to e2e/.fixture.json, and serves `smeltery bench` on BENCH_E2E_PORT.
 BENCH_E2E_BROKEN_QUEUE=1 serves with a task queue that raises, for the degraded-panel tests.
 
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -41,6 +44,21 @@ RUNS = (
 )
 #: Result keys a record written before pose output lacks (docs/gui-contract.md section 1).
 POSE_KEYS = ("per_pose", "units", "poses", "field", "receptor")
+#: The calibration shift f_spectra is given.
+SHIFT_NM = 25.0
+
+
+def spectra_run(out: Path) -> Path:
+    """The shipped azo-dyes run with its calibration shift made SHIFT_NM. Only what the shift moves is changed: the
+    calibrated bands. The roots, and so the curve and the sticks, are the recorded ones."""
+    shutil.copytree(REPO / "src" / "smeltery" / "prebuilt" / "azo-dyes" / "run", out)
+    (path,) = out.glob("run-*.json")
+    rec = json.loads(path.read_text())
+    rec["results"]["calibration"]["shift_nm"] = SHIFT_NM
+    for q in rec["results"]["per_pose"].values():
+        q["lambda_calibrated_nm"] = [v + SHIFT_NM for v in q["lambda_max_nm"]]
+    path.write_text(json.dumps(rec))
+    return path
 
 
 def build(root: Path) -> list[dict]:
@@ -67,6 +85,17 @@ def build(root: Path) -> list[dict]:
             }
         )
     gui_fixture.FLOOR = 0.0
+    path = spectra_run(root / "f_spectra" / "out")
+    rec = json.loads(path.read_text())
+    out.append(
+        {
+            "name": "f_spectra",
+            "path": str(path),
+            "out_dir": str(path.parent),
+            "campaign": rec["campaign"],
+            "digest": rec["input_digest"],
+        }
+    )
     return sorted(out, key=lambda r: r["path"])
 
 

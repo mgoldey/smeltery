@@ -91,7 +91,7 @@ def import_run(original: Path, out_dir: Path) -> Path:
     (out_dir / "original").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(original, out_dir / "original" / original.name)
     target = out_dir / f"run-{converted['input_digest'][:12]}.json"
-    target.write_text(json.dumps(converted, indent=2, sort_keys=True) + "\n")
+    target.write_text(json.dumps(converted, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return target
 
 

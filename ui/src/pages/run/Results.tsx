@@ -13,6 +13,7 @@ import { useScheme } from "../../styles/scheme";
 import { useRunId } from "./RunLayout";
 import { Attrition } from "../../components/Attrition";
 import { CalibrationPanel } from "../../components/CalibrationPanel";
+import { SpectrumPanel } from "../../components/SpectrumPanel";
 import { attritionQuery, ddeQuery, figureQuery, perPoseQuery, runQuery, verdictQuery } from "../../api/queries";
 
 function useFigure(runId: string, name: "forest" | "matrix" | "per_pose" | "per_pose_values", enabled: boolean) {
@@ -43,6 +44,8 @@ export function Results() {
     <div className="body">
       <main className="work">
         <VerdictBanner runId={runId} />
+        {/* An absorption screen is read as spectra first; its ranking, the same views every run has, sits under them. */}
+        {detail.data?.has_spectra ? <SpectrumPanel runId={runId} /> : null}
         {/* A failed ΔΔE read used to leave the verdict banner over empty space, which reads as "this run has no
             analogues" rather than "the table could not be fetched". The two are different facts. */}
         {table.isError ? (

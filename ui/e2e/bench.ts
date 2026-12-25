@@ -32,7 +32,7 @@ export function fixture(): Fixture {
  *
  * A position is a deprecated run reference (B04): it still resolves, so routes.ts can use it at collection time, but
  * a test that can read .fixture.json uses `id(name)` instead -- that is what the app itself links to. */
-export const IDX = { a_resolved: 0, b_unranked: 1, c_incomplete: 2, d_floor: 3, e_noposes: 4 } as const;
+export const IDX = { a_resolved: 0, b_unranked: 1, c_incomplete: 2, d_floor: 3, e_noposes: 4, f_spectra: 5 } as const;
 
 /** A fixture run's stable id, from .fixture.json (so only inside a test, not at collection time). */
 export function id(name: keyof typeof IDX): string {

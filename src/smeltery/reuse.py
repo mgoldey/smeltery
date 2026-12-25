@@ -670,7 +670,7 @@ def read_progress(run_dir: str | os.PathLike[str]) -> list[dict] | None:
     """The completed stages a live (or interrupted) run logged; None when it left no stage log. A torn last line, from
     a kill mid-write, is dropped."""
     try:
-        text = (Path(run_dir) / PROGRESS).read_text()
+        text = (Path(run_dir) / PROGRESS).read_text(encoding="utf-8")
     except OSError:
         return None
     rows = []
@@ -1105,7 +1105,7 @@ def run_stages(run_dir: str | os.PathLike[str]) -> list[dict] | None:
     found = sorted(run_dir.glob("run-*.json"))
     if found:
         try:
-            reuse = (json.loads(found[0].read_text()).get("results") or {}).get("reuse")
+            reuse = (json.loads(found[0].read_text(encoding="utf-8")).get("results") or {}).get("reuse")
         except (OSError, ValueError):
             return None
         return list(reuse["stages"]) if isinstance(reuse, dict) and isinstance(reuse.get("stages"), list) else None

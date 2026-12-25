@@ -108,7 +108,13 @@ SITE_FIELDS = (("q", "float"), ("atom", "int"), ("from_atom", "int"), ("distance
 
 @dataclass(frozen=True)
 class Param:
-    """One knob: its config key, widget kind, default (None = no default) and whether it must be set."""
+    """One knob: its config key, widget kind, default (None = no default) and whether it must be set.
+
+    A numeric knob may also declare the range it is defined over -- `min` (inclusive), `exclusive_min`, `max`
+    and the `unit` the bound is in. The bound is declared HERE and nowhere else: `Param.check` enforces it, and
+    both the GUI (`smeltery.gui.pipeline.Pipeline.check`) and the CLI (`smeltery.config`) go through it, so a
+    value the physics has no meaning for cannot enter by one door while the other refuses it.
+    """
 
     name: str
     kind: str
@@ -117,15 +123,47 @@ class Param:
     help: str = ""
     choices: tuple = ()
     optional: bool = False  # the value may be left unset (None) even though it is not required
+    min: float | None = None  # inclusive lower bound
+    exclusive_min: float | None = None  # strict lower bound (the value may not equal it)
+    max: float | None = None  # inclusive upper bound
+    unit: str = ""  # the unit the bounds and the default are in, for the message and the form
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
             raise ValueError(f"param {self.name!r}: unknown kind {self.kind!r}; one of {KINDS}")
         if (self.kind == "choice") != bool(self.choices):
             raise ValueError(f"param {self.name!r}: choices go with kind 'choice' and only with it")
+        bounds = {k: getattr(self, k) for k in ("min", "exclusive_min", "max") if getattr(self, k) is not None}
+        if bounds and self.kind not in ("int", "float"):
+            raise ValueError(
+                f"param {self.name!r}: bounds {sorted(bounds)} need kind 'int' or 'float', not {self.kind!r}"
+            )
+        if self.min is not None and self.exclusive_min is not None:
+            raise ValueError(f"param {self.name!r}: give min or exclusive_min, not both")
+        low = self.min if self.min is not None else self.exclusive_min
+        if low is not None and self.max is not None and low > self.max:
+            raise ValueError(f"param {self.name!r}: lower bound {low} is above max {self.max}")
+        if self.default is not None and isinstance(self.default, (int, float)) and not isinstance(self.default, bool):
+            why = self._bounds_error(self.default)
+            if why:
+                raise ValueError(f"param {self.name!r}: its own default is out of bounds -- {why}")
+
+    def _bounds_error(self, value) -> str | None:
+        """Why `value` is outside this param's declared range, or None. Kind is the caller's check."""
+        where = f" {self.unit}" if self.unit else ""
+        if self.min is not None and value < self.min:
+            return f"{self.name} must be at least {self.min}{where}, got {value!r}"
+        if self.exclusive_min is not None and value <= self.exclusive_min:
+            return f"{self.name} must be greater than {self.exclusive_min}{where}, got {value!r}"
+        if self.max is not None and value > self.max:
+            return f"{self.name} must be at most {self.max}{where}, got {value!r}"
+        return None
 
     def check(self, value) -> str | None:
-        """None if `value` is acceptable for this kind, else why not. Semantics are the config validator's job."""
+        """None if `value` is acceptable for this kind AND inside its declared bounds, else why not.
+
+        Anything beyond kind and range -- which other sections it needs, what the number means -- stays the
+        config validator's job."""
         if value is None:
             return f"{self.name} is required" if self.required else None
         num = (int, float)
@@ -150,7 +188,7 @@ class Param:
             "sites": _sites_ok,
         }[self.kind]
         if ok(value):
-            return None
+            return self._bounds_error(value) if self.kind in ("int", "float") else None
         want = (
             f"one of {list(self.choices)}"
             if self.kind == "choice"
@@ -235,17 +273,41 @@ class Method:
         return _RIGOUR_OF_RUNG[self.rung]
 
     @property
-    def quantity(self) -> str | None:
-        """The quantity this method measures, or None when it measures nothing.
+    def measures(self) -> str | None:
+        """The physical quantity this method measures, or None when it measures nothing.
 
-        Two methods are rigour-comparable when and only when this matches. `dE_int` from GFN2 and
-        from PBE are the same quantity at different rigour; `designability` is a different question
-        and is not a cheaper or worse anything.
+        This is the rigour axis: two methods are rigour-comparable when and only when it matches. It names a
+        key the tier's own `produces()` writes (`tests/test_catalog_conformance.py`), so the catalog cannot
+        claim a quantity the code does not compute -- which is how `gfn2` came to be declared as measuring the
+        same `dE_int` as PBE while its tier writes a GFN2 total energy.
         """
+        return self._spec_field("measures")
+
+    @property
+    def ranks_on(self) -> str | None:
+        """The quantity a downstream cut may consume from this method, or None when nothing may rank on it.
+
+        Not the same question as `measures`. A gate measures a number honestly and carries no order (`gfn2`,
+        `forcefield`); an excited-state stage measures `lambda_max_nm` and ranks on the derived
+        `target_offset_nm`. None here means a cut configured against this stage alone has nothing to rank.
+        """
+        return self._spec_field("ranks_on")
+
+    @property
+    def rank_evidence(self) -> str:
+        """What was measured about this method's ordering: the correlation, its n, and where it is recorded."""
+        return self._spec_field("rank_evidence") or ""
+
+    @property
+    def quantity(self) -> str | None:
+        """Compatibility name for `measures` (the API and the UI read `quantity`)."""
+        return self.measures
+
+    def _spec_field(self, name: str):
         from . import registry
 
         spec = registry().get(self.key)
-        return spec.quantity if spec is not None else None
+        return getattr(spec, name) if spec is not None else None
 
     @property
     def task(self) -> str | None:
@@ -265,11 +327,13 @@ class Method:
         False when either measures nothing, or when they measure DIFFERENT quantities. Asking which
         of `field_dft_interaction` and `designability` is more rigorous is a category error: one is
         an interaction energy, the other a synthesizability heuristic, and a funnel aiming at
-        candidates worth making needs both rather than the better of them.
+        candidates worth making needs both rather than the better of them. A GFN2 total energy and a
+        PBE interaction energy are a category error of the same kind, which is why this reads
+        `measures` -- the quantity the tier actually writes -- and not a hopeful label.
         """
         if self.rigour is None or other.rigour is None:
             return False
-        return self.quantity is not None and self.quantity == other.quantity
+        return self.measures is not None and self.measures == other.measures
 
     def param(self, name: str) -> Param:
         for p in self.params:
@@ -287,6 +351,7 @@ class Method:
         d.update({k: list(d[k]) for k in ("needs", "provides", "extras", "exclusive")})
         d["params"] = [p.as_dict() for p in self.params]
         d["rung_index"] = self.rung_index
+        d.update(measures=self.measures, ranks_on=self.ranks_on, rank_evidence=self.rank_evidence)
         d.update(_tier_facts(self.tier))
         return d
 
@@ -338,7 +403,10 @@ def _tier_facts(tier: str | None) -> dict:
     from ..tier_registry import registered_tiers
 
     cls = registered_tiers()[tier]
-    flag = getattr(cls, "is_delta_g", True)  # a property on some tiers: then only an instance can say
+    # A tier that has not declared `is_delta_g` reports None (undeclared), never True: a missing declaration
+    # is read as a refusal everywhere else (`smeltery.funnel.paired_delta`), so it may not read as a permission
+    # here. `None` is also what a property on the class gives, where only an instance can say.
+    flag = getattr(cls, "is_delta_g", None)
     facts: dict = {
         "produces": {},
         "floors": {},
@@ -364,6 +432,29 @@ def engine_builds(keys=None) -> dict[str, dict]:
 
     names = {e for k in (keys if keys is not None else catalog()) for e in _tier_facts(catalog()[k].tier)["engines"]}
     return {n: engine_module.identity(n) for n in sorted(names)}
+
+
+def tier_floor_at(key: str, knobs: dict | None, quantity: str) -> float | None:
+    """`key`'s tier's systematic floor for `quantity` AT THE KNOBS GIVEN, or None when it has none there.
+
+    The knobs matter: a floor is measured at one method, functional and basis and holds for no other
+    (`smeltery.tiers.MeasuredAt`), so asking a default-constructed tier what the floor is answers for a
+    pipeline nobody configured. None covers all three honest absences -- the method runs no tier, the tier
+    cannot be built from these knobs, or the floor at these settings was never measured.
+    """
+    from ..tier_registry import registered_tiers
+
+    spec = catalog().get(key)
+    if spec is None or spec.tier is None:
+        return None
+    try:
+        tier = registered_tiers()[spec.tier](**(knobs or {}))
+    except Exception:  # knobs this tier does not take, or inputs a config cannot carry: it cannot say
+        return None
+    try:
+        return tier.systematic_floor(quantity)
+    except KeyError:  # it does not produce that quantity at all
+        return None
 
 
 def floor_status(method: Method) -> str:

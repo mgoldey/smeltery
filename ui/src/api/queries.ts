@@ -41,10 +41,36 @@ export const figureQuery = (id: string, name: string, theme: Theme) =>
       unwrap(api.GET("/api/runs/{run_id}/figures/{name}", { params: { path: { run_id: id, name }, query: { theme } } })),
   });
 
+/** Every excitation an `[excited_states]` run recorded; a 409 for a run without that step. */
+export const spectraQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["spectra", id],
+    queryFn: () => unwrap(api.GET("/api/runs/{run_id}/spectra", { params: { path: { run_id: id } } })),
+  });
+
+/** One molecule's spectrum, drawn with lines `fwhm` eV wide for the page's colour scheme. */
+export const spectrumQuery = (id: string, candidate: string, fwhm: number, theme: Theme) =>
+  queryOptions({
+    queryKey: ["spectrum", id, candidate, fwhm, theme],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/runs/{run_id}/spectrum", {
+          params: { path: { run_id: id }, query: { candidate, fwhm_eV: fwhm, theme } },
+        }),
+      ),
+  });
+
 export const perPoseQuery = (id: string) =>
   queryOptions({
     queryKey: ["per_pose", id],
     queryFn: () => unwrap(api.GET("/api/runs/{run_id}/per_pose", { params: { path: { run_id: id } } })),
+  });
+
+/** The stages a run executed, with the settings each one ran under: the knobs beside the numbers. */
+export const stagesQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["stages", id],
+    queryFn: () => unwrap(api.GET("/api/runs/{run_id}/stages", { params: { path: { run_id: id } } })),
   });
 
 /** Where candidates were lost per stage, with the generator's rejections when the run had a generation step. */
