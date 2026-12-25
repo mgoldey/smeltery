@@ -74,7 +74,7 @@ def load(path: str | Path) -> dict:
     """Read, check and return a target definition's sections, file paths made absolute against the file."""
     p = Path(path).expanduser()
     try:
-        cfg = tomllib.loads(p.read_text())
+        cfg = tomllib.loads(p.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as e:
         raise TargetFileError(f"cannot read the target definition {str(path)!r}: {e}") from e
     where = f"the target definition {str(path)!r}"

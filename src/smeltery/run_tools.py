@@ -38,7 +38,7 @@ def run_dir(target: str | Path) -> Path:
 def load(target: str) -> tuple[Path, dict]:
     path = locate_record(target)
     try:
-        return path, json.loads(path.read_text())
+        return path, json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         raise RunToolError(f"{path}: not valid JSON ({e})") from e
 

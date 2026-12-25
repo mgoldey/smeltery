@@ -143,7 +143,7 @@ def _from_structure(cfg: dict, base: Path) -> Preview:
     cutoff = float(s["pocket_cutoff"])
     with tempfile.TemporaryDirectory() as tmp:
         pdb = Path(tmp) / "receptor.pdb"
-        pdb.write_text(pdb_text)
+        pdb.write_text(pdb_text, encoding="utf-8")
         try:
             field = load_pocket(pdb, cutoff_ang=cutoff, center_ang=center)
         except Pdb2PqrUnavailableError as e:

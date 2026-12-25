@@ -401,7 +401,7 @@ def vacuum_failed(state: dict, candidate: str, pose: int) -> bool:
 
 
 def _work(out: str) -> dict:
-    return json.loads((Path(out) / WORK_DIR / WORK_FILE).read_text())
+    return json.loads((Path(out) / WORK_DIR / WORK_FILE).read_text(encoding="utf-8"))
 
 
 def scf_child(inp: ScoreInput) -> dict:
@@ -586,7 +586,7 @@ def clear_marker(out: str | os.PathLike[str], config_sha: str) -> None:
     """Remove OUT/temporal/running.json when it names this run (its staged config): the run is over."""
     marker = Path(out) / WORK_DIR / MARKER
     with contextlib.suppress(OSError, ValueError):
-        if json.loads(marker.read_text()).get("config_sha") == config_sha:
+        if json.loads(marker.read_text(encoding="utf-8")).get("config_sha") == config_sha:
             marker.unlink()
 
 
@@ -939,7 +939,7 @@ def write_job_file(out: str | Path, arm: str | None, ext: dict | None) -> None:
 def read_job_file(out: str | os.PathLike[str]) -> tuple[str | None, dict]:
     """(arm, ext) the submitter gave the job; (None, {}) for a job submitted before they were carried."""
     try:
-        d = json.loads((Path(out) / WORK_DIR / JOB_FILE).read_text())
+        d = json.loads((Path(out) / WORK_DIR / JOB_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None, {}
     return d.get("arm"), dict(d.get("ext") or {})
@@ -979,7 +979,7 @@ def settle_sync(inp: SettleInput) -> str | None:
 
     from . import jobs
 
-    cfg = tomllib.loads((Path(inp.out) / "config.toml").read_text())
+    cfg = tomllib.loads((Path(inp.out) / "config.toml").read_text(encoding="utf-8"))
     spec = JobSpec(st.run_id, cfg.get("campaign"), inp.arm, cfg, inp.out, ext=dict(inp.ext or {}))
     return jobs.settle(inp.out, spec, JobState(inp.outcome), inp.message, observer=False).state.value
 
@@ -1554,7 +1554,7 @@ async def start_and_wait(
     """Start the run's workflow, or attach to it when one with its id is running, and wait for it."""
     from temporalio.common import WorkflowIDConflictPolicy
 
-    wid = workflow_id(inp.out, Path(inp.config).read_text())
+    wid = workflow_id(inp.out, Path(inp.config).read_text(encoding="utf-8"))
     handle = await client.start_workflow(
         CampaignRunWorkflow.run,
         inp,
@@ -1610,7 +1610,7 @@ def guard_out(out: Path, staged_sha, temporal: bool, log=None) -> str | None:
     marker = Path(out) / WORK_DIR / MARKER
     if not marker.is_file() or not TEMPORAL_AVAILABLE:
         return None
-    m = json.loads(marker.read_text())
+    m = json.loads(marker.read_text(encoding="utf-8"))
 
     async def status():
         from temporalio.service import RPCError, RPCStatusCode

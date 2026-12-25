@@ -60,7 +60,7 @@ def read_rows(out: str | Path, digest: str, name: str = CALCS) -> tuple[list[dic
     if not p.is_file():
         return [], 0
     rows, torn = [], 0
-    for x in p.read_text().splitlines():
+    for x in p.read_text(encoding="utf-8").splitlines():
         if not x.strip():
             continue
         try:
