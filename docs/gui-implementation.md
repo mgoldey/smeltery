@@ -201,11 +201,17 @@ Owned by **C7 (computation identity)**:
    passes the workspace store on both paths again, and a durable run reuses from it.
 4. ~~Record whether a stage entry was published.~~ Done: each cacheable stage carries `published`, one of
    `written`, `already_present` or `failed: <reason>`, so "stored for later" is a fact the record holds.
-5. A per-key bypass for `--stage-cache`. Without one there is no way to recompute a single stage and compare, which
-   is what verifying a cached number means.
-6. `POST /api/runs/{id}/stages/{stage}/recompute`, which needs 5 to exist: relaunch this run's staged config into a
-   new directory with one key excluded, then compare output digests. Today `--stage-cache` has no bypass and
-   `POST /api/runs/resume` refuses a directory holding a record, so nothing can verify a stage.
+5. ~~A per-key bypass for `--stage-cache`.~~ Done: `--recompute STAGE`, repeatable and carried onto the durable
+   path, runs that stage rather than serving it and declines its SCF legs too, since serving the legs would
+   recompute nothing. The stored entry is kept, because the run meant to check it must not replace it. Two things
+   the entry said nothing about now sit on it: `recomputed`, so a stage run on purpose is not read as a miss, and
+   `output_digest_timeless`, which is what a comparison must be made on -- the calc log carries each SCF's
+   `seconds`, so two identical measurements never share a plain `output_digest`.
+6. `POST /api/runs/{id}/stages/{stage}/recompute`. 5 now exists, so this is reachable: relaunch this run's staged
+   config into a new directory with `--recompute <stage>`, then compare. Compare `output_digest_timeless`, not
+   `output_digest`, which this entry used to say: timings move between two identical measurements, so the plain
+   digest reports a difference every time. `POST /api/runs/resume` still refuses a directory holding a record, so
+   the route has to launch into a new directory rather than resume in place.
 
 Owned by **C8 (lineage)**:
 

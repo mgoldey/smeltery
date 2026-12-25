@@ -127,10 +127,14 @@ class ScfReuse:
         if engine_why:
             cacheable = False
         self.store = None if stages.store is None else leg_store(stages.store)
-        self.enabled = bool(stages.enabled and cacheable and self.store is not None)
+        # A stage asked to run again has to run: serving its legs from the leg store would recompute nothing, so
+        # the comparison it exists for would be a cached number against itself.
+        recomputed = self.tier.name in stages.recompute
+        self.enabled = bool(stages.enabled and cacheable and self.store is not None and not recomputed)
         self.why_not = (
             stages.why_not
             or engine_why
+            or ("this run was asked to run this stage rather than serve it" if recomputed else None)
             or (None if cacheable else f"{self.tier.name} does not log its SCFs leg by leg, so none is reused")
         )
         self._label = label_of or _default_label

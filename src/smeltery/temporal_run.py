@@ -174,6 +174,9 @@ class RunInput:
     #: run records no `results.reuse` at all, which is what it did before this field existed -- an old history
     #: decodes to None and behaves as it did.
     stage_cache: str | None = None
+    #: `--recompute`: stages this run runs rather than serves from the store, so a cached number can be verified
+    #: against a fresh one. An old history decodes to an empty tuple and serves everything, as it did.
+    recompute: tuple[str, ...] = ()
     #: `--from-pipeline` / `--from-run`: where this run came from (`smeltery.lineage`), written into
     #: `results.lineage` by the finalize. Defaults keep an old history's payload decodable, as every field above.
     from_pipeline: str | None = None
@@ -1164,7 +1167,7 @@ if TEMPORAL_AVAILABLE:
 
                 # The stage log (OUT/stages.partial.jsonl): what a stopped job completed. With a store, also what
                 # this run reused and stored, which is the block the record carries as `results.reuse`.
-                stages = RunStages(inp.out, store_for(inp.stage_cache))
+                stages = RunStages(inp.out, store_for(inp.stage_cache), recompute=inp.recompute or ())
                 stages.run_id = plan.input_digest[:12]
                 if stages.why_not:
                     activity.logger.info("stage reuse off: %s", stages.why_not)
@@ -1685,6 +1688,7 @@ def run_cli(
     arm: str | None = None,
     ext: dict | None = None,
     stage_cache: str | None = None,
+    recompute: tuple[str, ...] = (),
     from_pipeline: str | None = None,
     from_run: str | None = None,
     forked_at: str | None = None,
@@ -1714,6 +1718,7 @@ def run_cli(
             arm=arm,
             ext=ext,
             stage_cache=stage_cache,
+            recompute=tuple(recompute or ()),
             from_pipeline=from_pipeline,
             from_run=from_run,
             forked_at=forked_at,

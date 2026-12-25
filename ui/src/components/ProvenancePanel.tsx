@@ -53,8 +53,9 @@ export function headingFor(sel: Selection, stages: readonly Stage[] | undefined)
  *
  * Read at `GET /api/runs/{id}/reuse`, which serves the record's `results.reuse` block unchanged. Four answers, and
  * they are four different facts rather than degrees of one: the run was offered no store, so its record says
- * nothing; the stage is not cacheable, and `why` says what about it is not; it was computed here, with `published`
- * saying whether it was stored for a later run; or it was served, with the run it came from. A stage the block has
+ * nothing; the stage is not cacheable, and `why` says what about it is not; it was run again on purpose, because
+ * this run was asked to rather than serve it; it was computed here, with `published` saying whether it was stored
+ * for a later run; or it was served, with the run it came from. A stage the block has
  * no entry for is the fifth, and says so rather than being drawn as computed.
  */
 function Reuse({ runId, stage }: { runId: string; stage: string }) {
@@ -89,6 +90,14 @@ function Reuse({ runId, stage }: { runId: string; stage: string }) {
         {entry.why ?? "the record gives no reason, which is itself worth knowing"}.
       </p>
     );
+  if (entry.recomputed)
+    return (
+      <p data-testid="reuse-recomputed">
+        <strong>Run again on purpose.</strong> This stage was in the store and this run was asked to run it
+        anyway, so the number here was measured rather than served and can be compared against the stored one.{" "}
+        {publishedWords(entry.published)}
+      </p>
+    );
   if (!entry.reused)
     return (
       <p data-testid="reuse-computed">
@@ -116,6 +125,8 @@ function Reuse({ runId, stage }: { runId: string; stage: string }) {
 type ReuseEntry = {
   stage: string;
   cacheable?: boolean | null;
+  /** The run was asked to run this stage rather than serve it, which is not the same as the store missing it. */
+  recomputed?: boolean | null;
   why?: string | null;
   reused?: boolean | null;
   reused_from?: Record<string, unknown> | null;
