@@ -115,7 +115,7 @@ def from_run(out_dir: Path, record: dict, load: Callable[[], Any]) -> Start:
         if not src.is_file():
             raise InputsMissing(f"run records input {dotted} as {copy}, but {src} is not there")
         files[copy] = src
-    return Start(toml=cfg_file.read_text(), files=files)
+    return Start(toml=cfg_file.read_text(encoding="utf-8"), files=files)
 
 
 @dataclass

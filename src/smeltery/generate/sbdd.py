@@ -22,6 +22,7 @@ from pathlib import Path
 
 from rdkit import Chem
 
+from .. import sdf_io
 from ..model import Candidate
 from ..record import file_sha256
 from .base import GenerationResult, GeneratorError, Rejection
@@ -43,9 +44,8 @@ def _tail(text: str | bytes | None) -> str:
 
 
 def _write_sdf(path: Path, mol: Chem.Mol) -> None:
-    writer = Chem.SDWriter(str(path))
-    writer.write(mol)
-    writer.close()
+    with sdf_io.sdf_writer(path) as writer:
+        writer.write(mol)
 
 
 def _read_records(path: Path) -> list[Chem.Mol | None]:
@@ -54,9 +54,7 @@ def _read_records(path: Path) -> list[Chem.Mol | None]:
     A run that produced no molecules leaves an empty file, which `SDMolSupplier` refuses to open (OSError), so an
     empty file is read as no records.
     """
-    if path.stat().st_size == 0:
-        return []
-    return list(Chem.SDMolSupplier(str(path), sanitize=False, removeHs=False))
+    return sdf_io.read_sdf(path, sanitize=False)
 
 
 @dataclass
@@ -204,7 +202,8 @@ class ScaffoldGrowth:
                     "seed": seed,
                 },
                 indent=2,
-            )
+            ),
+            encoding="utf-8",
         )
         runner = self.runner or str(RUNNER)
         if self.runner is not None and Path(self.runner).is_file():
@@ -238,7 +237,7 @@ class ScaffoldGrowth:
         if proc.returncode != 0:
             raise GeneratorError(f"the runner exited with status {proc.returncode}: {proc.stderr[-STDERR_TAIL_CHARS:]}")
         try:
-            report = json.loads(out_report.read_text())
+            report = json.loads(out_report.read_text(encoding="utf-8"))
             if not isinstance(report, dict) or (report.get("ok") and "n_raw" not in report):
                 raise ValueError("report is not an object with n_raw")
         except (OSError, ValueError) as exc:

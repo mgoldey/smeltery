@@ -42,7 +42,7 @@ def box_from_ligand(
     caller is how a box ends up on a crystallisation additive.
     """
     het: dict[str, list] = {}
-    for a in iter_atoms(Path(pdb_path).read_text()):
+    for a in iter_atoms(Path(pdb_path).read_text(encoding="utf-8")):
         if a.record == "HETATM" and a.resname not in WATER_RESIDUES and a.element != "H" and a.altloc in ("", "A"):
             het.setdefault(a.resname, []).append(a.xyz)
     if not het:
@@ -73,7 +73,7 @@ def box_from_residues(
             raise ValueError(f"residue {r!r} must look like 'A:42' (chain:resnum)")
         want.add(tuple(x.strip() for x in r.split(":", 1)))
     found, pts = set(), []
-    for a in iter_atoms(Path(pdb_path).read_text()):
+    for a in iter_atoms(Path(pdb_path).read_text(encoding="utf-8")):
         if a.record == "ATOM" and a.element != "H" and a.altloc in ("", "A") and (a.chain, a.resnum) in want:
             found.add((a.chain, a.resnum))
             pts.append(a.xyz)

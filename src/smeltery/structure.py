@@ -110,6 +110,7 @@ import itertools
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import sdf_io
 from .model import NM_TO_ANGSTROM
 
 __all__ = [
@@ -238,7 +239,7 @@ def parse_xyz(path: str | Path, charge: int = 0, multiplicity: int = 1) -> Struc
     """An XYZ file as a `Structure`: the atom count must match the rows, and every row needs a symbol and three
     coordinates. `StructureError` (a `ValueError`) otherwise."""
     path = Path(path)
-    lines = path.read_text().splitlines()
+    lines = path.read_text(encoding="utf-8").splitlines()
     if not lines:
         raise StructureError(f"{path}: empty file")
     try:
@@ -444,7 +445,7 @@ def _read_gro(path: Path, charge: int, multiplicity: int) -> Structure:
     Cross-checked against `openmm.app.GromacsGroFile` in the tests -- an
     independent reader, not a second reading of the spec by the same author.
     """
-    lines = path.read_text().splitlines()
+    lines = path.read_text(encoding="utf-8").splitlines()
     if len(lines) < 3:
         raise StructureError(f"{path}: a GRO file needs at least a title, a count and a box line")
     try:
@@ -489,13 +490,11 @@ def _read_gro(path: Path, charge: int, multiplicity: int) -> Structure:
 def _read_rdkit(path: Path, charge: int, multiplicity: int, fmt: str) -> Structure:
     """SDF / MOL / MOL2 via rdkit, preserving the file's 3-D coordinates."""
     _require("rdkit", fmt, "rdkit")
-    from rdkit import Chem
 
     if fmt == "mol2":
-        mol = Chem.MolFromMol2File(str(path), removeHs=False)
+        mol = sdf_io.read_mol2(path)
     else:
-        supplier = Chem.SDMolSupplier(str(path), removeHs=False)
-        mols = [m for m in supplier if m is not None]
+        mols = [m for m in sdf_io.read_sdf(path) if m is not None]
         if len(mols) > 1:
             raise StructureError(
                 f"{path}: contains {len(mols)} molecules. This reader returns one "

@@ -289,7 +289,7 @@ def write_jsonl(path: str | Path, records: Iterable[dict], *, append: bool = Fal
 
 def read_jsonl(path: str | Path) -> list[dict]:
     out = []
-    for i, line in enumerate(Path(path).read_text().splitlines(), 1):
+    for i, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
         rec = json.loads(line)

@@ -42,6 +42,22 @@ def section_keys(key: str) -> set[str]:
     return set(registry()[key].knob_names())
 
 
+def check_params(section: str, table: dict, keys: tuple[str, ...]) -> None:
+    """Check each of `keys` present in `table` against the method's own `Param` (kind and declared bounds).
+
+    The bound lives on the `Param` and nowhere else, so the CLI refuses exactly what the GUI refuses
+    (`smeltery.gui.pipeline.Pipeline.check` calls the same `Param.check`). Raises `ConfigError`.
+    """
+    from .methods.catalog import method
+
+    spec = method(section)
+    for name in keys:
+        if name in table:
+            why = spec.param(name).check(table[name])
+            if why:
+                raise ConfigError(f"[{section}] {why}")
+
+
 def gate_keys() -> set[str]:
     """The switches under `[gates]`: each registered gate method's `gate_key`."""
     return {s.gate_key for s in registry().values() if s.gate_key is not None}
@@ -111,7 +127,7 @@ def _knobs(cfg: dict, section: str, cls: type) -> dict:
 
 def load_config(path: Path) -> dict:
     try:
-        cfg = tomllib.loads(Path(path).read_text())
+        cfg = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as e:
         raise ConfigError(f"cannot read {path}: {e}") from e
     cfg = validate_config(cfg)
@@ -273,9 +289,9 @@ def _validate_cut(cfg: dict) -> None:
     n_analogues = len(cfg["candidates"]) - 1
     if not isinstance(cut_cfg.get("keep"), int) or not 1 <= cut_cfg["keep"] <= n_analogues:
         raise ConfigError(f"[cut] keep must be an integer in 1..{n_analogues} (the number of analogues)")
-    mp = cut_cfg.get("min_pairs")
-    if mp is not None and (not isinstance(mp, int) or isinstance(mp, bool) or mp < 2):
-        raise ConfigError("[cut] min_pairs must be an integer >= 2 (one pair has no standard error)")
+    # z, floor and min_pairs are bounded by their own `Param`s: a cut whose floor is negative or whose z is near
+    # zero resolves every pair, so it cannot refuse to rank, which is the one answer the cut must be able to give.
+    check_params("cut", cut_cfg, ("z", "floor", "min_pairs"))
 
 
 def _validate_pocket(cfg: dict) -> None:

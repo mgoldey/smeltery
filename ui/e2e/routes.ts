@@ -5,6 +5,9 @@ import { IDX, PIPELINE } from "./bench";
 export function routes(): string[] {
   return [
     "/bench",
+    // where `/run/:id` lands, for every fixture: the unranked and incomplete ones are the cases whose wording
+    // this page is most responsible for.
+    ...Object.values(IDX).map((i) => `/run/${i}/summary`),
     `/run/${IDX.a_resolved}/provenance`,
     `/run/${IDX.c_incomplete}/provenance`,
     ...Object.values(IDX).map((i) => `/run/${i}/results`),

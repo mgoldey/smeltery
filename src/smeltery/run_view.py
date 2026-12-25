@@ -168,7 +168,7 @@ def load_run(path: str | Path) -> Run:
     ValueError that names what was found. An imported record is read through `contract_record`."""
     p = locate_record(path)
     try:
-        record = json.loads(p.read_text())
+        record = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
         raise ValueError(f"{p}: cannot read run record: {e}") from e
     if not isinstance(record, dict):

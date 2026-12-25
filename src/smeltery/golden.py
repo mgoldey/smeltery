@@ -56,7 +56,9 @@ def cmd_init(argv):
     if path.exists():
         print(f"{path} already exists; not overwriting", file=sys.stderr)
         return 1
-    path.write_text(TEMPLATE.format(campaign=a.campaign, parent=a.parent, parent_smiles=a.parent_smiles))
+    path.write_text(
+        TEMPLATE.format(campaign=a.campaign, parent=a.parent, parent_smiles=a.parent_smiles), encoding="utf-8"
+    )
     print(f"wrote {path}")
     print("next: edit candidates, then `smeltery run {0} --plan`".format(path))
     return 0

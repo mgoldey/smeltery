@@ -26,6 +26,7 @@ from smeltery.bench.use_cases.launch_run import LaunchRun, ResumeRefused
 from smeltery.bench.use_cases.propose_candidate import ProposalRefused, ProposeCandidate
 from smeltery.bench.use_cases.publish_report import REPORT_EXTERNAL as REPORT_EXTERNAL  # the report's own list
 from smeltery.bench.use_cases.publish_report import PublishReport, report_name
+from smeltery.bench.use_cases.run_story import stages as stages_of
 from smeltery.bench.verdict import verdict_of
 from smeltery.decisions import NOTE_REQUIRED, REASONS, STATUSES, to_csv, to_sdf
 from smeltery.gui.limits import floor_statement
@@ -371,6 +372,55 @@ class Gates(BaseModel):
 @router.get("/runs/{run_id}/gates", response_model=Gates)
 def run_gates(request: Request, run_id: str) -> Gates:
     return Gates.model_validate(read_run.gate_rows(record(request, run_id)))
+
+
+class StageSetting(BaseModel):
+    """One recorded knob of a stage. `value` is flattened to one cell: a nested table reads as `key=value` pairs."""
+
+    name: str
+    value: Any
+
+
+class RunStage(BaseModel):
+    """One stage of the funnel as it ran, with the settings it ran under (`use_cases.run_story`)."""
+
+    stage: str
+    label: str
+    kind: str
+    candidates_in: int | None
+    candidates_out: int | None
+    seconds: float | None
+    unranked: bool
+    role: str | None
+    rung: str | None
+    settings: list[StageSetting]
+    settings_from: str | None = Field(
+        description='where the settings were read from ("tiers", "inputs.<section>", "gates"), null when the stage '
+        "records none"
+    )
+
+
+class RunStages(BaseModel):
+    """The ladder this run climbed, in execution order, and what the cut ranked on."""
+
+    quantity: str
+    unit: str
+    stages: list[RunStage]
+
+
+@router.get("/runs/{run_id}/stages", response_model=RunStages)
+def run_stages(request: Request, run_id: str) -> RunStages:
+    """Every stage of the run's funnel with the settings it ran under: the knobs beside the numbers they produced.
+
+    Not `results.stages`, which is the stage-reuse bookkeeping. This is `results.funnel` joined to the recorded tier
+    settings and the config sections, through the method catalog (`use_cases.run_story`).
+    """
+    r = run(request, run_id)
+    return RunStages(
+        quantity=r.quantity,
+        unit=r.unit,
+        stages=[RunStage.model_validate(vars(s) | {"settings": [vars(x) for x in s.settings]}) for s in stages_of(r)],
+    )
 
 
 class CalcLines(BaseModel):

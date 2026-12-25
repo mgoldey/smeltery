@@ -177,7 +177,7 @@ class PdbProvider:
             if not path.is_file():
                 self.last_error = f"no such file: {spec}"
                 return None
-            text, source, fetched, info = path.read_text(), f"file:{path.name}", None, {}
+            text, source, fetched, info = path.read_text(encoding="utf-8"), f"file:{path.name}", None, {}
         elif is_pdb_id(spec):
             url = RCSB_PDB.format(pdb_id=spec.upper())
             try:

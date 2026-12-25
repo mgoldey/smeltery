@@ -80,6 +80,9 @@ class _FakeTier:
     """A structural Tier (Protocol, no base class) with a settable floor and unit."""
 
     name = "fake"
+    #: Required by the protocol: `paired_delta` reads a MISSING declaration as a refusal, so a fake that means
+    #: to be differenced has to say so, exactly as a real tier does.
+    is_delta_g = True
 
     def __init__(self, floor, unit="kcal/mol"):
         self._floor, self._unit = floor, unit

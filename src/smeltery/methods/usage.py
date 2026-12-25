@@ -80,8 +80,9 @@ def method_toml(spec: MethodSpec) -> str:
         facts.append(f"fills the {spec.slot} slot")
     if spec.tier:
         facts.append(f"tier {spec.tier}")
-    if spec.quantity:
-        facts.append(f"measures {spec.quantity}")
+    if spec.measures:
+        facts.append(f"measures {spec.measures}")
+        facts.append(f"ranks on {spec.ranks_on}" if spec.ranks_on else "ranks on nothing")
     out.append(f"# {', '.join(facts)}.")
     if spec.needs:
         out.append(f"# Needs: {', '.join(spec.needs)}.")
@@ -127,10 +128,10 @@ def write_methods_toml(out_dir: str | Path) -> list[Path]:
     d = Path(out_dir)
     d.mkdir(parents=True, exist_ok=True)
     index = d / "index.toml"
-    index.write_text(all_methods_toml())
+    index.write_text(all_methods_toml(), encoding="utf-8")
     written = [index]
     for spec in sorted(registry().values(), key=lambda s: (s.order if s.order is not None else 10_000, s.key)):
         p = d / f"{spec.key}.toml"
-        p.write_text(method_toml(spec))
+        p.write_text(method_toml(spec), encoding="utf-8")
         written.append(p)
     return written

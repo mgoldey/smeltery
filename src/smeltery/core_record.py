@@ -635,7 +635,7 @@ def _write_steps(run_dir: Path, results: dict) -> None:
         body = {"funnel": row, "log": [r for r in log if r.get("stage") == row.get("stage")]}
         if row.get("stage") in reuse:  # only a run with a stage store: digests, and reused_from when reused
             body["reuse"] = reuse[row.get("stage")]
-        (d / STEP_FILE).write_text(json.dumps(body, indent=2, sort_keys=True) + "\n")
+        (d / STEP_FILE).write_text(json.dumps(body, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def producer(name: str = "smeltery") -> dict:

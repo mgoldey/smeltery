@@ -339,5 +339,5 @@ def main(argv: list[str] | None = None) -> int:
             print(f"PROVISIONAL (not measured): floor = {prov.value:.3g} kcal/mol -- {prov.floor.source}")
             record["provisional_default"] = prov.to_dict()
     if args.json_out:
-        args.json_out.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+        args.json_out.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return code

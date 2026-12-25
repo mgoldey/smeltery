@@ -270,8 +270,15 @@ def test_rigour_is_comparable_within_a_quantity_and_not_across_one():
     design, esp = by["designability"], by["surface_esp"]
 
     # same quantity, different rigour: a real ordering
-    assert gfn2.comparable_rigour(pbe) and pbe.comparable_rigour(rhf)
-    assert RIGOUR_ORDER(gfn2) < RIGOUR_ORDER(pbe), "GFN2 is a cheaper estimate of the same dE_int"
+    assert pbe.comparable_rigour(rhf), "RHF and KS-DFT measure the same dE_int at different rigour"
+    assert RIGOUR_ORDER(rhf) == RIGOUR_ORDER(pbe), "both are ab-initio rungs of one quantity"
+
+    # GFN2 is NOT a cheaper estimate of that quantity: its tier writes E_gfn2, a total energy, and its measured
+    # ordering against DFT carries no information (Spearman 0.011, n=20). The catalog said dE_int anyway, and
+    # that label alone put it on the ab-initio ladder; `measures` now names what the tier produces.
+    assert gfn2.measures == "E_gfn2" and gfn2.ranks_on is None
+    assert not gfn2.comparable_rigour(pbe), "a GFN2 total and a PBE interaction energy are different quantities"
+    assert RIGOUR_ORDER(gfn2) < RIGOUR_ORDER(pbe), "it is still the cheaper physics, of something else"
 
     # different quantities: no ordering exists, whatever their rigour labels say
     assert not pbe.comparable_rigour(design), "an energy and a synthesizability heuristic are not ranked"
@@ -290,10 +297,13 @@ def test_the_three_goal_quantities_are_distinct_and_unranked():
     different quantities; collapsing them into one order is what lets 'scores better' pass for
     'is better', which is how an unnormalised dE_int rewards added greasy mass."""
     by = catalog()
-    affinity = {k for k, m in by.items() if m.quantity == "dE_int"}
-    assert {"gfn2", "field_interaction", "field_dft_interaction"} <= affinity
-    assert by["designability"].quantity == "designability"
-    assert by["designability"].quantity not in {by[k].quantity for k in affinity}
+    affinity = {k for k, m in by.items() if m.measures == "dE_int"}
+    assert {"field_interaction", "field_dft_interaction"} <= affinity
+    # and GFN2 is not in it: it measures its own total energy and ranks on nothing, which is why a cut cannot
+    # be configured against it and why it never joins the ab-initio ladder.
+    assert "gfn2" not in affinity and by["gfn2"].ranks_on is None
+    assert by["designability"].measures == "designability"
+    assert by["designability"].measures not in {by[k].measures for k in affinity}
     for k in affinity:
         assert not by[k].comparable_rigour(by["designability"])
 

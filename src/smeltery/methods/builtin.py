@@ -195,7 +195,8 @@ def builtin_specs() -> list[MethodSpec]:
             needs=("receptor",),
             provides=("parent_poses",),
             extras=("docking",),
-            quantity="docking_score",
+            measures="dock_score",  # Docking.QUANTITY; the catalog said "docking_score", which nothing produces
+            rank_evidence="an empirical search score, is_delta_g=False: paired_delta refuses to difference it",
             validate=_config_check("_validate_docking"),
             cost_model=lambda: (
                 "cannot say: no Vina timing is recorded in smeltery, so estimate_cost gives no prediction"
@@ -325,7 +326,7 @@ def builtin_specs() -> list[MethodSpec]:
             needs=("poses",),
             gate_key="posebusters",
             extras=("posebusters",),
-            quantity="pose_validity",
+            measures="pose_validity",
             summary="Every pose must pass; a failure stops the run, it never drops a candidate silently.",
         ),
         MethodSpec(
@@ -338,7 +339,13 @@ def builtin_specs() -> list[MethodSpec]:
             order=70,
             needs=("poses",),
             gate_key="forcefield",
-            quantity="dE_int",
+            # MMFF94 writes E_mmff / E_mmff_relaxed: TOTAL energies, not the dE_int of the field tiers. It ranks
+            # on nothing -- its strain is a gate when max_strain_kcal is set, and a descriptor otherwise.
+            measures="E_mmff",
+            rank_evidence=(
+                "no correlation measured against any reference; force-field totals are not comparable across "
+                "formulas and no systematic floor exists for them (docs/tiers/forcefield.md)"
+            ),
             cost_model=_cost_forcefield,
             summary="Recorded per pose; a gate only when max_strain_kcal is set.",
             params=(Param("max_strain_kcal", "float", optional=True, help="kcal/mol; reject any pose above it"),),
@@ -351,7 +358,8 @@ def builtin_specs() -> list[MethodSpec]:
             tier="rescoring",
             wired=False,
             needs=("poses",),
-            quantity="docking_score",
+            measures="docking_score",
+            rank_evidence="provider-dependent; Rescoring reports the provider's own is_delta_g per call",
             why_unwired="rank-only scores (is_delta_g=False) cannot be differenced; smeltery run has no stage for it",
         ),
         MethodSpec(
@@ -364,7 +372,14 @@ def builtin_specs() -> list[MethodSpec]:
             order=80,
             needs=("poses", "field"),
             gate_key="xtb",
-            quantity="dE_int",
+            # The tier writes E_gfn2, a TOTAL energy in the field -- not the dE_int the ab-initio tiers measure.
+            # Declaring dE_int here put GFN2 on the same rigour ladder as PBE, as a cheaper estimate of the same
+            # number, which it is not: it ranks on nothing.
+            measures="E_gfn2",
+            rank_evidence=(
+                "Spearman 0.011 against DFT over a 3 kcal/mol span (n = 20, p = 0.96, 95% CI -0.434 to +0.451): "
+                "no detectable ordering information (docs/tiers/gfn2.md)"
+            ),
             cost_model=_cost_gfn2,
             summary="A gate on ionization state and gross failure, never a ranker (xtb-vs-DFT Spearman 0.011).",
         ),
@@ -382,7 +397,9 @@ def builtin_specs() -> list[MethodSpec]:
             order=90,
             needs=("poses", "field"),
             provides=("dE_int",),
-            quantity="dE_int",
+            measures="dE_int",
+            ranks_on="dE_int",
+            rank_evidence="dE_int is a difference at one geometry, so it compares across formulas (ferric #323)",
             validate=_config_check("_validate_measurement"),
             cost_model=_cost_rhf,
             summary="dE_int = E(in field) - E(vacuum) per pose: a difference, so it compares across formulas.",
@@ -425,7 +442,9 @@ def builtin_specs() -> list[MethodSpec]:
             order=100,
             needs=("poses", "field"),
             provides=("dE_int",),
-            quantity="dE_int",
+            measures="dE_int",
+            ranks_on="dE_int",
+            rank_evidence="the same dE_int as field_interaction, from KS-DFT: a difference, and rankable",
             validate=_config_check("_validate_measurement"),
             cost_model=_cost_dft,
             memory_model=_memory_dft,
@@ -462,7 +481,7 @@ def builtin_specs() -> list[MethodSpec]:
             tier="surface_esp",
             wired=False,
             needs=("poses",),
-            quantity="esp",
+            measures="esp",  # the tier writes esp_surface_min/max and n_buried; see test_catalog_conformance
             why_unwired="a library tier; smeltery run has no stage for it",
         ),
         MethodSpec(
@@ -473,7 +492,7 @@ def builtin_specs() -> list[MethodSpec]:
             tier="qmmm",
             wired=False,
             needs=("poses",),
-            quantity="dE_int",
+            measures="dE_int",  # the tier writes E_qmmm/E_qm_embedded/E_mm; see test_catalog_conformance
             why_unwired="needs MM parameters and a QM partition of a whole-structure pose; not in smeltery run",
         ),
         MethodSpec(
@@ -484,7 +503,8 @@ def builtin_specs() -> list[MethodSpec]:
             # Descriptors of the SMILES, so it needs no pose and no field: the parent comes from the run itself.
             tier="designability",
             wired=False,
-            quantity="designability",
+            measures="designability",  # the tier writes 12 descriptors; see test_catalog_conformance
+            rank_evidence="a counterweight to dE_int, which rewards added atoms; it gates nothing and ranks nothing",
             why_unwired="a library tier; smeltery run has no stage for it",
             summary=(
                 "Drift from the parent in MW, logP, TPSA, QED and synthetic accessibility. "
@@ -501,7 +521,14 @@ def builtin_specs() -> list[MethodSpec]:
             step="measure",
             order=95,
             exclusive=("field_interaction", "field_dft_interaction"),
-            quantity="target_offset_nm",
+            # Two different quantities, which is why the declaration is two fields: the tier measures a band
+            # (lambda_max_nm, in nm), and the cut consumes the derived distance from the target band.
+            measures="lambda_max_nm",
+            ranks_on="target_offset_nm",
+            rank_evidence=(
+                "ranked by |lambda_max - target_nm| (smeltery.excited_run), which needs a floor: the tier's "
+                "measured one, a [calibration] step's, or an explicit [cut] floor"
+            ),
             provides=("target_offset_nm",),
             validate=_excited_check,
             params=_excited_params(),
@@ -556,14 +583,33 @@ def builtin_specs() -> list[MethodSpec]:
             validate=_config_check("_validate_cut"),
             summary="Ranks paired ddE against the parent; never orders what the uncertainty cannot separate.",
             params=(
-                Param("keep", "int", required=True, help="analogues to keep (1..number of analogues)"),
-                Param("z", "float", 2.0, help="resolution in standard errors"),
-                Param("floor", "float", optional=True, help="kcal/mol; required while the tier's floor is unmeasured"),
+                Param("keep", "int", required=True, min=1, help="analogues to keep (1..number of analogues)"),
+                Param(
+                    "z",
+                    "float",
+                    2.0,
+                    min=0.5,
+                    unit="standard errors",
+                    help="resolution in standard errors; below 0.5 the cut orders pairs its own uncertainty "
+                    "covers, which is the one thing it exists not to do",
+                ),
+                Param(
+                    "floor",
+                    "float",
+                    optional=True,
+                    min=0.0,
+                    unit="kcal/mol",
+                    help="kcal/mol; required while the tier's floor is unmeasured. A systematic error is a "
+                    "magnitude: a negative floor is satisfied by every pair, so the cut could never refuse",
+                ),
                 Param(
                     "min_pairs",
                     "int",
                     optional=True,
-                    help="fewest paired poses to rank an analogue once failed SCFs dropped poses (default 3 then)",
+                    min=2,
+                    unit="paired poses",
+                    help="fewest paired poses to rank an analogue once failed SCFs dropped poses (default 3 "
+                    "then); one pair has no standard error, so it cannot be ranked",
                 ),
             ),
         ),

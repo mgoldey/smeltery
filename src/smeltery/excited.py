@@ -285,6 +285,12 @@ class ExcitedStates:
     already has poses is computed on them (so a pose tier upstream decides the geometry); one without is given
     `n_conformers` ETKDG + MMFF conformers here."""
 
+    #: An excitation energy is already a difference between two states at one geometry, so a shift of it between
+    #: an analogue and the parent means something. A bare assignment, never an annotated one: an annotation would
+    #: make it a dataclass field, hence a config knob. What a pipeline ranks on here is not this difference but the
+    #: distance from a target band (`smeltery.excited_run`), which is a derived quantity (`ranks_on`).
+    is_delta_g = True
+
     preset: str | None = None
     method: str | None = None
     functional: str | None = None

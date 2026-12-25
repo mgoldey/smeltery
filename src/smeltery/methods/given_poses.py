@@ -39,6 +39,7 @@ from pathlib import Path
 import numpy as np
 from rdkit import Chem
 
+from .. import sdf_io
 from ..config import ConfigError, _validate_section
 from ..model import Candidate, Pose
 from ..tiers import PairedPoses, _mol_with_h
@@ -83,9 +84,8 @@ def poses_from_sdf(path: Path, smiles_by_name: dict[str, str]) -> dict[str, Pose
     Refuses a candidate with no record, a record whose element sequence is not the SMILES-with-hydrogens order
     (a permuted record would pair the wrong atoms), and a record with no conformer.
     """
-    supplier = Chem.SDMolSupplier(str(path), removeHs=False, sanitize=True)
     records: dict[str, Chem.Mol] = {}
-    for mol in supplier:
+    for mol in sdf_io.read_sdf(path):
         if mol is None:
             continue
         name = mol.GetProp("_Name") if mol.HasProp("_Name") else ""
