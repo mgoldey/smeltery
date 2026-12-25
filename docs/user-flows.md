@@ -4,7 +4,7 @@ Who the Bench web app is for, the route each person takes through it, and where 
 flows are drawn from the code, so each step names the control you actually click. A control is cited as
 `file:line` wherever the label alone is ambiguous.
 
-This page is about **movement through the app**. What each screen means is in [bench.md](bench.md); the
+This page is about **movement through the app**. What the system is, and which screen each use case gets, is in [gui-design.md](gui-design.md); what each screen means is in [bench.md](bench.md); the
 end-to-end path including its CLI steps is in [golden-path.md](golden-path.md); the survey of tools this UI
 was designed against is in [gui-review.md](gui-review.md).
 
@@ -13,26 +13,36 @@ was designed against is in [gui-review.md](gui-review.md).
 Everything below describes the app as built, and most of it is a list of controls that could be better. One
 finding is not like the others, and it is first because it is the one that matters:
 
-**The step where a human most needs to look has no screen at all.**
+**The step where a human most needs to look still has no screen of its own, though its numbers now reach one.**
 
 `smeltery.generate` is a complete subsystem — DiffSBDD and PocketXMol fill a pocket, and every output the
 generators decline is kept as a `Rejection` with a reason from a closed set, alongside `n_raw` and
-`rejection_counts()`. **Bench cannot see any of it**: there is no reference to `GenerationResult`, `n_raw` or
-`rejection_counts` anywhere under `src/smeltery/bench/`. A generative fill produces N molecules, the library
-records exactly why each one was dropped, and the app shows none of that to anybody.
+`rejection_counts()`.
+
+This page used to say that Bench could not see any of it. That is no longer true, and the correction matters
+more than the original claim: `GET /api/runs/{run_id}/attrition` serves the generator's row — the generator's
+name, `n_raw`, `n_returned`, the count per reason, and the rejected molecules themselves up to a cap
+(`src/smeltery/bench/api/runs.py:455`) — and `ui/src/components/Attrition.tsx` draws it, with a sentence on
+what was lost, a table by reason and the molecules behind a disclosure.
+
+What remains true is narrower and is the real gap. The generator has no step of its own in the pipeline
+editor, because `[generation]` is not a `MethodSpec` and so cannot be placed from the catalog; and the
+rejections are read *after* a run, on a finished run's page, rather than at the point where a person would
+decide whether to spend SCF hours on what came back.
 
 The same is true of the other cheap verdicts. All four answer one question — *is this candidate worth an
 SCF?* — and they are visible at four different levels:
 
 | Verdict | Recorded | Visible |
 |---|---|---|
-| Generator rejections | `GenerationResult.rejected`, 8 closed reasons, with SMILES | nowhere |
+| Generator rejections | `GenerationResult.rejected`, 8 closed reasons, with SMILES | `GET /runs/{id}/attrition`, drawn by `Attrition.tsx`; no step in the editor, since `[generation]` is not a `MethodSpec` |
 | Tox / structural alerts | `properties.RdkitAlertProvider` | nowhere; not in the run record ([gui-review.md](gui-review.md) says so) |
 | PoseBusters gates | `results["posebusters"]`, named failing checks per pose | one step inside the pipeline editor, which `NeedsWrite` hides entirely on a read-only Bench |
 | SCF drops | `results.dropped_poses` | `DroppedPoses` on Results — the one done right |
 
 `DroppedPoses` is the pattern to copy: it says what was lost, why, and what it costs downstream. It was
-built for the *last* and cheapest source of attrition and never for the three that come first.
+built for the *last* and cheapest source of attrition. The generator's losses now have a surface of their own
+in `Attrition`; the two in between still have none.
 
 Three consequences follow, and they are one problem rather than three:
 
