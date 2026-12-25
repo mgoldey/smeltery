@@ -112,3 +112,11 @@ def test_the_installers_ask_nobody_to_accept_a_licence():
     """MIT needs no agreement. With `licenseFile` set, the Mac disk image will not open until one is given."""
     conf = json.loads((ROOT / "app-tauri" / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
     assert "licenseFile" not in conf["bundle"]
+
+
+def test_every_icon_the_installers_name_is_there():
+    """Windows cannot build without its .ico, and only a Windows build says so."""
+    src = ROOT / "app-tauri" / "src-tauri"
+    icons = json.loads((src / "tauri.conf.json").read_text(encoding="utf-8"))["bundle"]["icon"]
+    assert {".ico", ".icns", ".png"} <= {Path(i).suffix for i in icons}
+    assert [i for i in icons if not (src / i).is_file()] == []

@@ -12,8 +12,6 @@
 name: desktop
 
 on:
-  push:
-    branches: [feat/desktop-bundle]
   pull_request:
     branches: [main]
     paths:
@@ -31,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.ref }}-${{ github.sha }}
+  group: desktop-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -41,7 +39,7 @@ env:
 jobs:
   # One wheel for all three systems: it is pure Python plus the built interface.
   wheel:
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
