@@ -76,6 +76,7 @@ fn navigate(app: &AppHandle, url: Url) {
 /// Everything between the window opening on "Starting" and the window showing Bench. Runs off the main thread.
 fn start(app: &AppHandle, shared: &Arc<Shared>, root: &Path) -> Result<(), String> {
     let resources = app.path().resource_dir().map_err(|e| format!("could not find the app's own files: {e}"))?;
+    let resources = runtime::plain(resources);
     std::fs::create_dir_all(root).map_err(|e| format!("could not create {}: {e}", root.display()))?;
     match server::lock(root).map_err(|e| format!("could not write in {}: {e}", root.display()))? {
         Some(lock) => *shared.lock.lock().unwrap() = Some(lock),
@@ -423,6 +424,14 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_form_windows_path_is_made_plain_and_nothing_else_is() {
+        let plain = |p: &str| runtime::plain(PathBuf::from(p)).display().to_string();
+        assert_eq!(plain(r"\\?\C:\Users\José\Smeltery"), r"C:\Users\José\Smeltery");
+        assert_eq!(plain(r"\\?\UNC\server\share"), r"\\?\UNC\server\share");
+        assert_eq!(plain("/usr/lib/Smeltery"), "/usr/lib/Smeltery");
+    }
 
     #[test]
     fn only_this_server_and_the_apps_own_pages_open_in_the_window() {

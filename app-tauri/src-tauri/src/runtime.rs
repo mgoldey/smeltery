@@ -35,6 +35,14 @@ pub fn bundled_python(home: &Path) -> Option<PathBuf> {
         .find(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("python3.")))
 }
 
+/// `C:\Users\x` for Windows' long form `\\?\C:\Users\x`, which Tauri answers with and not every program understands.
+pub fn plain(path: PathBuf) -> PathBuf {
+    match path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => path,
+    }
+}
+
 /// Find the interpreter. `resources` is where the installed app keeps its files.
 pub fn resolve(resources: &Path) -> Result<Runtime, String> {
     let serve = [resources.join("server/serve.py"), resources.join("serve.py")]

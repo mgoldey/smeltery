@@ -12,6 +12,7 @@ import time
 import tomllib
 import urllib.request
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 
@@ -120,3 +121,35 @@ def test_every_icon_the_installers_name_is_there():
     icons = json.loads((src / "tauri.conf.json").read_text(encoding="utf-8"))["bundle"]["icon"]
     assert {".ico", ".icns", ".png"} <= {Path(i).suffix for i in icons}
     assert [i for i in icons if not (src / i).is_file()] == []
+
+
+def test_the_windows_python_is_told_to_use_utf8_without_moving_a_byte():
+    """Without it RDKit cannot open a file under a folder with an accent in its name, as many people's home is."""
+    with_utf8 = _load(BUNDLE / "build_runtime.py").with_utf8_code_page
+    manifest = b"""<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security>
+      <requestedPrivileges>
+        <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
+    </windowsSettings>
+  </application>
+  <dependency>
+    <dependentAssembly>
+      <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" />
+    </dependentAssembly>
+  </dependency>
+</assembly>"""
+    exe = b"MZ\x00before" + manifest + b"after\x00"
+    new = with_utf8(exe)
+    assert len(new) == len(exe) and new.startswith(b"MZ\x00before<assembly ") and new.endswith(b"</assembly>after\x00")
+    root = ElementTree.fromstring(new[new.index(b"<assembly") : new.index(b"</assembly>") + 11])
+    settings = "{http://schemas.microsoft.com/SMI/20%s/WindowsSettings}%s"
+    assert root.findtext(f".//{settings % (19, 'activeCodePage')}") == "UTF-8"
+    assert root.findtext(f".//{settings % (16, 'longPathAware')}") == "true"
+    assert with_utf8(new) == new

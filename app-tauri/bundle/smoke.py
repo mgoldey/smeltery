@@ -58,13 +58,22 @@ def processes(root: Path) -> list[str]:
 class App:
     def __init__(self, exe: Path, root: Path, shots: Path, **env: str) -> None:
         self.root, self.shots = root, shots
+        scratch = root.with_name("tempörary")  # where xTB works; a Windows user's name is in the path of both
+        scratch.mkdir(exist_ok=True)
+        temp = dict.fromkeys(("TMPDIR",) if not WINDOWS else ("TEMP", "TMP"), str(scratch))
         self.out = Path(tempfile.mkstemp(prefix="smeltery-app-", suffix=".log")[1])
         with open(self.out, "wb") as fh:
             self.proc = subprocess.Popen(
                 [str(exe)],
                 stdout=fh,
                 stderr=subprocess.STDOUT,
-                env={**os.environ, "SMELTERY_BENCH_ROOT": str(root), "SMELTERY_BENCH_LOG_LEVEL": "debug", **env},
+                env={
+                    **os.environ,
+                    "SMELTERY_BENCH_ROOT": str(root),
+                    "SMELTERY_BENCH_LOG_LEVEL": "debug",
+                    **temp,
+                    **env,
+                },
             )
 
     def said(self) -> str:

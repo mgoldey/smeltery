@@ -92,6 +92,11 @@ entries of the last one). `SMELTERY_BENCH_*` is cleared too: a token meant for a
 **Nothing in the package is written to.** Bytecode is compiled ahead and never rewritten. A signed macOS app whose files
 change stops being valid.
 
+**Accents in Windows paths.** RDKit opens files by a name in bytes, which Windows reads in the old code page of its
+region, so nothing could be written under `C:\Users\José`. `build_runtime.py` sets UTF-8 as the code page in the bundled
+`python.exe`'s manifest, which reaches every library in the process (Windows 10 1903 or newer). A Smeltery installed with
+pip on Windows still has the limit.
+
 **One workspace, one app.** A lock file in the workspace stops a second copy from running a second server over it.
 
 **Signing.** The macOS app is signed ad hoc, which Apple silicon requires and Gatekeeper does not accept; the Windows

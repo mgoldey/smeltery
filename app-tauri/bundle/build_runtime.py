@@ -94,6 +94,36 @@ def interpreter(root: Path, version: str) -> Path:
     return root / "python.exe" if WINDOWS else root / "bin" / f"python{version}"
 
 
+UTF8 = b'<activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>'
+
+
+def with_utf8_code_page(exe: bytes) -> bytes:
+    """A Windows python.exe whose manifest asks for UTF-8 as its code page.
+
+    RDKit hands file names to the C library as bytes, which Windows reads in the old code page of its region: a run in
+    the home folder of someone called José could not write its poses. PYTHONUTF8 does not reach C++. The manifest is
+    text inside the file; its indentation makes room for the setting, so nothing in the file moves."""
+    found = list(re.finditer(rb"<assembly\b.*</assembly>", exe, re.S))
+    if len(found) != 1:
+        raise SystemExit(f"python.exe: expected one manifest, found {len(found)}")
+    old = found[0].group()
+    if UTF8 in old:
+        return exe
+    new = re.sub(rb">\s+<", b"><", old).replace(b"<windowsSettings>", b"<windowsSettings>" + UTF8, 1)
+    if UTF8 not in new or len(new) > len(old):
+        raise SystemExit("python.exe: its manifest has no place for the UTF-8 code page")
+    end = b"</assembly>"
+    new = new.removesuffix(end) + b" " * (len(old) - len(new)) + end
+    return exe[: found[0].start()] + new + exe[found[0].end() :]
+
+
+def set_utf8_code_page(python: Path) -> None:
+    python.write_bytes(with_utf8_code_page(python.read_bytes()))
+    acp = run([python, "-c", "import ctypes; print(ctypes.windll.kernel32.GetACP())"], capture_output=True).stdout
+    if acp.strip() != "65001":
+        raise SystemExit(f"python.exe still runs in code page {acp.strip()}, not UTF-8 (65001)")
+
+
 def install_smeltery(python: Path, wheel: Path, extras: list[str]) -> None:
     """The locked dependencies (hash-checked), then the wheel with no dependency resolution of its own."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -306,6 +336,8 @@ def build(wheel: Path, out: Path) -> dict:
     out.mkdir(parents=True)
     root = out / "python"
     python = install_python(spec["python"], root)
+    if WINDOWS:
+        set_utf8_code_page(python)
     install_smeltery(python, wheel, extras)
     trim(root)
     scripts = write_scripts(python, root)
