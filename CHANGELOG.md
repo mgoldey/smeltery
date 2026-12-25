@@ -18,6 +18,10 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 
 ### Added
+- XYZ files too, and the external DiffSBDD runner's SDF. `bound_pose` read a parent pose with `MolFromXYZFile`,
+  which opens the path in C++ like the rest, so a bound-pose run could not read a parent from a folder with an
+  accent in its name; it now goes through `sdf_io.read_xyz`. `generate/_sbdd_runner.py` runs under DiffSBDD's own
+  Python and imports nothing from smeltery, so it carries the same approach inline rather than importing it.
 - **Bench draws an excited-state run's spectra.** The Results page of a run with an `[excited_states]` step opens
   on them, with the ranking underneath: each molecule's recorded excitations as sticks under the band they broaden into,
   beside the parent's, with the target, the band the cut ranked (moved by the `[calibration]` shift when there is one)
