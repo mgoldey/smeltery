@@ -77,6 +77,17 @@ export const reuseQuery = (id: string) =>
     queryFn: () => unwrap(api.GET("/api/runs/{run_id}/reuse", { params: { path: { run_id: id } } })),
   });
 
+/**
+ * What differs between two runs' configs: the settings as dotted keys with each run's value, and the text diff
+ * with its comments and unchanged lines. `changed` is null when either config will not parse and `lines` null when
+ * either text is missing, so a screen says it could not read them rather than drawing "no differences".
+ */
+export const configDiffQuery = (a: string, b: string) =>
+  queryOptions({
+    queryKey: ["config-diff", a, b],
+    queryFn: () => unwrap(api.GET("/api/compare/config", { params: { query: { a, b } } })),
+  });
+
 /** Which pairs the cut resolved, as the funnel's own predicate decided: names in ddE order and a boolean matrix. */
 export const resolvedQuery = (id: string) =>
   queryOptions({

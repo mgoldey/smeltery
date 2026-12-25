@@ -214,8 +214,10 @@ Owned by **C8 (lineage)**:
 8. ~~A pipeline name, or the stable `pipeline_id` C8 proposes, in the run record.~~ Done, as the id and not the
    name: `results.lineage.template.id`, with the config's hash as the launch read it. A run launched by hand
    records no block at all, which is a different fact from one whose pipeline could not be named.
-9. A config diff between two runs. `GET /api/compare` compares results, not configs, so "one setting differs" is
-   not a claim any route can make.
+9. ~~A config diff between two runs.~~ Done: `GET /api/compare/config` answers both halves of the question, the
+   settings as dotted keys with each run's value and the text diff with its comments, and allows both arms to be
+   the same run, which `/compare` refuses. A config that will not parse reports an unknown diff rather than an
+   empty one.
 
 Owned by **C11 (palette and editor)**:
 
