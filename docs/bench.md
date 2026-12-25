@@ -229,10 +229,10 @@ A pipeline starts in one of three ways. Names are lower case letters, digits, `-
   - `azo-dyes`: eight azo dyes ranked by how close their absorption band lies to 520 nm, through the
     excited-state tier (TDA-B3LYP/def2-SVP in IEF-PCM dichloromethane on a PBE/def2-SVP geometry, first
     bright root), calibrated inside the pipeline (`[calibration]`) on 27 reference dyes. It has no pocket,
-    poses or field (`smeltery.excited_run`), so its run shows the ranking, the calibration panel and no
-    3-D views, and its table is the difference in `target_offset_nm` from the parent rather than a paired
-    ΔΔE. Its hypothesis, stated in `pipeline.toml` before the calibration step existed, assumed a 31 nm
-    floor; the pipeline's own calibration measures 49 nm and fails two of its four checks, so keep = 5
+    poses or field (`smeltery.excited_run`), so its run shows its spectra, the ranking, the calibration
+    panel and no 3-D views, and its table is the difference in `target_offset_nm` from the parent
+    rather than a paired ΔΔE. Its hypothesis, stated in `pipeline.toml` before the calibration step
+    existed, assumed a 31 nm floor; the pipeline's own calibration measures 49 nm and fails two of its four checks, so keep = 5
     comes out UNRANKED and the hypothesis is recorded as refuted. The dyes are in the calibration set, so
     it checks reproducibility, not out-of-sample accuracy. Re-running needs only the base install and
     takes hours (35 geometry optimisations); from the stage store it takes seconds.
@@ -477,6 +477,12 @@ what you decide, what to do next -- rather than listing every page that mentions
   and "no settings" are different facts to a reader deciding whether to trust a number.
 - `results`: the verdict, the forest plot of ddE with the floor band, the resolved table, and
   per-pose values. It ends with "Decide on these candidates", which is the next step.
+  A run with an `[excited_states]` step opens on its spectra, with that ranking under them: one
+  molecule's recorded excitations as sticks, under the band they broaden into, beside the parent's. It
+  marks the target, the band the cut ranked with the floor either side, and the stretch past the highest
+  root computed. A calibration was measured on bands, so it moves the band's mark and not the curve. The
+  line width changes the drawing only. The molecule and the width are in the URL, so a spectrum can be
+  linked to.
 - `poses`: each candidate's poses in the pocket (Mol*), with the per-pose energies.
 - `decisions`: keep, reject or hold each candidate with a reason from the core's vocabulary;
   the core refuses, for example, a within-tie choice that has no note. Each row carries its own
@@ -535,6 +541,7 @@ change without that regeneration fails CI.
   `figures/{name}`, `scene`, `pose_maps`, `pose_atoms`, `gates`, `calcs`, `stages` (the funnel
   joined to the settings each stage ran under; not `results.stages`, which is reuse bookkeeping),
   `lineage`, `decisions`,
+  `spectra` and `spectrum` (an excited-state run's recorded roots, and one molecule's figure),
   `comments`, `proposals`, `snapshot`, `report.html` (the same frozen report as a download),
   `config` (the config the run read, as text); `/api/compare`; `/api/decisions/vocabulary`,
   `/api/proposals`, `/api/proposals/vocabulary`

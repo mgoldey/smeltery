@@ -8,6 +8,12 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
+- **Bench draws an excited-state run's spectra.** The Results page of a run with an `[excited_states]` step opens
+  on them, with the ranking underneath: each molecule's recorded excitations as sticks under the band they broaden into,
+  beside the parent's, with the target, the band the cut ranked (moved by the `[calibration]` shift when there is one)
+  and the cut's floor either side of it. The stretch past the highest computed root is shaded as not computed. The line width is the reader's choice and changes
+  nothing the run ranked. `GET /api/runs/{run_id}/spectra` and `/spectrum` serve it; `smeltery.gui.results.spectra`
+  reads the roots and refuses a file that does not match the run record. Every other run's pages are unchanged.
 - **A run opens on what it is and what it answered.** `/run/{id}` landed on Results, which is the ddE table and its
   figures: an answer to a question the reader had not been told. The new first tab, `summary`, states the campaign,
   the run directory and the digest; what the run was asked (parent, candidate count, the quantity it ranks on and the
@@ -104,6 +110,9 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   the stack's attestation moves to the 0.5.1 release commit (3a554f5).
 
 ### Fixed
+- **Tracing a dye on an excited-state run.** Clicking a name on Results asked every run for `dE_int`, which only a
+  pocket run records, so each dye of a spectra run answered 409. The trace now reads the quantity the run ranked on,
+  with its unit, and lists each molecule's own conformers instead of calling them paired poses.
 - `PairedPoses`'s default MCS search now runs on **heavy-atom** graphs and extends the core to hydrogens, as the
   known-core branch already did (#161). The exact MCS is exponential in graph size, so the explicit hydrogens roughly
   doubled the node count: PLB cdk8 `lig_39` vs `lig_30` (30 heavy atoms each, 53 with H) refused at
