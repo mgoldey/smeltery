@@ -32,6 +32,14 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   build. Like the run's, it never moves `input_digest`: it is not a knob, and it is taken out of the section before
   the tier is built and before a hook-bearing method's section goes into the inputs.
 
+- **A served stage can be checked from the app.** `POST /api/runs/{id}/stages/{stage}/recompute` stages the run's
+  own config into a new directory beside it and runs that stage rather than serving it, so the stored entry the
+  fresh number is compared against is left where it is: a recheck that wrote over it would have verified nothing,
+  which is why `resume` refuses a finished directory too. The answer names the field to compare on,
+  `output_digest_timeless`, since timings move between two identical measurements of one geometry. It refuses with
+  a reason, having written and submitted nothing, where there is nothing to check: no record, no staged config, a
+  run made without a store, a stage the record does not mention, one it marks not cacheable, or a recheck already
+  started. The stage panel in the Trace tab carries the button, worded as the run it starts rather than a refresh.
 - **A cached stage can be run again and compared against its stored entry.** `--stage-cache` had no bypass, so
   there was no way to verify a cached number: the only lever was deleting the store. `--recompute STAGE`
   (repeatable, and carried onto the durable path) runs that stage rather than serving it, and declines its SCF legs

@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import type { Schemas } from "../api/client";
+import { api, unwrap, type Schemas } from "../api/client";
 import {
   ddeQuery,
   lineageQuery,
@@ -117,7 +117,60 @@ function Reuse({ runId, stage }: { runId: string; stage: string }) {
         </>
       ) : null}
       , stage digest <span className="mono">{digest}</span>. Nothing was recomputed here.
+      <Recheck runId={runId} stage={stage} timeless={entry.output_digest_timeless} />
     </p>
+  );
+}
+
+/**
+ * Run a served stage again, so the number it was served can be checked against a fresh one.
+ *
+ * This costs what the stage costs, so the button says that rather than reading as a refresh. The recheck lands in
+ * a new directory beside the run: the record being checked is what the fresh number is compared against, so a
+ * recheck that wrote over it would have verified nothing.
+ *
+ * The comparison is on `output_digest_timeless`, which the route names in its answer. A calc log carries each
+ * SCF's `seconds`, so two identical measurements of one geometry never share a plain `output_digest` and a check
+ * against that would report a difference every time.
+ */
+function Recheck({ runId, stage, timeless }: { runId: string; stage: string; timeless?: string | null }) {
+  const start = useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.POST("/api/runs/{run_id}/stages/{stage}/recompute", {
+          params: { path: { run_id: runId, stage } },
+        }),
+      ),
+  });
+  if (start.data)
+    return (
+      <span data-testid="recheck-started">
+        {" "}
+        Rechecking in <span className="mono">{start.data.out}</span>. When it finishes, compare its {stage} entry&apos;s{" "}
+        <span className="mono">{start.data.compare}</span> with this one&apos;s
+        {timeless ? (
+          <>
+            {" "}
+            (<span className="mono">{timeless.slice(0, 12)}</span>)
+          </>
+        ) : null}
+        .
+      </span>
+    );
+  if (start.error)
+    return (
+      <span data-testid="recheck-refused">
+        {" "}
+        The recheck was not started: {start.error.message}
+      </span>
+    );
+  return (
+    <>
+      {" "}
+      <button type="button" data-testid="recheck" onClick={() => start.mutate()} disabled={start.isPending}>
+        {start.isPending ? "Starting the recheck…" : `Run ${stage} again to check it`}
+      </button>
+    </>
   );
 }
 
@@ -131,6 +184,8 @@ type ReuseEntry = {
   reused?: boolean | null;
   reused_from?: Record<string, unknown> | null;
   output_digest?: string | null;
+  /** The digest to compare two measurements on: `output_digest` moves with each SCF's `seconds`. */
+  output_digest_timeless?: string | null;
   published?: string | null;
 };
 

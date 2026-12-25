@@ -83,6 +83,11 @@ class ResumeRefused(ValueError):
     """The directory cannot be resumed (it holds a finished run record, or no staged config): nothing was submitted."""
 
 
+class RecomputeRefused(ValueError):
+    """This run's stage cannot be rechecked (no record, no staged config, or the stage was never served from the
+    store): nothing was submitted and nothing was written."""
+
+
 def _lineage_flags(f: PipelineFile | None) -> list[str]:
     """`--from-pipeline` and `--from-run` for a run launched from the stored pipeline `f`; [] for None.
 
@@ -198,6 +203,80 @@ class LaunchRun:
             capped=True,
             **self._limits(None, None),
         )
+
+    def recompute(self, out_dir: str | Path, stage: str) -> tuple[str, Path]:
+        """Re-run one stage of a finished run and leave the two side by side to compare. Returns (task id, the new
+        run directory).
+
+        This is the verification `--recompute` exists for: the stage runs rather than being served, its SCF legs run
+        too, and the stored entry it is being checked against is left where it is. Compare
+        `output_digest_timeless`, not `output_digest`: a calc log carries each SCF's `seconds`, so two identical
+        measurements of one geometry never share a plain output digest.
+
+        It launches into a NEW directory beside the original rather than resuming in place, for the same reason
+        `resume` refuses a finished directory: the record under test is the thing being compared against, and a run
+        that overwrote it would have verified nothing. The new directory is `<name>-recheck-<stage>`, staged from
+        the original's own `config.toml` so the two runs read the same inputs and neither depends on the other's
+        files.
+
+        `RecomputeRefused`, with nothing submitted or written, when the directory holds no run record (there is no
+        measurement to check), holds no staged `config.toml`, when its record says nothing about reuse (a run made
+        without a store), when the record has no entry for `stage`, when that entry is not cacheable (it was
+        recomputed every run in any case) or when the recheck directory already exists.
+        """
+        out_dir = Path(out_dir)
+        if not sorted(out_dir.glob("run-*.json")):
+            raise RecomputeRefused(
+                f"{out_dir.name} holds no run record, so it has no finished measurement to check. "
+                "Resume it to finish the run first."
+            )
+        config = out_dir / "config.toml"
+        if not config.is_file():
+            raise RecomputeRefused(f"{out_dir.name} holds no config.toml, so there is no staged run in it to re-run")
+        self._recomputable(out_dir, stage)
+        dest = out_dir.parent / f"{out_dir.name}-recheck-{stage}"
+        if dest.exists():
+            raise RecomputeRefused(
+                f"{dest.name} already exists: that recheck has been started once. Read its record, or remove it."
+            )
+        write_staged(config.read_text(encoding="utf-8"), out_dir, dest)
+        campaign = campaign_of(dest / "config.toml")
+        name = f"recheck {stage} of {campaign}" if campaign else f"recheck {stage} of {out_dir.name}"
+        tid = self.task_queue.submit(
+            name,
+            [*self._command(dest), "--recompute", stage],
+            cwd=str(dest.parent),
+            note=(
+                f"recheck of {out_dir.name} stage={stage} by user={self.identity.current()} "
+                f"time={self.clock.now().isoformat()}"
+            ),
+            capped=True,
+            **self._limits(None, None),
+        )
+        return tid, dest
+
+    def _recomputable(self, out_dir: Path, stage: str) -> None:
+        """Raise `RecomputeRefused` unless this run's record holds a cacheable entry for `stage`.
+
+        A stage the record never mentions cannot be checked against anything, and one marked not cacheable was
+        recomputed every run already, so re-running it would compare a fresh number against another fresh number.
+        """
+        record = json.loads(sorted(out_dir.glob("run-*.json"))[0].read_text(encoding="utf-8"))
+        reuse = record.get("results", {}).get("reuse")
+        if not isinstance(reuse, dict):
+            raise RecomputeRefused(
+                f"{out_dir.name} was made without a stage store, so nothing of it is in the store to check against"
+            )
+        entries = {e.get("stage"): e for e in reuse.get("stages", []) if isinstance(e, dict)}
+        if stage not in entries:
+            named = ", ".join(sorted(k for k in entries if k)) or "none"
+            raise RecomputeRefused(f"{out_dir.name} records no stage {stage!r}; it records: {named}")
+        if not entries[stage].get("cacheable"):
+            why = entries[stage].get("why") or "the record gives no reason"
+            raise RecomputeRefused(
+                f"stage {stage!r} is not cacheable in {out_dir.name}, so there is nothing stored "
+                f"for it to be checked against: {why}"
+            )
 
     def _command(self, out_dir: Path) -> list[str]:
         """`smeltery run OUT/config.toml --out OUT --stage-cache STORE`, plus the queue's flags when the run is a

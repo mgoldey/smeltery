@@ -220,7 +220,14 @@ vi.mock("../../api/client", async (orig) => {
     }
     return { data: answers[path] ?? {}, response: new Response(null, { status: 200 }) };
   };
-  return { ...real, api: { GET } };
+  const POST = async (path: string) => {
+    const status = codes[path] ?? 200;
+    if (status !== 200) {
+      return { error: { reason: `refused: ${status}` }, response: new Response(null, { status }) };
+    }
+    return { data: answers[path] ?? {}, response: new Response(null, { status: 201 }) };
+  };
+  return { ...real, api: { GET, POST } };
 });
 
 const { Trace } = await import("./Trace");
@@ -419,6 +426,32 @@ it("says a stage that was run again on purpose was not served", async () => {
   expect(again.textContent).toContain("compared against the stored one");
   expect(screen.queryByTestId("reuse-served")).toBeNull();
   expect(screen.queryByTestId("reuse-computed")).toBeNull();
+});
+
+it("offers to run a served stage again, and says where to compare it", async () => {
+  // The whole point of the bypass: a served number can be checked. The button says what it costs, and the answer
+  // names the field to compare on, because output_digest moves with each SCF's seconds.
+  const reuse = structuredClone(REUSE);
+  (reuse.reuse.stages[1] as Record<string, unknown>).output_digest_timeless = "b".repeat(64);
+  answers["/api/runs/{run_id}/reuse"] = reuse;
+  answers["/api/runs/{run_id}/stages/{stage}/recompute"] = {
+    task: { id: "t9", name: "recheck", command: [], cwd: "/w", status: "queued" },
+    out: "out/run-1-recheck-field_interaction",
+    stage: "field_interaction",
+    compare: "output_digest_timeless",
+  };
+
+  renderPage();
+  await waitFor(() => expect(screen.getByTestId("trace-ladder")).toBeTruthy());
+  click(document.querySelector('[data-stage="field_interaction"]'));
+  const button = await screen.findByTestId("recheck");
+  expect(button.textContent).toContain("Run field_interaction again to check it");
+
+  click(button);
+  const started = await screen.findByTestId("recheck-started");
+  expect(started.textContent).toContain("out/run-1-recheck-field_interaction");
+  expect(started.textContent).toContain("output_digest_timeless");
+  expect(started.textContent).toContain("bbbbbbbbbbbb"); // this run's own digest, to compare against
 });
 
 it("says a served stage was served, and names the run it came from", async () => {

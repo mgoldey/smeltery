@@ -22,7 +22,7 @@ from smeltery.bench.use_cases import config_diff, read_run
 from smeltery.bench.use_cases import record_decision as decisions
 from smeltery.bench.use_cases.comment_on_run import CommentOnRun, CommentRefused
 from smeltery.bench.use_cases.compare_arms import CompareArms
-from smeltery.bench.use_cases.launch_run import LaunchRun, ResumeRefused
+from smeltery.bench.use_cases.launch_run import LaunchRun, RecomputeRefused, ResumeRefused
 from smeltery.bench.use_cases.propose_candidate import ProposalRefused, ProposeCandidate
 from smeltery.bench.use_cases.publish_report import REPORT_EXTERNAL as REPORT_EXTERNAL  # the report's own list
 from smeltery.bench.use_cases.publish_report import PublishReport, report_name
@@ -955,3 +955,42 @@ def resume_run(request: Request, body: ResumeRun) -> Any:
     except ResumeRefused as e:
         return JSONResponse(status_code=409, content={"reason": str(e)})
     return submitted_task(request, tid)
+
+
+@router.post(
+    "/runs/{run_id}/stages/{stage}/recompute",
+    response_model=M.RunRecheck,
+    status_code=201,
+    responses={409: {"model": M.Problem}},
+)
+def recompute_stage(request: Request, run_id: str, stage: str) -> Any:
+    """Re-run one stage of this run rather than serving it from the store, so its cached number can be checked.
+
+    The stage runs, and its SCF legs run with it, because serving the legs would recompute nothing and compare a
+    cached number against itself. The entry under test is left in the store: `put` keeps the first complete entry
+    under any one traced manifest, so neither run can overwrite the other.
+
+    The recheck lands in a NEW directory beside this run's, named `<name>-recheck-<stage>`, staged from this run's
+    own `config.toml`. A recheck that ran in place would have overwritten the record it exists to compare against,
+    which is why `POST /runs/resume` refuses a finished directory too.
+
+    Compare the two records on `output_digest_timeless`, which the response names: a calc log carries each SCF's
+    `seconds`, so two identical measurements of the same geometry never share a plain `output_digest` and a check
+    against that would report a difference every time.
+
+    409 with a reason, having written and submitted nothing, when there is nothing to check: no run record, no
+    staged config, a run made without a store, a stage this record does not mention, a stage the record marks not
+    cacheable (it was recomputed every run already), or a recheck directory that already exists.
+    """
+    st = ports(request)
+    # A row's `path` is the record file (`run-*.json`), so the run directory is its parent.
+    out = Path(row(request, run_id)["path"]).parent
+    try:
+        tid, dest = LaunchRun(
+            st.task_queue, st.run_store, st.artifact_store, st.identity, st.clock, root=Path(st.settings.root)
+        ).recompute(out, stage)
+    except RecomputeRefused as e:
+        return JSONResponse(status_code=409, content={"reason": str(e)})
+    root = Path(st.settings.root).resolve()
+    shown = str(dest.resolve().relative_to(root)) if dest.resolve().is_relative_to(root) else str(dest)
+    return M.RunRecheck(task=submitted_task(request, tid), out=shown, stage=stage)
