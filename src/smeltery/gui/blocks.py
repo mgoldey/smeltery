@@ -324,20 +324,37 @@ def _provided_before(p: Pipeline, place: Place) -> set[str]:
     return out
 
 
+def why_not_placeable(p: Pipeline, key: str) -> str | None:
+    """Why block `key` cannot go anywhere in `p`, or None when it can go somewhere.
+
+    What is true of the block and the pipeline, before any place is chosen: it is already in the run, it is never
+    placed, it cannot run in a pipeline yet, or something already placed rules it out. `Pipeline.addable` offers
+    exactly the blocks this answers None for, and `fit` asks it before it asks anything about a place, so the
+    palette's offer and its verdict cannot disagree about whether a block is placeable at all.
+
+    The sentence has no subject and no place in it, because both callers put it after their own: "Does not fit
+    after Pocket field: it is already in this run."
+    """
+    m = method(key)
+    if m.key in p.keys():
+        return "it is already in this run"
+    if m.implicit:
+        return "it always runs, so it is never placed"
+    if not m.wired:
+        return f"it cannot run in a pipeline yet -- {m.why_unwired}"
+    clash = [o for o in m.exclusive if o in p.keys()]
+    if clash:
+        others = " or ".join(_label(o) for o in clash)
+        return f"it cannot share a run with {others}, which is already placed"
+    return None
+
+
 def fit(p: Pipeline, key: str, place: Place) -> Verdict:
     """Whether block `key` fits `place` in `p`, and why not when it does not. Every sentence names the place."""
     m = method(key)
     no = f"Does not fit {place.name}"
-    if m.key in p.keys():
-        return Verdict(False, f"{no}: it is already in this run.")
-    if m.implicit:
-        return Verdict(False, f"{no}: it always runs, so it is never placed.")
-    if not m.wired:
-        return Verdict(False, f"{no}: it cannot run in a pipeline yet -- {m.why_unwired}.")
-    clash = [o for o in m.exclusive if o in p.keys()]
-    if clash:
-        others = " or ".join(_label(o) for o in clash)
-        return Verdict(False, f"{no}: it cannot share a run with {others}, which is already placed.")
+    if (why := why_not_placeable(p, key)) is not None:
+        return Verdict(False, f"{no}: {why}.")
     if not _fits_order(m, place):
         return Verdict(False, f"{no}: the funnel runs this {_where(m, place)}.")
     missing = [a for a in needs_in(p, key) if a not in _provided_before(p, place)]

@@ -144,14 +144,15 @@ class Pipeline:
                 s.params[k] = v
 
     def addable(self) -> list[str]:
-        """Methods the palette may offer now: wired, not implicit, not placed, not excluded by a placed one."""
-        here = set(self.keys())
-        blocked = {x for k in here for x in method(k).exclusive}
-        return [
-            k
-            for k, m in catalog().items()
-            if m.wired and not m.implicit and k not in here and k not in blocked and not set(m.exclusive) & here
-        ]
+        """Methods the palette may offer now: those nothing about this pipeline rules out.
+
+        The rule lives in `smeltery.gui.blocks.why_not_placeable`, which the editor's per-place verdict asks first,
+        so the list of blocks offered and the sentence said about one cannot drift apart. Imported here rather than
+        at the top because `blocks` is written against `Pipeline`.
+        """
+        from .blocks import why_not_placeable
+
+        return [k for k in catalog() if why_not_placeable(self, k) is None]
 
     # ------------------------------------------------------------------ checking
 
