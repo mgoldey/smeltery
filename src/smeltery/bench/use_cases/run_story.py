@@ -3,7 +3,7 @@
 A run record already says everything needed for this, in three places that nothing joined up:
 
 * `results.funnel` is the ladder itself, in execution order, with each stage's `kind`, the candidates it took and
-  the candidates it passed on (and `seconds` for the measuring stage, `unranked` for a cut that refused to order).
+  the candidates it passed on (and `seconds`, the time it took, `unranked` for a cut that refused to order).
 * `tiers[]` holds the recorded settings of every tier that ran, by its tier `name` -- the basis, the functional, the
   convergence thresholds, the docking box, the pose count. This is what a stage ran UNDER, as opposed to what the
   config asked for.

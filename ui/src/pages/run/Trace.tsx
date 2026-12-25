@@ -1,11 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { hasResult } from "../../api/client";
-import { ddeQuery, lineageQuery, resolvedQuery, stagesQuery, verdictQuery } from "../../api/queries";
+import {
+  ddeQuery,
+  lineageQuery,
+  resolvedQuery,
+  stagesQuery,
+  verdictQuery,
+} from "../../api/queries";
 import { groupLabel, groupSizes } from "../../components/cut";
-import { LadderTime, StageLadder, secondsByStage } from "../../components/StageLadder";
-import { ProvenancePanel, type Selection } from "../../components/ProvenancePanel";
-import { pairVerdict, pairsOf, widestInGroup, type Measured } from "../../components/pairTests";
+import {
+  LadderTime,
+  StageLadder,
+  secondsByStage,
+} from "../../components/StageLadder";
+import {
+  ProvenancePanel,
+  type Selection,
+} from "../../components/ProvenancePanel";
+import {
+  pairVerdict,
+  pairsOf,
+  widestInGroup,
+  type Measured,
+} from "../../components/pairTests";
 import { deltaLabel } from "../../components/quantity";
 import { VerdictBanner } from "../../components/VerdictBanner";
 import { useRunId } from "./RunLayout";
@@ -42,7 +60,10 @@ export function Trace() {
   // immaterial -- the stage log is the run's, not a candidate's -- so the first row of the ΔΔE table is used and
   // the page says so beside the ladder rather than offering a choice that changes nothing.
   const forSeconds = table.data?.rows[0]?.candidate;
-  const lineage = useQuery({ ...lineageQuery(runId, forSeconds), enabled: forSeconds !== undefined });
+  const lineage = useQuery({
+    ...lineageQuery(runId, forSeconds),
+    enabled: forSeconds !== undefined,
+  });
 
   const t = table.data;
   const stages = ladder.data?.stages;
@@ -70,25 +91,31 @@ export function Trace() {
     }
   };
   const shown: Selection =
-    selected ?? (forSeconds ? { kind: "candidate", candidate: forSeconds } : { kind: "floor" });
+    selected ??
+    (forSeconds
+      ? { kind: "candidate", candidate: forSeconds }
+      : { kind: "floor" });
 
   return (
     <div className="body">
       <main className="work" data-testid="run-trace">
         <h1>Trace</h1>
         <p className="lede">
-          Every number here opens what produced it: from an analogue&apos;s {delta.toLowerCase()} to the poses behind
-          it, from a pose to its SCFs, and from any stage to the settings, engine and build it ran under. What the
-          run is and what it was asked are on Summary and are not repeated here.
+          Every number here opens what produced it: from an analogue&apos;s{" "}
+          {delta.toLowerCase()} to the poses behind it, from a pose to its SCFs,
+          and from any stage to the settings, engine and build it ran under.
+          What the run is and what it was asked are on Summary and are not
+          repeated here.
         </p>
 
         <VerdictBanner runId={runId} />
 
         {!ok ? (
           <p className="empty-state" data-testid="trace-no-result">
-            This run has no result to trace yet: the verdict above says what the record is missing. The stages, the
-            ΔΔE table and the per-pose values are all refused for an INCOMPLETE record, so there is nothing here to
-            open — which is a state of the record, not a failed read.
+            This run has no result to trace yet: the verdict above says what the
+            record is missing. The stages, the ΔΔE table and the per-pose values
+            are all refused for an INCOMPLETE record, so there is nothing here
+            to open — which is a state of the record, not a failed read.
           </p>
         ) : null}
 
@@ -102,9 +129,10 @@ export function Trace() {
           <section aria-labelledby="came-h">
             <h2 id="came-h">What came out</h2>
             <p className="lede">
-              {delta} against the parent, best first. A{" "}
-              <strong>group</strong> is a set in which no member is separated from any other by both of the cut&apos;s
-              tests, so inside a group there is no order. The floor is{" "}
+              {delta} against the parent, best first. A <strong>group</strong>{" "}
+              is a set in which no member is separated from any other by both of
+              the cut&apos;s tests, so inside a group there is no order. The
+              floor is{" "}
               <button
                 type="button"
                 className="val"
@@ -119,8 +147,9 @@ export function Trace() {
             </p>
             {t.rows.length === 0 ? (
               <p className="empty-state">
-                No analogue has a {delta.toLowerCase()} in this run; the parent alone gives nothing to compare, so
-                there is no number here to open.
+                No analogue has a {delta.toLowerCase()} in this run; the parent
+                alone gives nothing to compare, so there is no number here to
+                open.
               </p>
             ) : (
               <table className="grid" data-testid="trace-cut">
@@ -139,11 +168,15 @@ export function Trace() {
                 <tbody>
                   {t.rows.map((r) => {
                     const members = measured.filter(
-                      (m) => t.rows.find((x) => x.candidate === m.candidate)?.group === r.group,
+                      (m) =>
+                        t.rows.find((x) => x.candidate === m.candidate)
+                          ?.group === r.group,
                     );
                     const widest = widestInGroup(members, pairs);
                     const size = sizes.get(r.group) ?? 1;
-                    const picked = shown.kind === "candidate" && shown.candidate === r.candidate;
+                    const picked =
+                      shown.kind === "candidate" &&
+                      shown.candidate === r.candidate;
                     return (
                       <tr key={r.candidate} data-candidate={r.candidate}>
                         <td>{r.candidate}</td>
@@ -153,7 +186,12 @@ export function Trace() {
                             className="val"
                             aria-controls="trace-panel"
                             aria-current={picked ? "true" : undefined}
-                            onClick={(e) => open({ kind: "candidate", candidate: r.candidate }, e.currentTarget)}
+                            onClick={(e) =>
+                              open(
+                                { kind: "candidate", candidate: r.candidate },
+                                e.currentTarget,
+                              )
+                            }
                           >
                             {r.mean.toFixed(2)} ± {r.sem.toFixed(2)}
                           </button>
@@ -178,9 +216,11 @@ export function Trace() {
             )}
             {resolved.isError ? (
               <p className="empty-state" data-testid="resolved-absent">
-                Which pairs the cut separated could not be read: {resolved.error.message}. The two comparisons above
-                are still shown, because they are arithmetic on the means and standard errors; the verdict beside
-                them is the cut&apos;s own and is not recomputed here, so until that read succeeds every pair reads as
+                Which pairs the cut separated could not be read:{" "}
+                {resolved.error.message}. The two comparisons above are still
+                shown, because they are arithmetic on the means and standard
+                errors; the verdict beside them is the cut&apos;s own and is not
+                recomputed here, so until that read succeeds every pair reads as
                 not resolved.
               </p>
             ) : null}
@@ -191,40 +231,55 @@ export function Trace() {
           <section aria-labelledby="ran-h">
             <h2 id="ran-h">What ran</h2>
             <p className="lede">
-              In the order it ran, with what each stage takes and gives in the catalog&apos;s own words, the seconds it
-              is recorded as taking, and how many candidates it took and passed on. Pick a stage to see its settings,
-              its engine and its build.
+              In the order it ran, with what each stage takes and gives in the
+              catalog&apos;s own words, the seconds it is recorded as taking,
+              and how many candidates it took and passed on. Pick a stage to see
+              its settings, its engine and its build.
             </p>
             <p className="lede">
-              <strong>Where the seconds come from.</strong> Not from{" "}
-              <span className="mono">GET /api/runs/{"{id}"}/stages</span>, which reports{" "}
-              <span className="mono">seconds: null</span> for every row but the measurement: it reads them off{" "}
-              <span className="mono">results.funnel</span>, and <span className="mono">planning.funnel_counts</span>{" "}
-              builds those rows with a comprehension that copies only{" "}
-              <span className="mono">(&quot;stage&quot;, &quot;kind&quot;, &quot;candidates_in&quot;,
-              &quot;candidates_out&quot;)</span>, attaching <span className="mono">seconds</span> to the measurement
-              row alone. The figures do exist — <span className="mono">results.stages</span> is the stage log and
-              carries each stage&apos;s seconds, and{" "}
-              <span className="mono">GET /api/runs/{"{id}"}/lineage?candidate=</span> serves them as{" "}
-              <span className="mono">LineageStep.seconds</span>. That is the route they are read at here, and the
-              reason this screen asks lineage for a candidate{forSeconds ? ` (${forSeconds})` : ""} it does not
-              otherwise need: the stage log is the run&apos;s, so any candidate answers for all of them. Rows with no
-              seconds are not recorded, which is not nought.
+              <strong>Where the seconds come from.</strong> Two places, because
+              older records keep them somewhere else. A run recorded today
+              carries the time of every stage in{" "}
+              <span className="mono">results.funnel</span>, which{" "}
+              <span className="mono">GET /api/runs/{"{id}"}/stages</span>{" "}
+              serves; it once copied four keys and dropped the time, so every
+              row but the measurement read{" "}
+              <span className="mono">seconds: null</span>. A run recorded before
+              that fix carries them only in{" "}
+              <span className="mono">results.stages</span>, the stage log, which{" "}
+              <span className="mono">GET /api/runs/{"{id}"}/lineage</span>{" "}
+              serves as <span className="mono">LineageStep.seconds</span>. This
+              screen reads both and prefers the stage log, so an old run shows
+              its figures too
+              {forSeconds
+                ? ` (read for ${forSeconds}, whose lineage carries the run's own stage log)`
+                : ""}
+              . The stage log holds no row for the parity gate or the cut, so
+              for those two the funnel is the only source. Rows with no seconds
+              are not recorded, which is not nought.
             </p>
             {lineage.isError ? (
               <p className="empty-state" data-testid="trace-no-seconds">
-                The per-stage seconds could not be read: {lineage.error.message}. Every row below therefore reads
-                &ldquo;seconds not recorded&rdquo;, which here means this screen could not read them and not that the
-                run never timed the stage — the stage log may well hold a figure for it.
+                The per-stage seconds could not be read: {lineage.error.message}
+                . Every row below therefore reads &ldquo;seconds not
+                recorded&rdquo;, which here means this screen could not read
+                them and not that the run never timed the stage — the stage log
+                may well hold a figure for it.
               </p>
             ) : null}
             <p className="lede">
-              <strong>Computed here or served from the store is not readable.</strong> The record carries it —{" "}
-              <span className="mono">results.reuse</span> holds, per stage, its key, its upstream and output digests,
-              whether it can be served and whether it was, and beside those an <span className="mono">scf</span>{" "}
-              block counting the SCF legs computed, stored and reused — and Bench serves no route for any of it. So
-              the one question this ladder exists to answer cannot be asked of the API, and every row below says so
-              rather than guessing.
+              <strong>
+                Computed here or served from the store is not readable.
+              </strong>{" "}
+              The record carries it —{" "}
+              <span className="mono">results.reuse</span> holds, per stage, its
+              key, its upstream and output digests, whether it can be served and
+              whether it was, and beside those an{" "}
+              <span className="mono">scf</span> block counting the SCF legs
+              computed, stored and reused — and Bench serves no route for any of
+              it. So the one question this ladder exists to answer cannot be
+              asked of the API, and every row below says so rather than
+              guessing.
             </p>
             <p className="controls">
               <button
@@ -237,7 +292,9 @@ export function Trace() {
               >
                 Skip to the panel
               </button>
-              <span className="lede">Moves focus to the panel that a stage or a number opens.</span>
+              <span className="lede">
+                Moves focus to the panel that a stage or a number opens.
+              </span>
             </p>
             {ladder.isError ? (
               <div className="banner" role="alert">
@@ -247,11 +304,14 @@ export function Trace() {
               <p className="empty-state">Reading the stages…</p>
             ) : stages && stages.length === 0 ? (
               <p className="empty-state" data-testid="trace-no-funnel">
-                This record has no funnel. <span className="mono">results.funnel</span> is absent, so there is no list
-                of stages to show: not one stage, not nought stages — no list. A record written before the funnel
-                existed is read this way, and it is a record that ran its stages without writing them down rather
-                than a run that executed nothing. Nothing can be asked for: the stages were never recorded and cannot
-                be recovered from this directory. What came out, above, is intact.
+                This record has no funnel.{" "}
+                <span className="mono">results.funnel</span> is absent, so there
+                is no list of stages to show: not one stage, not nought stages —
+                no list. A record written before the funnel existed is read this
+                way, and it is a record that ran its stages without writing them
+                down rather than a run that executed nothing. Nothing can be
+                asked for: the stages were never recorded and cannot be
+                recovered from this directory. What came out, above, is intact.
               </p>
             ) : stages ? (
               <>
