@@ -89,18 +89,40 @@ export const resolvedQuery = (id: string) =>
  * and the engine, build, config and calc log behind them. The key is the one `LineageInspector` has always used, so
  * the inspector and the trace share one cache entry per candidate.
  *
- * This is also the only route that carries per-stage seconds (`LineageStep.seconds`, read off `results.stages`):
- * `GET /api/runs/{id}/stages` reports `seconds: null` for every row but the measurement.
+ * The route also serves the run's own half of that join when no candidate is named (`runLineageQuery`), so its body
+ * is a union of the two shapes. A call that names a candidate is always answered with the candidate's shape, and
+ * this narrows to it rather than making every reader of a mean or a pose handle a body it cannot be served.
  */
 export const lineageQuery = (id: string, candidate: string | undefined) =>
   queryOptions({
     queryKey: ["lineage", id, candidate],
-    queryFn: () =>
-      unwrap(
+    queryFn: async () => {
+      const got = await unwrap(
         api.GET("/api/runs/{run_id}/lineage", {
           params: { path: { run_id: id }, query: { candidate: candidate ?? "" } },
         }),
-      ),
+      );
+      if (!("mean" in got)) throw new Error(`the lineage of ${candidate ?? "(no candidate)"} came back without one`);
+      return got;
+    },
+  });
+
+/**
+ * The run's own half of a lineage: the steps it ran and the seconds each took, with no candidate named.
+ *
+ * The stage log is the run's, not a candidate's, which is why this answers without one. `GET /api/runs/{id}/stages`
+ * now carries each stage's seconds too, and carries them for the gates and the cut as well, which the stage log
+ * holds no entry for; this route stays the one that answers for a record written before those seconds were
+ * recorded in the funnel.
+ */
+export const runLineageQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["lineage", id, null],
+    queryFn: async () => {
+      const got = await unwrap(api.GET("/api/runs/{run_id}/lineage", { params: { path: { run_id: id } } }));
+      if ("mean" in got) throw new Error("the lineage route named a candidate that was not asked for");
+      return got;
+    },
   });
 
 /** The stages a run executed, with the settings each one ran under: the knobs beside the numbers. */

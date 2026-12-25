@@ -277,3 +277,23 @@ def test_the_funnel_counts_every_stage_and_marks_the_cut_unranked():
     assert ranked[1]["stage"] == "cut" and ranked[1]["candidates_in"] == 1 and ranked[1]["candidates_out"] == 1
     unranked = funnel_counts(plan, CutResult([["a", "b"]], None, True, 2.0, 0.0, ["x"]))[-1]
     assert unranked["candidates_out"] is None and unranked["unranked"] is True
+
+
+def test_the_funnel_carries_the_seconds_of_every_stage_including_one_that_logs_nothing():
+    """Every funnel row carries the wall time of its own stage, not just the measurement's.
+
+    The per-stage comprehension used to copy four keys and drop the time, so `GET /api/runs/{id}/stages` reported
+    `seconds: null` for every row but the measurement although the run had timed them all. Electron parity is the
+    awkward one: it writes no stage-log entry, so `funnel_counts` synthesises its row and its seconds have to be
+    read from the plan's own tally rather than copied from an entry beside it.
+    """
+    from smeltery.cli import funnel_counts
+
+    plan = build_plan(validate_config(cfg_of(GATED)))
+    rows = {r["stage"]: r for r in funnel_counts(plan)}
+    assert set(rows) == {"poses", "pocket", "parity", "field_clash", "forcefield"}
+    for name, row in rows.items():
+        assert isinstance(row["seconds"], float) and row["seconds"] > 0.0, name
+    assert "parity" not in {e["stage"] for e in plan.stage_log}
+    assert rows["parity"]["seconds"] == plan.stage_seconds["parity"]
+    assert rows["poses"]["seconds"] == plan.stage_log[0]["seconds"]

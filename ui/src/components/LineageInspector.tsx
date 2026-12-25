@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { api, unwrap, type Schemas } from "../api/client";
+import { type Schemas } from "../api/client";
+import { lineageQuery } from "../api/queries";
 import { Writable } from "./ReadOnly";
 import { useOpenRunPipeline } from "./workspace/openFromRun";
 import { deltaLabel } from "./quantity";
@@ -90,11 +91,9 @@ function MadeBy({ l }: { l: Lineage }) {
 
 /** What made one candidate's ΔΔE (or its band's distance from the target): its values, then the steps behind them. */
 export function LineageInspector({ runId, candidate, onClose }: { runId: string; candidate: string; onClose: () => void }) {
-  const q = useQuery({
-    queryKey: ["lineage", runId, candidate],
-    queryFn: () =>
-      unwrap(api.GET("/api/runs/{run_id}/lineage", { params: { path: { run_id: runId }, query: { candidate } } })),
-  });
+  // The same key and the same request as before, now through the shared query: the route's body is a union since
+  // it answers without a candidate too, and `lineageQuery` narrows it to the half a named candidate is served.
+  const q = useQuery(lineageQuery(runId, candidate));
   const l = q.data;
   const open = useOpenRunPipeline(runId);
   return (

@@ -802,12 +802,18 @@ def measurement_tier(cfg: dict) -> FieldInteraction | FieldDftInteraction:
 
 
 def funnel_counts(plan: Plan, res=None) -> list[dict]:
-    """Per stage: kind and how many candidates went in and came out. Gates cannot thin the list silently
-    (a rejection is a stage error), so for them out == in; only the ranked cut removes candidates.
+    """Per stage: kind, how many candidates went in and came out, and the wall time it took. Gates cannot thin
+    the list silently (a rejection is a stage error), so for them out == in; only the ranked cut removes
+    candidates.
 
     The cut counts ANALOGUES: the parent is the paired reference, not a candidate for survival. With `res`
     (the CutResult) the last two rows are the measurement and the cut; `candidates_out` is None for an
     unranked cut, because no survivor set exists.
+
+    Every row carries `seconds`, the wall time of that stage's `_stage` call(s), so that a screen reading this
+    funnel need not go to the stage log or to one candidate's lineage for the time. It is None when the stage was
+    never timed, which is not the same fact as "took 0 s": a measurement served from the stage store ran nothing,
+    and a `generate` row's molecules were produced by an earlier run this one only reads a file from.
     """
     n = len(plan.candidates)
     rows = []
@@ -819,6 +825,7 @@ def funnel_counts(plan: Plan, res=None) -> list[dict]:
                 "kind": "generate",
                 "candidates_in": block["n_raw"],
                 "candidates_out": block["n_returned"],
+                "seconds": None,  # generation ran in an earlier run; this one reads its file and never timed it
                 **{
                     k: block[k]
                     for k in ("generator", "rejected_by_reason", "rejected_total", "rejected_listed", "rejected")
@@ -826,9 +833,19 @@ def funnel_counts(plan: Plan, res=None) -> list[dict]:
             }
         )
     for e in plan.stage_log:
-        rows.append({k: e[k] for k in ("stage", "kind", "candidates_in", "candidates_out")})
+        rows.append({k: e.get(k) for k in ("stage", "kind", "candidates_in", "candidates_out", "seconds")})
         if e["stage"] == "pocket":  # parity runs right after the pocket, before the recorded gates
-            rows.append({"stage": "parity", "kind": "gate", "candidates_in": n, "candidates_out": n})
+            rows.append(
+                {
+                    "stage": "parity",
+                    "kind": "gate",
+                    "candidates_in": n,
+                    "candidates_out": n,
+                    # parity is timed by its own `_stage` call and writes no stage-log entry, so its seconds are
+                    # read from the plan rather than copied from the entry above.
+                    "seconds": plan.stage_seconds.get("parity"),
+                }
+            )
     if res is not None:
         rows.append(
             {
@@ -846,6 +863,7 @@ def funnel_counts(plan: Plan, res=None) -> list[dict]:
                 "candidates_in": n - 1,
                 "candidates_out": None if res.unranked_at_boundary else len(res.survivors or []),
                 "unranked": bool(res.unranked_at_boundary),
+                "seconds": plan.stage_seconds.get("cut"),  # wall time of the cut's own `_stage` call
             }
         )
     return rows
@@ -1018,12 +1036,15 @@ def run_plan(
         paired = {c.name: paired_delta(_paired_parent(plan, c, pose_index), c, QUANTITY) for c in analogues}
         unpaired = {c.name: unpaired_delta(_paired_parent(plan, c, pose_index), c, QUANTITY) for c in analogues}
         min_pairs = plan.cfg["cut"].get("min_pairs", DEFAULT_MIN_PAIRS if pose_index else None)
-        res = cut(
-            paired,
-            keep=plan.cfg["cut"]["keep"],
-            z=plan.cfg["cut"].get("z", 2.0),
-            floor=plan.floor,
-            min_pairs=min_pairs,
+        res = _stage(  # timed like every other stage, so the funnel's `cut` row carries its seconds
+            "cut",
+            lambda: cut(
+                paired,
+                keep=plan.cfg["cut"]["keep"],
+                z=plan.cfg["cut"].get("z", 2.0),
+                floor=plan.floor,
+                min_pairs=min_pairs,
+            ),
         )
         results: dict[str, object] = {
             "paired_ddE": {

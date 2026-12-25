@@ -136,11 +136,13 @@ def make_run_dir(root: Path, *, unranked: bool = False) -> Path:
                     "seconds": 0.01,
                 },
             ],
+            # Every row carries `seconds`, as `planning.funnel_counts` writes them: the stage log's own figure for
+            # a logged stage, the plan's for parity (which logs nothing), and the cut's own `_stage` call.
             "funnel": [
-                {"stage": "poses", "kind": "pair", "candidates_in": n, "candidates_out": n},
-                {"stage": "pocket", "kind": "field", "candidates_in": n, "candidates_out": n},
-                {"stage": "parity", "kind": "gate", "candidates_in": n, "candidates_out": n},
-                {"stage": "field_clash", "kind": "gate", "candidates_in": n, "candidates_out": n},
+                {"stage": "poses", "kind": "pair", "candidates_in": n, "candidates_out": n, "seconds": 0.5},
+                {"stage": "pocket", "kind": "field", "candidates_in": n, "candidates_out": n, "seconds": 0.01},
+                {"stage": "parity", "kind": "gate", "candidates_in": n, "candidates_out": n, "seconds": 0.002},
+                {"stage": "field_clash", "kind": "gate", "candidates_in": n, "candidates_out": n, "seconds": 0.003},
                 {
                     "stage": "field_interaction",
                     "kind": "measure",
@@ -154,6 +156,7 @@ def make_run_dir(root: Path, *, unranked: bool = False) -> Path:
                     "candidates_in": n - 1,
                     "candidates_out": None if res.unranked_at_boundary else len(res.survivors or []),
                     "unranked": bool(res.unranked_at_boundary),
+                    "seconds": 0.004,
                 },
             ],
             "per_pose": per_pose,
