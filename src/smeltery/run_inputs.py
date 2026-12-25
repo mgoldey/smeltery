@@ -50,7 +50,7 @@ MANIFEST = "inputs/manifest.json"
 
 def _manifest(out_dir: Path) -> dict[str, dict]:
     try:
-        return json.loads((Path(out_dir) / MANIFEST).read_text())
+        return json.loads((Path(out_dir) / MANIFEST).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
@@ -87,8 +87,8 @@ def stage_inputs(text: str, config_dir: Path, out_dir: Path) -> tuple[str, dict[
         known[rel] = {"source": source, "sha256": digest}
     if staged:  # rewritten only when it changes: re-staging an identical config touches nothing
         manifest, body = Path(out_dir) / MANIFEST, json.dumps(known, indent=2, sort_keys=True)
-        if not manifest.is_file() or manifest.read_text() != body:
-            manifest.write_text(body)
+        if not manifest.is_file() or manifest.read_text(encoding="utf-8") != body:
+            manifest.write_text(body, encoding="utf-8")
     check = tomllib.loads(text)  # set_value does not re-read its output
     for dotted, info in staged.items():
         table, key = dotted.split(".")
@@ -113,8 +113,8 @@ def write_staged(text: str, config_dir: Path, out_dir: Path) -> tuple[Path, str,
     out_dir.mkdir(parents=True, exist_ok=True)
     staged, inputs = stage_inputs(text, Path(config_dir), out_dir)
     dest = out_dir / "config.toml"
-    if not dest.is_file() or dest.read_text() != staged:
-        dest.write_text(staged)
+    if not dest.is_file() or dest.read_text(encoding="utf-8") != staged:
+        dest.write_text(staged, encoding="utf-8")
     return dest, staged, inputs
 
 
@@ -135,7 +135,7 @@ def stage_config(config: Path, out_dir: Path, temporal: bool = False) -> tuple[P
     job's submit (`smeltery.jobs`) stage this way."""
     config = Path(config)
     try:
-        text = config.read_text()
+        text = config.read_text(encoding="utf-8")
     except OSError as e:
         raise ConfigError(f"cannot read {config}: {e}") from e
     try:

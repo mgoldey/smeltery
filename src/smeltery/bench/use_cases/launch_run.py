@@ -64,7 +64,7 @@ def predicted_memory_gb(text: str, base: Path, preview_dir: Path | None) -> floa
     if preview_dir is None:
         return None
     try:
-        plan = json.loads((Path(preview_dir) / "plan.json").read_text())
+        plan = json.loads((Path(preview_dir) / "plan.json").read_text(encoding="utf-8"))
         if plan.get("status") != "ok" or plan.get("poses_key") != poses_key(tomllib.loads(text), base):
             return None
         total = ((plan.get("memory") or {}).get("estimate") or {}).get("total_gb")
@@ -87,7 +87,7 @@ def campaign_of(config: Path) -> str | None:
     task gets named after its directory instead, which is still the thing the user is looking for. A config names it
     `campaign = "..."`; a `[campaign]` table with a `name` is read too."""
     try:
-        got = tomllib.loads(config.read_text()).get("campaign")
+        got = tomllib.loads(config.read_text(encoding="utf-8")).get("campaign")
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
         return None
     if isinstance(got, dict):

@@ -39,14 +39,14 @@ def write_generation(path: str | Path, result: GenerationResult, *, generator: s
         ],
     }
     path = Path(path)
-    path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+    path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return path
 
 
 def load_generation(path: str | Path) -> dict:
     """Read and validate a generation file; every refusal is a `GenerationFileError`."""
     try:
-        doc = json.loads(Path(path).read_text())
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
         raise GenerationFileError(f"cannot read {str(path)!r}: {e}") from e
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
