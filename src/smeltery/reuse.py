@@ -835,14 +835,23 @@ class RunStages:
         )
         return entry
 
-    def _store(self, key, doc, stage, output, code=None, outcome: str = OK) -> None:
-        if self.enabled and self.store is not None:
-            if code is not None:
-                self.code_sig = code
-            try:
-                self.store.put(key, doc, stage, output, self._origin(), code, outcome)
-            except OSError as e:  # a full disk must not cost the run its record: it only loses the reuse
-                print(f"warning: stage {stage} not stored for reuse: {e}", file=sys.stderr)
+    def _store(self, key, doc, stage, output, code=None, outcome: str = OK) -> str | None:
+        """Store this stage for a later run, and say what became of it: `"written"`, `"already_present"` (another
+        run got there first, and the first complete entry wins), or `"failed: ..."`.
+
+        None where there is no store to write to. The answer goes on the stage's own entry, because "stored for
+        later" is a thing the record should be able to say: a failed write went to stderr and nowhere else, so a
+        run whose store silently took nothing looked exactly like one whose store took everything."""
+        if not (self.enabled and self.store is not None):
+            return None
+        if code is not None:
+            self.code_sig = code
+        try:
+            wrote = self.store.put(key, doc, stage, output, self._origin(), code, outcome)
+        except OSError as e:  # a full disk must not cost the run its record: it only loses the reuse
+            print(f"warning: stage {stage} not stored for reuse: {e}", file=sys.stderr)
+            return f"failed: {e}"
+        return "written" if wrote else "already_present"
 
     # -- before the measurement
 
@@ -922,7 +931,7 @@ class RunStages:
         outcome = OK if not output.get("scf_failures") else "not_converged"
         entry["outcome"] = outcome
         if cacheable and sha(tier.settings()) == sha(settings):  # settings that changed while running: not reusable
-            self._store(key, doc, tier.name, output, code_trace.manifest_or_whole(ran), outcome)
+            entry["published"] = self._store(key, doc, tier.name, output, code_trace.manifest_or_whole(ran), outcome)
         elif cacheable:
             entry.update(cacheable=False, why="the tier's recorded settings changed while it ran")
         self._done(entry)
@@ -971,7 +980,7 @@ class RunStages:
             output = json.loads(json.dumps(run(), allow_nan=True))
         entry["output_digest"] = sha(output)
         if cacheable:
-            self._store(key, doc, stage, output, code_trace.manifest_or_whole(ran))
+            entry["published"] = self._store(key, doc, stage, output, code_trace.manifest_or_whole(ran))
         self._done(entry)
         return output
 
@@ -1048,7 +1057,7 @@ class RunStages:
             entry.update(cacheable=False, why="its result is not plain JSON, so it cannot be stored")
         entry["output_digest"] = self._prev_output = sha(output if output is not None else repr(got))
         if cacheable and output is not None:
-            self._store(key, doc, spec.key, output, code_trace.manifest_or_whole(ran))
+            entry["published"] = self._store(key, doc, spec.key, output, code_trace.manifest_or_whole(ran))
         self._done(entry)
         return got
 

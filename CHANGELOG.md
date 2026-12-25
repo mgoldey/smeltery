@@ -7,6 +7,17 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+- **The record says what became of each write to the stage store.** `StageStore.put` returns False when an entry of
+  that key is already there, and a failed hard link went to stderr and nowhere else, so a run whose store silently
+  took nothing looked exactly like one whose store took everything. Each cacheable stage in `results.reuse` now
+  carries `published`: `written`, `already_present`, or `failed: <reason>`. A stage nothing can store carries none,
+  rather than claiming a write that never happened.
+- **A durable run is no longer launched with a stage cache it would ignore.** The workflow's plan activity builds its
+  stage bookkeeping with no store, so `--stage-cache` on that path was accepted and did nothing, and the record
+  carried no `results.reuse` to say so. Bench leaves the flag off a durable launch, and `smeltery run --temporal
+  --stage-cache` says on stderr that the store is not used there yet. A plain run reuses the workspace's store as
+  before. The flag goes back on that path when the store is threaded through `RunInput`
+  (docs/gui-implementation.md, C7).
 - **A block can pin its own engine build.** `require_engine` in a method's own section
   (`[field_interaction] require_engine = "0.1.0rc15"`, or a table where a stage drives more than one engine) pins
   that stage's build, where `[run] require_engines` pins every stage that drives the engine. A funnel's engines move
