@@ -55,9 +55,10 @@ jobs:
   #
   # `setup`: attestation-schema comes from PyPI through the `attestation` extra, so the core run record tests run on
   # 3.11 too; fail loudly if it did not install rather than letting tests/test_core_record.py skip. The
-  # danuglipron-halogen prebuilt reads a .pdb pocket, so planning it needs pdb2pqr30 to assign the charges (3.8.0 is
-  # the version the committed records were made with, which the digest guards expect). OPENBLAS_NUM_THREADS goes
-  # through $GITHUB_ENV because the workflow-level env above does not reach a called workflow.
+  # danuglipron-halogen prebuilt reads a .pdb pocket, so planning it needs pdb2pqr30 to assign the charges: the `bench`
+  # extra brings it, at uv.lock's 3.8.0 (the version the committed records were made with, which the digest guards
+  # expect). OPENBLAS_NUM_THREADS goes through $GITHUB_ENV because the workflow-level env above does not reach a called
+  # workflow.
   #
   # Ruff is the exact `ruff-version` through uvx (format --check, then check); uv.lock is checked by the pre-commit
   # job's uv-lock hook and ty by the `ty` job, so both are off here.
@@ -80,7 +81,6 @@ jobs:
       setup: |
         echo "OPENBLAS_NUM_THREADS=1" >> "$GITHUB_ENV"
         uv run --no-sync python -c "from smeltery import core_record as c; assert c.AVAILABLE, c.NOT_INSTALLED"
-        uv pip install pdb2pqr
         bash scripts/install_xtb.sh   # the GFN2 tier shells out to the binary; tests/test_gfn2.py skips without it
       ruff-version: "0.16.10"   # must equal the ruff== pin in pyproject.toml's dev extras (tests/test_ruff_pin.py)
       lock-check: false
@@ -114,8 +114,6 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install (dev + bench extras, ferric from PyPI)
         run: uv sync --extra dev --extra bench --no-sources
-      - name: Install pdb2pqr30 (the active-site preview charges a PDB with it)
-        run: uv pip install pdb2pqr
       - name: Bench gate with coverage
         run: >
           uv run --no-sync pytest tests/bench tests/test_study_plan_cells.py -q -p no:randomly
@@ -175,8 +173,6 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install (dev + bench extras, ferric from PyPI)
         run: uv sync --extra dev --extra bench --no-sources
-      - name: Install pdb2pqr30 (the active-site preview charges a PDB with it)
-        run: uv pip install pdb2pqr
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
@@ -356,6 +352,9 @@ jobs:
         python scripts/wheel_smoke.py check dist/*.whl --extra "$SMOKE_CELL" --config examples/mwe_benzoic.toml
         if [ "$SMOKE_CELL" = none ]; then
           python scripts/wheel_smoke.py check dist/*.whl --extra none --example examples/mwe_benzoic.py
+        fi
+        if [ "$SMOKE_CELL" = bench ]; then   # what the README tells a new reader to type, from this wheel
+          python scripts/quickstart_smoke.py dist/*.whl
         fi
 
   # The PoseBusters gate on Python 3.12 (issue #68). The `test` job runs 3.11

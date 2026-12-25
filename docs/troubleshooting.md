@@ -18,11 +18,15 @@ Something is pointing `[tool.uv.sources]` at a git commit or a local path. That 
 developing against unreleased ferric, and it needs Rust, libint2 and OpenBLAS (see ferric's
 README). Remove it to get the wheel.
 
-### Not on Linux x86_64
+### No ferric wheel for this computer
 
-ferric publishes no wheels for other platforms yet, so you would have to build it from source as
-above. `scripts/dev-check.sh` runs the tests against a labelled ferric stub instead. Tests marked
-`needs_ferric` are skipped, not failed. It is a smoke check and does not replace CI.
+ferric publishes wheels for 64-bit Linux and Windows and for Macs with Apple silicon. On an Intel Mac or ARM Linux you
+would have to build it from source as above. `scripts/dev-check.sh` runs the tests against a labelled ferric stub
+instead. Tests marked `needs_ferric` are skipped, not failed. It is a smoke check and does not replace CI.
+
+### The desktop app does not start
+
+Its window shows the reason, and [install.md](install.md#if-it-does-not-start) says where its log is.
 
 ### Slow or thrashing SCFs
 

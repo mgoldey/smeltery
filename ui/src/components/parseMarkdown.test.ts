@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSafeUrl, parseInline, parseMarkdown } from "./markdown";
+import { isSafeUrl, parseInline, parseMarkdown } from "./parseMarkdown";
 
 describe("parseMarkdown", () => {
   it("keeps a <script> tag as plain text", () => {
