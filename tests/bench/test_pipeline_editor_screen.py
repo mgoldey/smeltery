@@ -159,6 +159,25 @@ def test_every_verdict_names_the_chosen_place(client_for):
             assert place["name"] in b["verdict"]["text"], (b["key"], b["verdict"])
 
 
+def test_the_chosen_place_survives_the_edit_that_renames_it(client_for):
+    """A place is named for its two neighbours, so placing a block at one renames it. The reader has not moved --
+    they are still looking just before the measurement -- so the place resolves to the one that took its position,
+    and the palette goes on answering about it instead of falling silent at the moment the edit lands."""
+    c, _ = client_for()
+    before = pipeline()
+    chosen = "parity>field_interaction"
+    assert chosen in {x["id"] for x in ladder(c, before.to_toml())["places"]}
+
+    after = pipeline("forcefield")  # MMFF strain, which the funnel runs before the measurement
+    ids = {x["id"] for x in ladder(c, after.to_toml())["places"]}
+    assert chosen not in ids, "this test is about an id the edit removed"
+
+    d = palette(c, after.to_toml(), at=chosen)
+    assert d["chosen"] is not None, "the chosen place vanished with the edit, so no block carries a verdict"
+    assert d["chosen"]["before"] == "field_interaction", d["chosen"]
+    assert offered(d, "forcefield")["verdict"]["text"].endswith("it is already in this run.")
+
+
 def test_a_block_the_funnel_runs_elsewhere_does_not_fit_and_says_where_it_runs(client_for):
     c, _ = client_for()
     toml = pipeline().to_toml()

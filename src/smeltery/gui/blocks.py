@@ -242,12 +242,32 @@ def places(p: Pipeline) -> list[Place]:
 
 
 def place_by_id(p: Pipeline, place_id: str | None) -> Place | None:
-    """The place `place_id` names in `p`'s ladder, or None (an unknown id is no place: the screen then has nothing
-    chosen, and says so, rather than answering about a place that is not on the ladder)."""
+    """The place `place_id` names in `p`'s ladder, or the place that took its position, or None.
+
+    A place is named for its two neighbours, so placing a block at one renames it: choose the place before the
+    measurement, put a block there, and `pocket>field_interaction` becomes `pocket>forcefield` and
+    `forcefield>field_interaction`. The reader's point of reference did not move -- they are still looking just
+    before the measurement -- so an id that named a place before the edit resolves to the place with the same
+    stage after it, then to the one with the same stage before it. Without that the chosen place vanishes on the
+    edit and the palette falls silent at the moment the reader is watching what their edit did.
+
+    An id naming neither neighbour is no place at all: the screen then has nothing chosen and says so, rather than
+    answering about a place that is not on this ladder.
+    """
     if place_id is None:
         return None
-    for place in places(p):
+    here = places(p)
+    for place in here:
         if place.id == place_id:
+            return place
+    after, _, before = place_id.partition(">")
+    after = "" if after == "inputs" else after
+    before = "" if before == "end" else before
+    for place in here:  # the same stage below it: "before the measurement" survives an insertion above
+        if before and place.before == before:
+            return place
+    for place in here:
+        if after and place.after == after:
             return place
     return None
 
