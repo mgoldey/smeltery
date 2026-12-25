@@ -57,6 +57,19 @@ def read_sdf(path: Path, *, sanitize: bool = True, remove_hs: bool = False) -> l
     return list(supplier)
 
 
+def read_xyz(path: Path) -> Chem.Mol | None:
+    """The molecule in XYZ file `path`, with no bonds perceived (that is the caller's step), or None.
+
+    `MolFromXYZFile` opens the path in C++; this reads it as UTF-8 in Python and hands RDKit the block.
+    """
+    from rdkit import Chem
+
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        return None
+    return Chem.MolFromXYZBlock(text)
+
+
 def read_mol2(path: Path, *, sanitize: bool = True, remove_hs: bool = False) -> Chem.Mol | None:
     """`path` as one molecule, or None if RDKit cannot parse it."""
     from rdkit import Chem

@@ -18,6 +18,10 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 
 ### Added
+- XYZ files too, and the external DiffSBDD runner's SDF. `bound_pose` read a parent pose with `MolFromXYZFile`,
+  which opens the path in C++ like the rest, so a bound-pose run could not read a parent from a folder with an
+  accent in its name; it now goes through `sdf_io.read_xyz`. `generate/_sbdd_runner.py` runs under DiffSBDD's own
+  Python and imports nothing from smeltery, so it carries the same approach inline rather than importing it.
 - **A block's identity is `(engine, engine version, task, parameters)`, and that identity is the cache key.** Every
   tier now declares the `engines` it drives (`smeltery.engines.ENGINES`) and the `task` it asks them for
   (`smeltery.engines.TASKS`: a single point, a geometry optimization and a frequency are different blocks of one

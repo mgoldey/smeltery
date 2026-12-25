@@ -16,6 +16,7 @@ Exit status: 0 success, 1 the run failed (the report says why), 2 bad command li
 """
 
 import hashlib
+import io
 import json
 import random
 import subprocess
@@ -122,11 +123,16 @@ def run(request):
         timesteps=int(request["timesteps"]),
         resamplings=int(request["resamplings"]),
     )
-    writer = Chem.SDWriter(str(request["out_sdf"]))
+    # Written by Python, not by RDKit: SDWriter(path) opens the path in C++ with the platform's narrow-character
+    # codec, which on Windows cannot open a path holding an accented character. This file imports nothing from
+    # smeltery, so it cannot use smeltery.sdf_io and does the same thing inline.
+    buf = io.StringIO()
+    writer = Chem.SDWriter(buf)
     writer.SetKekulize(False)  # the molecules are unsanitized
     for molecule in molecules:
         writer.write(molecule)
-    writer.close()
+    writer.close()  # flushes the last record into buf
+    Path(request["out_sdf"]).write_text(buf.getvalue(), encoding="utf-8")
 
     commit, dirty = git_info(repo)
     return {

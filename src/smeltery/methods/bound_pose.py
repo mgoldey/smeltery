@@ -29,6 +29,7 @@ from rdkit.Chem import rdDetermineBonds
 
 from ..config import ConfigError, _validate_section
 from ..model import Candidate, Pose
+from ..sdf_io import read_xyz
 from ..tiers import PairedPoses, _mol_with_h, _rigid_jitter
 from . import MethodSpec, register, registry
 from .catalog import Param
@@ -54,7 +55,7 @@ def bound_pose_in_smiles_order(xyz_path: Path, smiles: str) -> Pose:
     atom is immaterial. Coordinates are copied, never altered.
     """
     pmol = _mol_with_h(smiles)
-    xmol = Chem.MolFromXYZFile(str(xyz_path))
+    xmol = read_xyz(xyz_path)  # not MolFromXYZFile: RDKit opens a path in C++ (smeltery.sdf_io)
     if xmol is None:
         raise ValueError(f"{xyz_path}: not a readable XYZ file")
     rdDetermineBonds.DetermineConnectivity(xmol)
