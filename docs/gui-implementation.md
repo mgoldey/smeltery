@@ -178,6 +178,78 @@ Only one component writes any given fact. Where a reviewer found two writers, it
 
 ---
 
+## What the record does not carry, found by drawing the screens
+
+Drawing the run view turned up sixteen places where a screen has to state something the record does not hold,
+or read it from a route that does not serve it. They are listed here rather than in the components above because
+each one is a small, separable piece of work that someone can pick up, and because a screen cannot be more honest
+than the record behind it: every one of these is a sentence a reader would otherwise have to take on trust.
+
+Owned by **C7 (computation identity)**:
+
+1. `GET /api/runs/{id}/reuse`, serving the record's `results.reuse` block unchanged, its `scf` sub-block included.
+   The block is written and no route serves it, so the one question the ladder exists to answer -- computed here
+   or served from the store -- cannot be asked of the API at all.
+2. Write `results.reuse` on the Temporal path. `temporal_run.py`'s plan activity builds its `RunStages` with no
+   store, and `RunStages` records no reuse block without one, so a durable run records nothing about reuse.
+3. Stop passing `--stage-cache` together with `--temporal`, or honour it there. `LaunchRun._command` appends both
+   in one argv today, so the flag is accepted and silently inert for every run Bench launches on the queue.
+4. Record whether a stage entry was published. `StageStore.put` returns False when an entry is already there and
+   reports a failed link to stderr; `RunStages._store` keeps neither, so "stored for later" is not a fact the
+   record holds. A `published` field beside `reused`, carrying written / already-present / failed, would make it one.
+5. A per-key bypass for `--stage-cache`. Without one there is no way to recompute a single stage and compare, which
+   is what verifying a cached number means.
+6. `POST /api/runs/{id}/stages/{stage}/recompute`, which needs 5 to exist: relaunch this run's staged config into a
+   new directory with one key excluded, then compare output digests. Today `--stage-cache` has no bypass and
+   `POST /api/runs/resume` refuses a directory holding a record, so nothing can verify a stage.
+
+Owned by **C8 (lineage)**:
+
+7. `ext.smeltery.forked_from`, the parent run's input digest and directory, written when a pipeline built with
+   `POST /api/pipelines {from_run}` is launched. `from_run` is a request parameter and is never written down, so
+   no run points at its parent and no parent at its children.
+8. A pipeline name, or the stable `pipeline_id` C8 proposes, in the run record. A run records a campaign only.
+9. A config diff between two runs. `GET /api/compare` compares results, not configs, so "one setting differs" is
+   not a claim any route can make.
+
+Owned by **C11 (palette and editor)**:
+
+10. Engine, version and task on the catalog itself. `gui/blocks.py` carries a declared table from method key to
+    engine, distribution and task to get the editor built; it should be deleted once the catalog carries them,
+    rather than kept in step with them.
+
+Not owned by a component above, and each a few lines:
+
+11. Carry `"seconds"` in `planning.funnel_counts`'s per-stage comprehension. It copies four keys and drops the
+    time, so `GET /api/runs/{id}/stages` reports `seconds: null` for every row but the measurement, although
+    `results.stages` carries them all.
+12. Time the `parity` gate and the `cut` stage. Neither passes through `_stage`, so neither is timed anywhere in
+    the record, and any total a screen shows has to say so.
+13. Make `candidate` optional on `GET /api/runs/{id}/lineage`. It is the only route that serves per-stage seconds,
+    and a screen that wants the ladder's timings has to name a candidate it does not otherwise need.
+14. Record the kind of an explicit `[cut] floor`. `inputs.floor` holds a value and a source, and `cut()` takes a
+    bare float, so nothing says whether the number bounds an absolute error or a difference. `smeltery.floor.Floor`
+    is the type that would carry it.
+15. `GET /api/tasks/{id}/calcs`, the live checkpoint's own lines. `GET /api/tasks` gives `done`, `total` and
+    `reused`, so per-candidate and per-pose progress and any expected finish are derived in the browser with
+    nothing behind them.
+16. A read state for comments. `CommentOut` carries none and the store is keyed by the run's input digest rather
+    than by a reader, so "unread" cannot honestly be shown to anyone.
+
+One mislabel found on the way, which is not a gap but a wrong fact: `catalog()['gfn2'].quantity` is `dE_int`,
+while `Gfn2.produces()` is a total energy, `E_gfn2`, and the tier's own code says it is never a ranker.
+
+---
+
 ## What is already done
 
-The run summary screen is one commit on `feat/bench-run-summary`, open as pull request 180 and not merged. Its browser test is written and has not run anywhere. It is C11's first panel and it rests on nothing else here, which is why it could be built first.
+The run summary screen is merged: it is C11's first panel, and it rested on nothing else here, which is why it
+could be built first. C3 and C4 are merged. C7 is merged in part -- a block's identity is its engine, version, task
+and parameters, that identity is the cache key, the key no longer hashes every file in the package, and a binary
+engine is keyed by the sha256 of its file -- with the Temporal path, the outcome class and the cache commands still
+to do.
+
+Two screens have been drawn and reviewed: the pipeline editor, built and open as pull request 189, and the run
+view, whose wireframe produced the sixteen asks above. Both were reviewed before they were built, and the run view
+failed twice on the same fault: it stated provenance the record does not carry. That is the fault the list above
+exists to fix.
