@@ -1,0 +1,10 @@
+{
+  "funnel": {
+    "candidates_in": 12,
+    "candidates_out": 3,
+    "kind": "rank",
+    "stage": "cut",
+    "unranked": false
+  },
+  "log": []
+}

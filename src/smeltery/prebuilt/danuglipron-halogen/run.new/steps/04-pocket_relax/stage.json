@@ -1,0 +1,19 @@
+{
+  "funnel": {
+    "candidates_in": 13,
+    "candidates_out": 13,
+    "kind": "recorded",
+    "stage": "pocket_relax"
+  },
+  "log": [
+    {
+      "candidates_in": 13,
+      "candidates_out": 13,
+      "closest_after_max_ang": 2.0388308941339495,
+      "kind": "recorded",
+      "seconds": 4.632123358023819,
+      "stage": "pocket_relax",
+      "summary": "pocket relax (MMFF94 + 1.75 A wall): 12 analogue(s) x 4 pose(s) relaxed, core fixed"
+    }
+  ]
+}
