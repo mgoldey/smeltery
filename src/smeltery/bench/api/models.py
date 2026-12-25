@@ -380,6 +380,22 @@ class RunConfig(BaseModel):
     changed: bool = False
 
 
+class RunRecheck(BaseModel):
+    """A stage recheck that was submitted: the task running it, and where it will land.
+
+    `out` is the new run directory, relative to ROOT. It is a new directory on purpose: the record being checked is
+    what the recheck is compared against, so a run that wrote over it would have verified nothing. `stage` is the
+    stage that will run rather than be served, and `compare` names the field to compare the two records on --
+    `output_digest_timeless`, because a calc log carries each SCF's `seconds` and two identical measurements of one
+    geometry never share a plain `output_digest`.
+    """
+
+    task: Task
+    out: str
+    stage: str
+    compare: str = "output_digest_timeless"
+
+
 class RunReuse(BaseModel):
     """What a run reused and stored, as its record holds it.
 

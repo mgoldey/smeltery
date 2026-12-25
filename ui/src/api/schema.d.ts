@@ -1429,6 +1429,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/stages/{stage}/recompute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recompute Stage
+         * @description Re-run one stage of this run rather than serving it from the store, so its cached number can be checked.
+         *
+         *     The stage runs, and its SCF legs run with it, because serving the legs would recompute nothing and compare a
+         *     cached number against itself. The entry under test is left in the store: `put` keeps the first complete entry
+         *     under any one traced manifest, so neither run can overwrite the other.
+         *
+         *     The recheck lands in a NEW directory beside this run's, named `<name>-recheck-<stage>`, staged from this run's
+         *     own `config.toml`. A recheck that ran in place would have overwritten the record it exists to compare against,
+         *     which is why `POST /runs/resume` refuses a finished directory too.
+         *
+         *     Compare the two records on `output_digest_timeless`, which the response names: a calc log carries each SCF's
+         *     `seconds`, so two identical measurements of the same geometry never share a plain `output_digest` and a check
+         *     against that would report a difference every time.
+         *
+         *     409 with a reason, having written and submitted nothing, when there is nothing to check: no run record, no
+         *     staged config, a run made without a store, a stage this record does not mention, a stage the record marks not
+         *     cacheable (it was recomputed every run already), or a recheck directory that already exists.
+         */
+        post: operations["recompute_stage_api_runs__run_id__stages__stage__recompute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/verdict": {
         parameters: {
             query?: never;
@@ -3764,6 +3800,28 @@ export interface components {
             steps: components["schemas"]["LineageStep"][];
             /** Unit */
             unit: string;
+        };
+        /**
+         * RunRecheck
+         * @description A stage recheck that was submitted: the task running it, and where it will land.
+         *
+         *     `out` is the new run directory, relative to ROOT. It is a new directory on purpose: the record being checked is
+         *     what the recheck is compared against, so a run that wrote over it would have verified nothing. `stage` is the
+         *     stage that will run rather than be served, and `compare` names the field to compare the two records on --
+         *     `output_digest_timeless`, because a calc log carries each SCF's `seconds` and two identical measurements of one
+         *     geometry never share a plain `output_digest`.
+         */
+        RunRecheck: {
+            /**
+             * Compare
+             * @default output_digest_timeless
+             */
+            compare: string;
+            /** Out */
+            out: string;
+            /** Stage */
+            stage: string;
+            task: components["schemas"]["Task"];
         };
         /**
          * RunReuse
@@ -7708,6 +7766,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunStages"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    recompute_stage_api_runs__run_id__stages__stage__recompute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                stage: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRecheck"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Validation Error */

@@ -207,11 +207,15 @@ Owned by **C7 (computation identity)**:
    the entry said nothing about now sit on it: `recomputed`, so a stage run on purpose is not read as a miss, and
    `output_digest_timeless`, which is what a comparison must be made on -- the calc log carries each SCF's
    `seconds`, so two identical measurements never share a plain `output_digest`.
-6. `POST /api/runs/{id}/stages/{stage}/recompute`. 5 now exists, so this is reachable: relaunch this run's staged
-   config into a new directory with `--recompute <stage>`, then compare. Compare `output_digest_timeless`, not
-   `output_digest`, which this entry used to say: timings move between two identical measurements, so the plain
-   digest reports a difference every time. `POST /api/runs/resume` still refuses a directory holding a record, so
-   the route has to launch into a new directory rather than resume in place.
+6. ~~`POST /api/runs/{id}/stages/{stage}/recompute`.~~ Done: it stages this run's own `config.toml` into
+   `<name>-recheck-<stage>` beside it and submits the run there with `--recompute <stage>`, so the record being
+   checked is left where it is -- a recheck that wrote over it would have verified nothing, which is why `resume`
+   refuses a finished directory too. The answer names the field to compare on, `output_digest_timeless`, because
+   timings move between two identical measurements and the plain digest would report a difference every time. It
+   refuses, having written and submitted nothing, where there is nothing to check: no record, no staged config, a
+   run made without a store, a stage the record does not mention (naming the ones it does), a stage the record
+   marks not cacheable (with the record's own reason), or a recheck already started. The served stage's panel in
+   the Trace tab carries the button, which says what it costs rather than reading as a refresh.
 
 Owned by **C8 (lineage)**:
 
