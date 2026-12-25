@@ -68,9 +68,8 @@ def diff(a: dict, b: dict) -> dict[str, Any]:
     without a second request.
     """
     a_text, b_text = a.get("text"), b.get("text")
-    missing = [side for side, got in (("a", a_text), ("b", b_text)) if not isinstance(got, str)]
-    if missing:
-        which = " and ".join(missing)
+    if not isinstance(a_text, str) or not isinstance(b_text, str):
+        which = " and ".join(side for side, got in (("a", a_text), ("b", b_text)) if not isinstance(got, str))
         reasons = [r for r in (a.get("reason"), b.get("reason")) if r]
         why = f"; {'; '.join(reasons)}" if reasons else ""
         return {

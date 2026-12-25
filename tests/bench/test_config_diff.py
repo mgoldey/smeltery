@@ -58,7 +58,7 @@ def test_an_unset_key_is_not_the_same_as_a_null_one():
 
 
 def test_a_config_that_will_not_parse_has_an_unknown_diff_not_an_empty_one():
-    """"Nothing differs" is a claim about two configs that were both read."""
+    """ "Nothing differs" is a claim about two configs that were both read."""
     assert config_diff.changed_settings("campaign = ", "campaign = 'x'\n") is None
 
 
