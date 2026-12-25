@@ -100,6 +100,11 @@ class Run:
         """False for a record that predates pose output: its ranking can be shown, its poses cannot."""
         return all(k in self.record["results"] for k in _POSE_KEYS)
 
+    @property
+    def has_spectra(self) -> bool:
+        """True for a run with an `[excited_states]` step: it kept every molecule's roots beside the record."""
+        return isinstance(self.record["results"].get("excited_records"), dict)
+
 
 def pose_output(run: Run, key: str):
     """`record.results[key]` for a pose-output key, or a ValueError saying the record predates pose output."""
@@ -163,7 +168,7 @@ def load_run(path: str | Path) -> Run:
     ValueError that names what was found. An imported record is read through `contract_record`."""
     p = locate_record(path)
     try:
-        record = json.loads(p.read_text())
+        record = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
         raise ValueError(f"{p}: cannot read run record: {e}") from e
     if not isinstance(record, dict):
@@ -319,3 +324,71 @@ def receptor_pdb(run: Run) -> str | None:
     if entry is None:
         return None
     return _verified_bytes(run, entry, "receptor").decode()
+
+
+#: How close a root in the excited-state records must come to the band the run record states for it to be that band
+#: (eV). Both were written from the same numbers, so this only absorbs a JSON round trip.
+_SAME_ROOT_EV = 1e-6
+
+
+def spectra(run: Run) -> list[dict]:
+    """The recorded roots of every candidate, in config order: `candidate`, `method_tier` (the level of theory's id),
+    `window_nm`, `f_bright` and `rule` (how the band was read), `weights` (the conformers' weights, None when each
+    counts once) and `conformers`, one per conformer: `energies_eV` and `oscillator_strengths` (ascending in energy;
+    an oscillator strength is None where the method gives none) and `band_root`, the index of the root the run read
+    as the absorption band (None when it found none).
+
+    Read from the file `results.excited_records` names (one `smeltery.excited/1` record per molecule). The record
+    keeps no digest of that file, so it is checked against the values the record does keep: the molecules must be the
+    run's, and each conformer's lowest root and band must be the `S1_eV` and `E_max_eV` the run ranked with.
+    ValueError when the run has no excited-state step, or the file is missing, outside the run directory or not this
+    run's. Nothing is recomputed: the band is the recorded one, found among the roots."""
+    from smeltery.excited_record import read_jsonl
+
+    if not run.has_spectra:
+        raise ValueError(f"{run.campaign}: this run has no excited-state step, so it recorded no spectra")
+    results = run.record["results"]
+    path = (run.out_dir / str(results["excited_records"].get("file"))).resolve()
+    if not path.is_relative_to(run.out_dir.resolve()):
+        raise ValueError(f"{run.campaign}: the record names its spectra at {path}, outside the run directory")
+    try:
+        records = {r.get("name"): r for r in read_jsonl(path)}
+    except (OSError, ValueError) as e:  # gone, not JSON, or not smeltery.excited/1 records
+        raise ValueError(f"{run.campaign}: cannot read the recorded spectra {path}: {e}") from e
+    if set(records) != set(run.candidates):
+        odd = sorted(str(n) for n in set(records) ^ set(run.candidates))
+        raise ValueError(f"{path} does not hold this run's molecules (differs on {', '.join(odd)}); it was changed")
+    per_pose = results.get("per_pose") or {}
+    return [_spectrum(name, records[name], per_pose.get(name) or {}, path) for name in run.candidates]
+
+
+def _spectrum(name: str, rec: dict, per_pose: dict, path: Path) -> dict:
+    """One candidate's entry of `spectra`, checked against its `per_pose` values."""
+    exc = rec.get("excitations") or {}
+    energies, strengths = exc.get("energies_eV") or [], exc.get("oscillator_strengths") or []
+    if not energies or len(energies) != len(strengths):
+        raise ValueError(f"{path}: {name!r} has no excitations recorded")
+    lowest, bands = (per_pose.get(q) or [None] * len(energies) for q in ("S1_eV", "E_max_eV"))
+    if len(lowest) != len(energies) or len(bands) != len(energies):
+        raise ValueError(f"{path}: {name!r} has {len(energies)} conformers, the run record {len(lowest)}")
+    conformers = []
+    for k, (es, fs, s1, band) in enumerate(zip(energies, strengths, lowest, bands, strict=True)):
+        at = None if band is None else _root_at(es, band)
+        if len(es) != len(fs) or (s1 is not None and _root_at(es[:1], s1) is None) or (band is not None and at is None):
+            raise ValueError(f"{path}: the roots of {name!r} conformer {k} are not the run record's; it was changed")
+        conformers.append({"energies_eV": list(es), "oscillator_strengths": list(fs), "band_root": at})
+    how = rec.get("provenance") or {}
+    return {
+        "candidate": name,
+        "method_tier": (rec.get("method_tier") or {}).get("id"),
+        "window_nm": how.get("window_nm"),
+        "f_bright": how.get("f_bright"),
+        "rule": how.get("absorption_max_rule"),
+        "weights": (rec.get("geometry") or {}).get("weights"),
+        "conformers": conformers,
+    }
+
+
+def _root_at(energies: list, energy: float) -> int | None:
+    """The index of the root at `energy` (eV), or None."""
+    return next((i for i, e in enumerate(energies) if e is not None and abs(e - energy) <= _SAME_ROOT_EV), None)

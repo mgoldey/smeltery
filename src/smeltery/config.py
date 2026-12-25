@@ -127,7 +127,7 @@ def _knobs(cfg: dict, section: str, cls: type) -> dict:
 
 def load_config(path: Path) -> dict:
     try:
-        cfg = tomllib.loads(Path(path).read_text())
+        cfg = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as e:
         raise ConfigError(f"cannot read {path}: {e}") from e
     cfg = validate_config(cfg)

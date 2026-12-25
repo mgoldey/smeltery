@@ -366,6 +366,15 @@ DIGESTS_AT_7389ABA = {
     "examples/mwe_benzoic.toml": "b9410836401bc6f5115c25dabab676445e88ed1e54d478b402d7024e6f4fdf91",
     "examples/mwe_docking.toml": "1a841ad89f2e0f2e7abb495aa0126e562209abea7013596f58d89856a7c891c6",
     "examples/mwe_structure.toml": "bc3482ef4170810fced726a207ac434bcec15b2f59e886d922600719bf7642b2",
+    # Added after 7389aba, pinned as their committed runs record them. benzoic-funnel's plan includes a Vina
+    # search, as docking/ and structure/ do, so it is skipped by `_needs` wherever the docking extra, posebusters
+    # or the recorded pdb2pqr30 is absent.
+    "src/smeltery/prebuilt/benzoic-2tier/pipeline.toml": (
+        "99637d86f32f553e5a2b3bdf5e096f94615a4cd61299caa3a783bd8b2e684b63"
+    ),
+    "src/smeltery/prebuilt/benzoic-funnel/pipeline.toml": (
+        "c731f81cb92c4af99694b07593e42d8794035c458925771141463aebfafd8c2d"
+    ),
     "src/smeltery/prebuilt/benzoic-pbe/pipeline.toml": (
         "d4f8fb6b254bae6abf1f883f40aa062644c5fee0fe58ae0fd7361324c455026e"
     ),

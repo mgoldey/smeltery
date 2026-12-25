@@ -453,7 +453,7 @@ def _write_config(run_dir: Path, cfg: dict, changed: list[Override]) -> Path:
         doc[k] = v
     run_dir.mkdir(parents=True, exist_ok=True)
     dest = run_dir / "config.toml"
-    dest.write_text(tomlkit.dumps(doc))
+    dest.write_text(tomlkit.dumps(doc), encoding="utf-8")
     return dest
 
 
@@ -600,12 +600,12 @@ def _scf_progress(run_dir: Path, state: str) -> TierProgress | None:
     from ..checkpoint import PARTIAL, PROGRESS
 
     try:
-        doc = json.loads((run_dir / PROGRESS).read_text())
+        doc = json.loads((run_dir / PROGRESS).read_text(encoding="utf-8"))
         total = int(doc["total_scfs"])
     except (OSError, ValueError, KeyError, TypeError):
         return None
     try:
-        done = sum(1 for line in (run_dir / PARTIAL).read_text().splitlines() if line.strip())
+        done = sum(1 for line in (run_dir / PARTIAL).read_text(encoding="utf-8").splitlines() if line.strip())
     except OSError:
         done = 0
     return TierProgress(
@@ -688,7 +688,7 @@ def status(handle: str, *, settings, root: str | None = None, backend=None) -> S
     tiers: list[TierProgress] = []
     if record is not None:
         try:
-            tiers = _finished_tiers(json.loads(record.read_text()))
+            tiers = _finished_tiers(json.loads(record.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             tiers = []
     if not tiers:
@@ -775,7 +775,7 @@ def explain(candidate: str, handle: str, *, settings, root: str | None = None, b
             "yet; call run_status(handle) and try again when it is complete"
         )
     try:
-        record = json.loads(record_path.read_text())
+        record = json.loads(record_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise Refusal(f"cannot read the run record {record_path}: {e}") from e
     results = record.get("results") or {}

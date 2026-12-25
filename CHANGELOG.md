@@ -7,7 +7,36 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+### Fixed
+
+- Text files are read and written as UTF-8 everywhere, rather than in whatever codec the platform happens to
+  use. On Windows the active code page is not UTF-8, so a plain `pip install` garbled every accented character
+  in an example config or a decisions file.
+- SDF and MOL2 paths are opened by Python instead of by RDKit (`smeltery.sdf_io`). RDKit opens a path in C++
+  with the platform's narrow-character codec, so on Windows a run computed everything and then failed to save
+  its poses when the folder it wrote into had an accent in its name.
+
+
 ### Added
+- **Bench draws an excited-state run's spectra.** The Results page of a run with an `[excited_states]` step opens
+  on them, with the ranking underneath: each molecule's recorded excitations as sticks under the band they broaden into,
+  beside the parent's, with the target, the band the cut ranked (moved by the `[calibration]` shift when there is one)
+  and the cut's floor either side of it. The stretch past the highest computed root is shaded as not computed. The line width is the reader's choice and changes
+  nothing the run ranked. `GET /api/runs/{run_id}/spectra` and `/spectrum` serve it; `smeltery.gui.results.spectra`
+  reads the roots and refuses a file that does not match the run record. Every other run's pages are unchanged.
+- **A run opens on what it is and what it answered.** `/run/{id}` landed on Results, which is the ddE table and its
+  figures: an answer to a question the reader had not been told. The new first tab, `summary`, states the campaign,
+  the run directory and the digest; what the run was asked (parent, candidate count, the quantity it ranks on and the
+  stage that produced it, the cut's keep and z, the floor and its source); the verdict in the app's one wording for
+  it, UNRANKED included; every stage of `results.funnel` in execution order with the candidates it took and passed on,
+  its seconds, and the settings it ran under; and the top of the cut, with a link to the full result. Nothing new is
+  recorded: `results.funnel` said which stages ran, `tiers[]` held the settings each one ran under, and
+  `inputs.<section>` the rest, and no view ever joined the three. A tier reports the settings it ACTUALLY ran under,
+  which can be more specific than the config asked for (a preset resolves to a basis and a functional). A stage that
+  records no settings of its own says so rather than showing an empty cell, since "nothing recorded" and "no settings"
+  are different facts to a reader deciding whether to trust a number; `GET /api/runs/{id}/stages` serves the join and
+  `settings_from` always names where the values came from. Not to be confused with `results.stages`, the stage-reuse
+  bookkeeping.
 - **G10, the field-clash gate, on by default.** `smeltery run` now measures, before any SCF, the closest approach of
   every pose atom to the pocket charges and refuses (or, with `[field_clash] on_clash = "drop"`, drops the pose index
   from every candidate) any pose under `min_distance_ang` (default 1.0 A, the library's "inside a charge" line). A point-charge field has no repulsion, so a
@@ -122,6 +151,9 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   `ranks_on` is one of the method's own `provides`, and the stage sequence `build_plan` runs agrees with
   `execution_order()`. Every mismatch above reached a written plan because a declaration and the code disagreed and
   nothing compared them.
+- **Tracing a dye on an excited-state run.** Clicking a name on Results asked every run for `dE_int`, which only a
+  pocket run records, so each dye of a spectra run answered 409. The trace now reads the quantity the run ranked on,
+  with its unit, and lists each molecule's own conformers instead of calling them paired poses.
 - `PairedPoses`'s default MCS search now runs on **heavy-atom** graphs and extends the core to hydrogens, as the
   known-core branch already did (#161). The exact MCS is exponential in graph size, so the explicit hydrogens roughly
   doubled the node count: PLB cdk8 `lig_39` vs `lig_30` (30 heavy atoms each, 53 with H) refused at

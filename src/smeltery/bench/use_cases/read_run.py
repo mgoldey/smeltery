@@ -92,7 +92,7 @@ def calc_lines(run_dir: Path, record: dict, candidate: str, pose: int, field_mod
     if not inside(out_dir, path):
         raise CalcsUnavailable(f"the SCF log {calcs['file']!r} is outside the run directory")
     try:
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
     except OSError as e:
         raise CalcsUnavailable(f"cannot read the SCF log {path}: {e}") from e
     primary = calcs.get("primary")
@@ -139,7 +139,7 @@ def recorded_config(run) -> dict[str, Any]:
             "text": None,
             "reason": f"the record names {cfg['file']}, but it is no longer beside the run",
         }
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     digest = hashlib.sha256(text.encode()).hexdigest()
     recorded = cfg.get("sha256")
     changed = bool(recorded) and recorded != digest

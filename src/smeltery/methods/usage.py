@@ -128,10 +128,10 @@ def write_methods_toml(out_dir: str | Path) -> list[Path]:
     d = Path(out_dir)
     d.mkdir(parents=True, exist_ok=True)
     index = d / "index.toml"
-    index.write_text(all_methods_toml())
+    index.write_text(all_methods_toml(), encoding="utf-8")
     written = [index]
     for spec in sorted(registry().values(), key=lambda s: (s.order if s.order is not None else 10_000, s.key)):
         p = d / f"{spec.key}.toml"
-        p.write_text(method_toml(spec))
+        p.write_text(method_toml(spec), encoding="utf-8")
         written.append(p)
     return written

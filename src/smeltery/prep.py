@@ -200,7 +200,7 @@ def prepare_target_from_structure(
 
     pdb_text, selection = clean_receptor(text, scfg.get("chains"))
     receptor_pdb = sdir / "receptor.pdb"
-    receptor_pdb.write_text(pdb_text)
+    receptor_pdb.write_text(pdb_text, encoding="utf-8")
     heavy = _heavy_xyz_pdb(pdb_text)
     c = np.asarray(center)
 
@@ -221,7 +221,7 @@ def prepare_target_from_structure(
 
     produced = prepare_receptor(receptor_pdb, sdir / "receptor.pdbqt")
     receptor_pdbqt = Path(produced)  # a rigid receptor: a bare path
-    qt = _heavy_xyz_pdbqt(receptor_pdbqt.read_text())
+    qt = _heavy_xyz_pdbqt(receptor_pdbqt.read_text(encoding="utf-8"))
     if not len(qt):
         raise PrepError("stage 'structure' failed: the prepared PDBQT has no heavy atoms")
     off = float(_nearest(qt, heavy).max())
