@@ -1,0 +1,183 @@
+# Smeltery as a standalone app: implementation plan
+
+Companion to [gui-design.md](gui-design.md), which says what the system is. This says who owns which piece, what each piece's interface is, and what proves it works. Nothing here is a schedule.
+
+A component here is a unit with one owner, one interface and its own tests. The rule the components are drawn by: **a component owns a fact when it is the only thing that can be wrong about it.** Where two components can be wrong about the same fact, that is a defect, and §10 lists the four that exist today.
+
+---
+
+## The components
+
+| # | component | owns | ring |
+| --- | --- | --- | --- |
+| C1 | Port vocabulary | what a block takes and gives | domain |
+| C2 | Selections | which atoms a constraint covers | domain |
+| C3 | Quantity | a number's name, unit, rankability and rigour | domain |
+| C4 | Catalog conformance | that a declaration matches the thing declared | domain |
+| C5 | Placement | whether a block may go here, and why not | use case |
+| C6 | Order | the sequence stages run in | domain + use case |
+| C7 | Computation identity | a computation's key and its stored result | port |
+| C8 | Lineage | what a run was forked from | domain |
+| C9 | Snapshot integrity | that a frozen config stays frozen | use case |
+| C10 | Capability | what this install can run, and who may change what | port |
+| C11 | Palette and editor | the panels for C1-C6 | adapter |
+| C12 | Delivery | getting it onto a machine | adapter |
+
+Each section below gives the interface, the change, the tests, and what it may not touch.
+
+---
+
+## C1. Port vocabulary
+
+**Interface.** On `MethodSpec`: `ports: tuple[Port, ...]`, where a `Port` is `(direction, cardinality, payload, selections)` with `cardinality in {one, set, family}`, `payload in {none, quantity(name, unit), spectrum(axis, unit)}`, and `selections` a frozenset of selection names. A `join(out: Port, in_: Port) -> Join` returns `ok`, `needs(...)` or `drops_constraint(name)`.
+
+**Change.** Derive the first `ports` from today's `needs`/`provides` mechanically, so no method's behaviour changes on the first commit, then widen where the seven artefacts are too coarse. `needs`/`provides` stay as the compatibility shim until C5 and C11 both read `ports`.
+
+**Tests.** A table test over all 23 methods asserting the derived ports reproduce today's `check()` verdicts exactly, so the vocabulary is proved to be a refactor before anything rests on it. Property test: subset matching is reflexive and transitive on payloads and never on constraints.
+
+**May not touch.** The run record. Ports are a design-time fact, not a result.
+
+---
+
+## C2. Selections
+
+**Interface.** On a structure: `selections: Mapping[str, frozenset[int]]`, names from a closed set (`core`, `frozen`, `mutable`, `site`, `pocket`). On a stage: `honours: frozenset[str]`. A stage that receives a selection it does not honour is a refused join unless the config carries an explicit `drops = ["frozen"]`, which is written into the run snapshot.
+
+**Change.** Three hand-rolled fixed-atom sets become one declared selection: `PairedPoses._relax_unmapped` (`tiers.py:528`), `pocket_relax`'s held core, and `docking/united_atom.py:182`. `ForceField` declares `honours = frozenset()` and states in its own summary that strain is measured against the free minimum, which is why it relaxes everything — so the existing behaviour becomes a declaration instead of prose.
+
+**Tests.** The conformance test that makes the declaration worth something: for every stage declaring `honours={"frozen"}`, run it on a structure with a pinned atom and assert the coordinate is unchanged bit for bit. A stage that claims the selection and moves the atom fails. Plus a test that a dropped constraint appears in the snapshot.
+
+**May not touch.** Any number. This component changes what is declared and what is refused, never what is computed.
+
+---
+
+## C3. Quantity
+
+**Interface.** `Quantity(name, unit, rankable: bool, rigour)`. `MethodSpec.measures` (the physical quantity, for the rigour ladder) and `MethodSpec.ranks_on` (what a downstream cut may consume), replacing today's single `quantity`.
+
+**Change.** `gfn2.measures = "dE_int", ranks_on = None`; the same for `forcefield`; `field_interaction.measures = ranks_on = "dE_int"`. `rank_evidence` carries the correlation out of the prose summary and onto the block's card, so "cannot be ranked on, Spearman 0.011 against DFT" is data.
+
+**Tests.** `catalog()[k].measures in tier.produces()` for every wired method. A cut configured against a `ranks_on = None` stage is an error naming which stage would have to be added.
+
+---
+
+## C4. Catalog conformance
+
+**Interface.** One test module, no runtime surface.
+
+**Change.** Assert, for every wired method: the declared quantity is produced; the declared ports reproduce `check()`; `is_delta_g` is present (and `funnel.paired_delta` refuses its absence rather than assuming True); `inert_with` names a real branch in `build_plan`; `execution_order()` equals `build_plan`'s call sequence.
+
+**Why it is its own component.** Every defect in `design.md` §7 that reached a written plan reached it because a declaration and the thing declared disagreed and nothing compared them. This is the component that stops that class.
+
+---
+
+## C5. Placement
+
+**Interface.** `Pipeline.placement(key, at=None) -> Placement(level, reason)` with `level in {ok, needs, conflicts, unwired, inert}`. `addable()` becomes `[k for k in catalog() if placement(k).level == "ok"]`.
+
+**Change.** Implement by running the real `check()` on a copy and mapping its first error, so the cut/excited and docking/params exceptions are inherited rather than reimplemented. Add `inert_with` to `MethodSpec` for the blocks that place cleanly and do nothing (`paired_poses` beside `given_poses`), raised as a warning so the pipeline still runs. Emit an exclusivity error on both members, not the earlier one. Build `placed` from the whole pipeline, not one step.
+
+**Tests.** From a blank pipeline, every method's verdict is asserted by name, so the "18 offered, all invalid" state cannot come back. An absorption pipeline offers `cut`. A pipeline with a prepared receptor offers `docking`. `given_poses` beside `paired_poses` reports inert on both panels.
+
+---
+
+## C6. Order
+
+**Interface.** `order` as an optional int param on every method; `StepEdit.op = "move"` carrying `{key, after}`; `build_plan` dispatching over `execution_order()`.
+
+**Change.** Invert the dependency so the hand-written sequence becomes a loop over the declared order; the stage bodies do not move. `to_config`/`from_config` round-trip the value, so position is a value and `config_text.apply` needs no reordering and comments survive.
+
+**Tests.** C4's order-conformance test comes first and must pass before anything else here lands. Then: a move round-trips through TOML; an order that puts a stage before a provider of something it needs is refused by `check()`.
+
+---
+
+## C7. Computation identity
+
+**Interface.** `StageStore.key(stage, reads, settings, engines) -> str`, where `reads` are the artefacts the stage declares it reads and `engines` the engines it declares it drives.
+
+**Change.** Key on `code_trace`'s manifest instead of the 239-file package digest. Key on declared reads rather than "input files", so the vacuum leg keeps its cross-pocket hit and a docking stage is correctly invalidated by its receptor. Put every timeout bound in the key. Store an outcome class and refuse to serve a non-terminal entry. Extend `refusal()` to every declared engine, keyed on the binary's sha256 rather than its version string, so conda's xtb and apt's xtb are different keys. Thread the store through `RunInput` so Temporal reuses too, and exit with a reason where it cannot. Fix `code_trace._on_start`'s shared `_active` list before any of it, because Temporal activities trace concurrently. Detect hardlink support once and fall back to exclusive-create plus replace. Ship `smeltery cache adopt|status|prune|drop` and `--refresh[=STAGE]`.
+
+**Tests.** The cross-pocket vacuum leg still hits after a pocket change. A GUI-only edit does not invalidate an entry (the test that would have caught Operability 1). A non-converged SCF is stored and not served. A longer timeout is a different key. Two concurrent traces in one process do not contaminate each other. The same computation from the CLI and from Bench produces one key.
+
+**May not touch.** The run record's shape. The cache is keyed by identity; what happened is C8's.
+
+---
+
+## C8. Lineage
+
+**Interface.** `results.lineage = {template: {id, config_sha256}, parent_run: {input_digest, record_sha256}}`, written where `results.config` is written — after the analyses, never before.
+
+**Change.** Pipelines get a stable `pipeline_id` carried by rename and regenerated by clone, because the run record must not point at a renameable directory name: today's "a run record stores no pipeline name, so no run is orphaned by a rename" is a stated invariant, and lineage must keep it. `forked_at` goes to `ext.smeltery.lineage` in the core record, not into `results`, because a wall-clock time in `results` poisons every analysis key. The parent run is added to the core record's `data[]` as an input, which is what it is. `lineage` is added to `CONTRACT_KEYS`, the gui-contract table and `_timeless`'s exclusion tuple in the same commit.
+
+**Tests.** An analysis key is unchanged by forking. A renamed pipeline still resolves from a run. A deleted pipeline resolves to "this run's frozen config", with the recreate path offered. Every pre-lineage run still opens.
+
+---
+
+## C9. Snapshot integrity
+
+**Interface.** No new surface; a guard and a refusal.
+
+**Change.** Move the finished-record check out of `if not temporal` into the guard for every backend. Have `write_staged` refuse to overwrite a `config.toml` whose bytes a sibling record names. Stage the resolved structure rather than a PDB id. Make `from_run` refuse rather than silently rebuilding a minimal pipeline, and label any older reconstruction so the compare view will not call it a difference.
+
+**Tests.** On both backends: a launch into a directory holding a finished record is refused. A run whose structure was a PDB id re-runs from its own directory with no network. A fork from a config-less run refuses with a reason.
+
+---
+
+## C10. Capability
+
+**Interface.** `GET /api/capabilities` gains a per-tier `available` with a reason; `WhoAmI` returns `{can_read, can_annotate, can_mutate}`; each route declares `intent in {read, annotate, mutate}`, defaulting to `mutate`.
+
+**Change.** `--read-only` refuses `mutate` only, so a reader can comment and the editor can still compute a preview; `--no-annotate` covers the public demo. The tier probe calls the existing `xtb_path`, `pdb2pqr_exe` and a `vina` spec check, and the palette renders `available=False` the way it already renders `wired=False` with a reason.
+
+**Tests.** A read-only server returns 200 for the editor's preview POSTs, 403 for a launch, and 200 for a comment; with `--no-annotate`, 403 for the comment. A probe on a machine without xtb reports the xTB tier unavailable with the reason, and the summary says so.
+
+---
+
+## C11. Palette and editor
+
+**Interface.** Panels only. Everything it shows comes from C1-C6; it holds no rule of its own.
+
+**Change.** Blocks grouped by step, with rung as a badge and phase as the sort within a step. Every block rendered with its verdict from C5 and its ports from C1, including the ones that cannot be placed. `_INPUTS`/`_GIVES` deleted and computed from the union of each step's methods' ports. Keyboard contract: one tab stop, arrows to move, Enter to add, focus to the new block, a polite live region, `Ctrl+Arrow` as the drag equivalent. `ParamRow` gains `aria-describedby` and bounds from C3's `Param`.
+
+**Tests.** Flow-level Playwright, each spec from a fresh workspace: `quick_start`, `compose`, `snapshot`, `run_lineage`, `reader`, `keyboard`. Three harness changes have to land first, or four of the six cannot be written: a per-spec workspace route, a second app mounted read-only on its own port so `reader` does not skip, and a fixture run that actually records a config so `snapshot` has something to open and `run_lineage` something to diff. Make the six a named project so `--project=flows` is a short local gate, since post-merge discovery is the real defect.
+
+**May not touch.** Any rule. If the palette needs to know something the catalog cannot tell it, that is a C1-C4 change, not a panel change.
+
+---
+
+## C12. Delivery
+
+**Interface.** The bundle, and what it carries.
+
+**Change.** Resolve the interpreter at runtime from the resource directory; bundle a standalone Python plus a pre-resolved site-packages tree; keep the build machine's path out of the shipped binary; probe candidates for an importable `smeltery` so a Store stub is rejected by name rather than becoming a 90-second hang. Scrub the server-shaping environment from the child, and make readiness mean the UI loads, not that `/healthz` answered. Give Windows a graceful stop and both platforms a process-tree kill, so closing the window does not leave xtb running. Declare `pdb2pqr` in the `bench` extra and drop the four out-of-band CI installs. Platform-switch the xtb environment and carry the binary per target. Seed the demo when the root is empty and serve the landing path from the API, so the first launch opens a finished run with no change to the Rust shell. Decide the workspace location per platform.
+
+**Tests.** A workflow that builds and launches the bundle on all three platforms, asserts `/healthz`, asserts `GET /` is the app and not a 401, asserts the landing redirect, and asserts no child process survives the window closing. A `quickstart` cell in the wheel smoke test that installs, runs `--demo`, and opens the pipeline that needs `pdb2pqr` — the assertion that would have caught the demo shipping a broken preview. A second Playwright project on WebKit, which is the engine two of the three windows actually use.
+
+---
+
+## Where the components touch, and who yields
+
+| both want | owner | the other does |
+| --- | --- | --- |
+| whether a block may be placed | C5 | C11 renders the verdict |
+| the order stages run in | C6 | C7 keys on what a stage reads, never on position |
+| what a stage reads | C1 | C7 consumes the declaration |
+| what a run says happened | C8 | C7 may not write to the record |
+| what this install can do | C10 | C11 and C12 read it |
+
+Only one component writes any given fact. Where a reviewer found two writers, it is in the section below.
+
+---
+
+## The four places two components can be wrong about one fact today
+
+1. The data flow: `methods` declares `needs`/`provides`, `gui/steps.py` hand-writes `_INPUTS`/`_GIVES`. → C11 deletes the second.
+2. Placement: `addable()` and `check()`, with `addable()` blind to two exceptions. → C5 collapses them.
+3. Execution order: `execution_order()` and `build_plan`. → C6 makes the second read the first, C4 pins them.
+4. A run's pipeline: the record stores no name by design, and the browser invents one. → C8 gives it an id.
+
+---
+
+## What is already done
+
+The run summary screen is one commit on `feat/bench-run-summary`, open as pull request 180 and not merged. Its browser test is written and has not run anywhere. It is C11's first panel and it rests on nothing else here, which is why it could be built first.
