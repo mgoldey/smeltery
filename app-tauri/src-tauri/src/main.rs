@@ -154,13 +154,19 @@ fn may_close(app: &AppHandle, shared: &Arc<Shared>) -> bool {
     false
 }
 
+/// The answer given in advance, for running the app unattended: SMELTERY_APP_ON_CLOSE=keep or stop.
+fn answered() -> Option<bool> {
+    match std::env::var("SMELTERY_APP_ON_CLOSE").as_deref() {
+        Ok("keep") => Some(true),
+        Ok("stop") => Some(false),
+        _ => None,
+    }
+}
+
 /// Some(true) to leave the runs computing, Some(false) to stop them, None to stay.
 fn keep_running(app: &AppHandle, n: usize) -> Option<bool> {
-    // For running the app unattended, where nobody can answer.
-    match std::env::var("SMELTERY_APP_ON_CLOSE").as_deref() {
-        Ok("keep") => return Some(true),
-        Ok("stop") => return Some(false),
-        _ => {}
+    if let Some(keep) = answered() {
+        return Some(keep);
     }
     const KEEP: &str = "Keep computing";
     const STOP: &str = "Stop computing";
@@ -319,12 +325,15 @@ fn open_engines(app: &AppHandle, shared: &Arc<Shared>) {
 
 fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let item = |id: &str, text: &str| MenuItemBuilder::with_id(id, text).build(app);
-    let file = SubmenuBuilder::new(app, "File")
+    // Not the ready-made Quit: on macOS and Windows that ends the app outright, without the question about live runs.
+    let quit = |text: &str| MenuItemBuilder::with_id("quit", text).accelerator("CmdOrCtrl+Q").build(app);
+    let mut file = SubmenuBuilder::new(app, "File")
         .item(&item("workspace", "Open workspace folder")?)
-        .item(&item("log", "Show log")?)
-        .separator()
-        .quit()
-        .build()?;
+        .item(&item("log", "Show log")?);
+    if !cfg!(target_os = "macos") {
+        file = file.separator().item(&quit("Quit")?);
+    }
+    let file = file.build()?;
     // On macOS, copy and paste only work in a window whose app has these in its menu.
     let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().build()?;
     let help = SubmenuBuilder::new(app, "Help")
@@ -333,7 +342,8 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .build()?;
     let mut bar = MenuBuilder::new(app);
     if cfg!(target_os = "macos") {
-        bar = bar.item(&SubmenuBuilder::new(app, "Smeltery").about(None).separator().hide().separator().quit().build()?);
+        let own = SubmenuBuilder::new(app, "Smeltery").about(None).separator().hide().separator();
+        bar = bar.item(&own.item(&quit("Quit Smeltery")?).build()?);
     }
     bar.item(&file).item(&edit).item(&help).build()
 }
@@ -366,6 +376,7 @@ fn main() {
             "log" => open_outside(&server::log_path(&menu_root).display().to_string()),
             "engines" => open_engines(app, &chosen),
             "docs" => open_outside(DOCS),
+            "quit" if may_close(app, &chosen) => app.exit(0),
             _ => {}
         })
         .setup(move |app| {
@@ -397,6 +408,11 @@ fn main() {
             }
             RunEvent::Exit => {
                 if let Some(mut server) = events.server.lock().unwrap().take() {
+                    // Quit from the macOS Dock, or the system shutting down, comes straight here: no question can be
+                    // asked, so runs carry on unless the answer was given in advance.
+                    if !events.leaving.load(Ordering::SeqCst) && answered() == Some(false) {
+                        server.live_tasks().unwrap_or_default().iter().for_each(|id| server.cancel(id));
+                    }
                     server.shutdown();
                 }
             }
