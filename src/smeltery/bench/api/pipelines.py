@@ -328,6 +328,9 @@ def _parent_of(request: Request, run_id: str) -> dict | None:
     parent: dict = {"input_digest": digest}
     if isinstance(stamp := rec.get("record_sha256"), str) and stamp:
         parent["record_sha256"] = stamp
+    # The moment of forking, observed here because this is where it happens: the workspace's own clock, not the
+    # launch's, since a pipeline may be forked today and run next week.
+    parent["forked_at"] = ports(request).clock.now().isoformat()
     return parent
 
 

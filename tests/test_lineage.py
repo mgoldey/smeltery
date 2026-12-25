@@ -51,3 +51,60 @@ def test_the_contract_lists_it_so_an_imported_record_reports_it_missing():
     from smeltery.bench.importers import CONTRACT_KEYS
 
     assert "lineage" in CONTRACT_KEYS
+
+
+def test_the_fork_time_rides_on_the_parent_and_is_dropped_without_one():
+    """A time is a time for something. With no parent run there is nothing for it to be the time of, so it is
+    dropped rather than left floating on a block that names only a pipeline."""
+    assert lineage.block(None, "d00d", "2026-12-25T06:00:00+00:00") == {
+        "parent_run": {"input_digest": "d00d", "forked_at": "2026-12-25T06:00:00+00:00"}
+    }
+    assert lineage.block("abc", None, "2026-12-25T06:00:00+00:00") == {"template": {"id": "abc"}}
+
+
+def test_the_fork_time_does_not_move_an_analysis_key():
+    """The reason `forked_at` can live in `results` at all. A wall clock there would ordinarily give two otherwise
+    identical runs two keys, but `lineage` is excluded from `visible_digest` outright, and the exclusion covers the
+    time with everything else. Without this, forking a run would invalidate every analysis of its parent."""
+    from types import SimpleNamespace
+
+    from smeltery import reuse
+
+    results = {"paired_ddE": {"4-F": {"mean": 0.16}}}
+    plain = SimpleNamespace(inputs={}, tiers={}, results=dict(results))
+    forked = SimpleNamespace(
+        inputs={},
+        tiers={},
+        results={
+            **results,
+            "lineage": {"parent_run": {"input_digest": "d00d", "forked_at": "2026-12-25T06:00:00+00:00"}},
+        },
+    )
+    assert reuse.visible_digest(plain) == reuse.visible_digest(forked)
+
+
+def test_the_parent_run_is_an_input_in_the_core_record():
+    """A reader walking `data[]` for what a run consumed should find the parent there, without having to know that
+    lineage exists. The name is derived from the digest, since the parent's own file name is not recorded and the
+    entry is identified by its sha256."""
+    from smeltery.core_record import data
+
+    legacy = {
+        "results": {
+            "config": {"file": "config.toml", "sha256": "c0ffee", "inputs": {}},
+            "lineage": {"parent_run": {"input_digest": "deadbeefcafe0000", "record_sha256": "aa" * 32}},
+        }
+    }
+    rows = data(legacy, "run-abc123def456.json", "bb" * 32)
+    parent = [r for r in rows if r["sha256"] == "aa" * 32]
+    assert parent == [{"name": "run-deadbeefcafe.json", "sha256": "aa" * 32, "role": "input"}]
+    assert rows[-1]["role"] == "output", "the record itself stays last"
+
+
+def test_a_run_from_no_parent_adds_nothing_to_the_core_record_inputs():
+    """A run launched by hand has no parent, and `data[]` must not gain an entry for one."""
+    from smeltery.core_record import data
+
+    legacy = {"results": {"config": {"file": "config.toml", "sha256": "c0ffee", "inputs": {}}}}
+    rows = data(legacy, "run-abc.json", "bb" * 32)
+    assert [r["name"] for r in rows] == ["config.toml", "run-abc.json"]

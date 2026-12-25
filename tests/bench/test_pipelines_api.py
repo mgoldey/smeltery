@@ -344,6 +344,9 @@ def test_a_pipeline_built_from_a_run_records_which_run(client_for, run_dir):
     body = c.post("/api/pipelines", json={"name": "next", "from_run": run}).json()
     assert body["parent_run"]["input_digest"] == rec["input_digest"]
     assert body["parent_run"]["record_sha256"] == rec["record_sha256"], "the record's own stamp, not the file's"
+    # the moment of forking, observed here because this is where it happens: a pipeline may be forked today and run
+    # next week, so the launch's clock would answer a different question
+    assert body["parent_run"]["forked_at"].startswith("20")
     assert body["pipeline_id"], "and an id of its own, so a run need not name the folder"
 
     again = c.get("/api/pipelines/next").json()

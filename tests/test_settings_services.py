@@ -230,6 +230,7 @@ def test_run_temporal_host_and_task_queue_flags(monkeypatch, tmp_path):
         "stage_cache": None,
         "from_pipeline": None,
         "from_run": None,
+        "forked_at": None,
     }
     monkeypatch.delenv("SMELTERY_WORKERS")
     monkeypatch.delenv("SMELTERY_TEMPORAL_NAMESPACE")
@@ -243,6 +244,7 @@ def test_run_temporal_host_and_task_queue_flags(monkeypatch, tmp_path):
         "stage_cache": None,
         "from_pipeline": None,
         "from_run": None,
+        "forked_at": None,
     }
 
 

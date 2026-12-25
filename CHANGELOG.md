@@ -60,6 +60,13 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   one, because coming from no pipeline and having an unnameable one are different facts. The block is excluded
   from `reuse.visible_digest`, so forking a run does not invalidate its parent's analyses, and it carries no time
   for the same reason: a wall clock in `results` would give two identical runs two keys.
+- **The core record says where a run came from, and counts its parent as an input.** `results.lineage` has no slot
+  in the core schema, so it goes to `ext.smeltery.lineage` whole, as the stage reuse block does, and the parent run
+  is added to `data[]` with role `input`: a reader walking that list for what a run consumed now finds the parent
+  without having to know that lineage exists. The block also carries `forked_at`, the moment the pipeline was built
+  from its parent, observed by the workspace at that moment rather than by the launch, since a pipeline may be
+  forked today and run next week. A run launched by hand carries no block and adds no input, because absent and
+  empty are different facts.
 - **One rule about where a block may go.** `Pipeline.addable` listed the conditions itself -- wired, not implicit,
   not placed, not ruled out by something placed -- and the editor's per-place verdict (`gui.blocks.fit`) listed the
   same four again with its own sentences. Both now read `gui.blocks.why_not_placeable`, so the blocks the palette

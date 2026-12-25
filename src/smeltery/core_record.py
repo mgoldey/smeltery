@@ -508,6 +508,13 @@ def data(legacy: dict, legacy_name: str, legacy_sha256: str) -> list[dict]:
         field = tier.get("field")
         if isinstance(field, dict):
             add(field.get("input"), field.get("input_sha256"), "input")
+    # The run this run's pipeline was forked from is an input to it, so it belongs here rather than only in `ext`:
+    # a reader walking `data[]` for what a run consumed should find the parent without knowing about lineage. The
+    # name is derived from the digest, since the parent's own file name is not recorded and the entry is identified
+    # by its sha256 anyway.
+    parent = ((results.get("lineage") or {}).get("parent_run")) or {}
+    if isinstance(digest := parent.get("input_digest"), str) and digest:
+        add(f"run-{digest[:12]}.json", parent.get("record_sha256"), "input")
     add(legacy_name, legacy_sha256, "output")
     return out
 
@@ -566,6 +573,8 @@ def core_fields(
     ext["inputs"] = legacy.get("inputs") or {}  # derived from the config by the plan: smeltery's, not the config
     if "reuse" in results:  # stage reuse (smeltery.reuse): which stages were reused, from which run; no core slot
         ext["reuse"] = results["reuse"]
+    if "lineage" in results:  # where this run came from (smeltery.lineage): the pipeline, and the run it was forked
+        ext["lineage"] = results["lineage"]  # from, with the time it was forked; no core slot for either
     generated = next((r for r in results.get("funnel") or [] if r.get("kind") == "generate"), None)
     if (
         generated is not None

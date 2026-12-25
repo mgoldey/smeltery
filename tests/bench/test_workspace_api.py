@@ -252,6 +252,7 @@ def test_run_launches_the_saved_config_from_its_folder(client_for, tmp_path):
     # where this run came from: the pipeline's stable id with the config hash this launch read
     assert command[command.index("--from-pipeline") + 1].split(":")[0] == doc["pipeline_id"]
     assert "--from-run" not in command, "this pipeline was saved by hand, not forked from a run"
+    assert "--forked-at" not in command, "and so there is no fork for a time to be the time of"
     written = tomllib.loads((out / "config.toml").read_text())
     assert written["poses"]["n_poses"] == 6 and written["pocket"]["site"][0]["atom"] == 1
     assert r.json()["id"] == "t0"
