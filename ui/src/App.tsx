@@ -43,6 +43,9 @@ const Results = lazy(() =>
 const Summary = lazy(() =>
   import("./pages/run/Summary").then((m) => ({ default: m.Summary })),
 );
+const Trace = lazy(() =>
+  import("./pages/run/Trace").then((m) => ({ default: m.Trace })),
+);
 const Structure = lazy(() =>
   import("./pages/run/Structure").then((m) => ({ default: m.Structure })),
 );
@@ -100,6 +103,9 @@ export function App() {
             <Route index element={<Navigate to="summary" replace />} />
             <Route path="summary" element={<Summary />} />
             <Route path="results" element={<Results />} />
+            {/* The walk from a result to the computation behind it: the clickable ladder and the provenance panel.
+                Summary stays the plain read it is; nothing on it is a control. */}
+            <Route path="trace" element={<Trace />} />
             <Route path="poses" element={<Poses />} />
             <Route
               path="decisions"

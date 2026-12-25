@@ -11,6 +11,10 @@ import { commentsQuery, proposalsQuery, useRunDigest } from "../../api/queries";
  * Summary is first and is where `/run/:id` lands: it says which run this is, what it was asked, which stages ran
  * and what came out, so Results is read as an answer to a question the reader has already been told.
  *
+ * Trace is the one tab whose numbers are controls: it walks from an analogue's ΔΔE to the poses behind it, to one
+ * pose's SCFs, and from any stage to the settings, engine and build it ran under. It sits after Results because a
+ * reader asks how a number was made after they have read it, not before.
+ *
  * Two former tabs are deliberately absent. "Pipeline" was not a view -- it rendered "Opening the pipeline that made
  * this run…" and navigated away, so a tab click landed in a different area with different nav state; it is a button
  * in the context bar instead, which is what it always was. "Structure" never referenced the run at all (no `runId`),
@@ -19,6 +23,7 @@ import { commentsQuery, proposalsQuery, useRunDigest } from "../../api/queries";
 export const RUN_TABS: { to: string; label: string }[] = [
   { to: "summary", label: "Summary" },
   { to: "results", label: "Results" },
+  { to: "trace", label: "Trace" },
   { to: "poses", label: "Poses" },
   { to: "decisions", label: "Decisions" },
   { to: "proposals", label: "Proposals" },
