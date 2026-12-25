@@ -143,6 +143,7 @@ import tomllib
 from pathlib import Path
 
 from . import config as _config
+from . import floor as floor_mod
 from .calc_log import primary_model
 from .config import (  # noqa: F401 -- the config rules live in `smeltery.config`; re-exported, the same objects
     DECISIONS_KEYS,
@@ -263,6 +264,22 @@ def parse_ext(text: str | None) -> dict | None:
     return obj
 
 
+def _floor_kind(plan: Plan) -> str:
+    """What the floor's declared kind means for this cut, in a clause, or nothing when it is undeclared.
+
+    The cut compares a paired ddE, which is a difference, so a difference floor is the one that fits. An absolute
+    floor bounds one value and is larger by roughly sqrt(n), so quoting it here makes real differences read as
+    unresolved; `smeltery.floor` says that mistake has been made on a real result in this project. Declaring it
+    absolute is still allowed, because a deliberately conservative floor is a legitimate choice -- but the run says
+    so rather than letting the number pass as if it were the right kind.
+    """
+    if plan.floor_applies_to == floor_mod.DIFFERENCE:
+        return " (a difference floor, which is the kind this cut compares)"
+    if plan.floor_applies_to == floor_mod.ABSOLUTE:
+        return " (an ABSOLUTE floor, which bounds one value: conservative here by roughly sqrt(n))"
+    return ""
+
+
 def format_table(plan: Plan, out: dict) -> str:
     res = out["cut"]
     lines = [f"{'candidate':12} {'formula':10} {'paired ddE (kcal/mol)':>26} {'unpaired SEM':>13}"]
@@ -287,7 +304,7 @@ def format_table(plan: Plan, out: dict) -> str:
     if plan.decisions_in is not None:
         excl = ", ".join(plan.decisions_in["excluded"]) or "none"
         lines.append(f"decisions {Path(plan.decisions_in['file']).name}: rejected before the run: {excl}")
-    lines.append(f"floor {plan.floor:g} kcal/mol, from {plan.floor_source}; z={res.z:g}")
+    lines.append(f"floor {plan.floor:g} kcal/mol, from {plan.floor_source}{_floor_kind(plan)}; z={res.z:g}")
     lines.append("tie groups (no order within a group): " + " | ".join(", ".join(g) for g in res.groups))
     pairing = out.get("pairing")
     if pairing:  # failed SCFs dropped poses: n per analogue, and every drop with its reason (never silent)

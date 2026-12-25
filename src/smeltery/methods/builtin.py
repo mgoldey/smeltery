@@ -603,6 +603,16 @@ def builtin_specs() -> list[MethodSpec]:
                     "magnitude: a negative floor is satisfied by every pair, so the cut could never refuse",
                 ),
                 Param(
+                    "floor_applies_to",
+                    "choice",
+                    optional=True,
+                    choices=("absolute", "difference"),
+                    help="which kind of error this floor bounds (smeltery.floor): 'difference' bounds a "
+                    "difference taken under one condition, which is what the paired cut compares, and "
+                    "'absolute' bounds one value and is larger by roughly sqrt(n). Recorded, not guessed: a "
+                    "floor whose kind is not stated is reported as undeclared rather than assumed to be right",
+                ),
+                Param(
                     "min_pairs",
                     "int",
                     optional=True,
