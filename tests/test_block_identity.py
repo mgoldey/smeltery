@@ -158,6 +158,32 @@ def test_a_stage_cached_under_one_engine_build_is_not_served_under_another(tmp_p
     assert len({e.key for e in store.all_entries()}) == 2
 
 
+def test_two_ferric_builds_of_one_pipeline_are_two_keys(tmp_path, monkeypatch):
+    """A Python engine keys its entries by the build's commit, not by the release it calls itself.
+
+    This is the half of the question the plan digest does not answer, and deliberately so: the digest says what a
+    run was asked to compute, so it is the same under rc13 and rc15, which is why a pipeline resumes across an
+    engine upgrade at all. What must not be shared is a *cached result*, because the number itself moved. The key
+    carries the build and the digest does not, so the two claims stay apart.
+
+    Asserted on the keys, because two builds of one engine cannot be installed at once. That a changed build
+    recomputes rather than reusing is checked above, with two real binaries, for xtb.
+    """
+
+    def key_under(commit, version):
+        ferric = {**VERIFIED_FERRIC, "version": version, "commit": commit}
+        ident = {"smeltery_source_sha256": reuse.source_digest(), "python": "3", "numpy": "2", "ferric": ferric}
+        monkeypatch.setattr(reuse, "identity", lambda: ident)
+        stages = reuse.RunStages(None, reuse.StageStore(tmp_path / "store"))
+        assert stages.base["ferric"]["commit"] == commit, "the key did not read the build it was given"
+        return stages.item_key("field_interaction", "up", {"basis": "sto-3g"}, ("ferric",), "single_point")
+
+    rc13 = key_under("6b9d852f" * 5, "0.1.0rc13")
+    rc15 = key_under("322c0016" * 5, "0.1.0rc15")
+    assert rc13 != rc15, "one key for two ferric builds: the older build's result would be served to the newer"
+    assert key_under("6b9d852f" * 5, "0.1.0rc13") == rc13, "the same build must key the same"
+
+
 def test_an_engine_that_cannot_be_named_refuses_reuse(tmp_path, monkeypatch):
     """ferric's rule, asked of every declared engine: a build nothing can name cannot key a result."""
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))  # no xtb anywhere
