@@ -679,7 +679,6 @@
   ]
  },
  "src/smeltery/prebuilt/danuglipron-halogen/pipeline.toml": {
-  "input_digest": "4abb6eef3f889acc77467ee17ab5e684206c0accf06ad916d98db276b203fb69",
   "inputs": {
    "bound_pose": {
     "file": {
@@ -725,6 +724,10 @@
     "n_total": 6458,
     "pdb2pqr_ff": "AMBER",
     "pdb2pqr_version": "pdb2pqr 3.8.0"
+   },
+   "pocket_relax": {
+    "k_kcal_per_ang2": 100.0,
+    "wall_ang": 1.75
    }
   },
   "tiers": [
