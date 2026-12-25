@@ -7,6 +7,15 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+- **A block can pin its own engine build.** `require_engine` in a method's own section
+  (`[field_interaction] require_engine = "0.1.0rc15"`, or a table where a stage drives more than one engine) pins
+  that stage's build, where `[run] require_engines` pins every stage that drives the engine. A funnel's engines move
+  on their own schedules, so a fork that changes one stage's engine no longer has to declare a build for the whole
+  run. A block's pin wins over the run's for the engine it names; naming an engine the block does not drive is
+  refused; and two blocks that pin one engine to two builds are refused before any work, since one machine runs one
+  build. Like the run's, it never moves `input_digest`: it is not a knob, and it is taken out of the section before
+  the tier is built and before a hook-bearing method's section goes into the inputs.
+
 ### Fixed
 
 - Text files are read and written as UTF-8 everywhere, rather than in whatever codec the platform happens to

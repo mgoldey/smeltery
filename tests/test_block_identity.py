@@ -458,3 +458,92 @@ def test_the_catalog_shows_a_block_its_engines_and_its_task():
 
 if sys.platform == "win32":  # pragma: no cover - the fake binary is a shell script
     pytestmark = pytest.mark.skip("the engine-build fixtures write a /bin/sh stub")
+
+
+def test_a_block_pins_its_own_build_and_the_pin_stays_out_of_the_knobs(tmp_path):
+    """`require_engine` in a method's own section: this stage's build, as against `[run] require_engines`, which
+    covers every stage that drives that engine. A funnel moves MMFF, Vina, xtb and ferric on their own schedules,
+    so one pin for the whole run cannot say what a fork of one stage needs."""
+    import tomllib
+
+    from test_cli import SMALL
+
+    from smeltery.config import block_engine_pins, validate_config
+    from smeltery.tiers import FieldInteraction
+
+    cfg = tomllib.loads(SMALL.format(floor=0.0) + '\n[field_interaction]\nrequire_engine = "0.1.0rc15"\n')
+    validate_config(cfg)
+    assert block_engine_pins(cfg) == {"field_interaction": {"ferric": "0.1.0rc15"}}
+
+    # and it is not a knob: the tier is built from the section with the pin taken out, or this raises
+    from smeltery.config import _without_pin
+
+    FieldInteraction(**_without_pin(cfg["field_interaction"]))
+    assert "require_engine" not in FieldInteraction().settings()
+
+
+def test_a_blocks_pin_does_not_move_the_digest(tmp_path, monkeypatch):
+    """Which build answers is not part of what the run was asked to compute. A hook-bearing method puts its whole
+    section into the inputs so its knobs move the digest; the pin is stripped before that, so pinning a build
+    cannot invalidate a stored stage or make a pinned reference digest stop matching."""
+    from smeltery import planning
+    from smeltery.methods import MethodSpec
+
+    class _Poses:  # the simplest hook protocol: a pose source
+        def parent_poses(self, cfg, parent, ctx):
+            return []
+
+    spec = MethodSpec(
+        key="fake",
+        label="Fake",
+        rung=0,
+        role="geometry",
+        slot="pose_source",
+        section="fake",
+        hook=_Poses(),
+        order=25,
+        file_knobs=(),
+    )
+    monkeypatch.setattr(planning, "registry", lambda: {"fake": spec})
+    monkeypatch.setattr(planning, "active", lambda spec, cfg: True)
+
+    def inputs_for(section):
+        extra: dict = {}
+        planning._hook_inputs({"fake": section, "_dir": tmp_path}, extra)
+        return extra
+
+    pinned = inputs_for({"depth": 3, "require_engine": "0.1.0rc15"})
+    bare = inputs_for({"depth": 3})
+    assert pinned == bare, "the engine pin reached the inputs, so pinning a build would move the digest"
+    assert pinned == {"fake": {"depth": 3}}
+
+
+def test_two_blocks_cannot_pin_one_engine_to_two_builds(monkeypatch):
+    """One machine runs one build, so a pipeline that asks for two is refused before any work rather than at the
+    second of the two stages, an hour in."""
+    import argparse
+
+    from smeltery import cli
+    from smeltery.config import ConfigError
+
+    monkeypatch.setattr(
+        "smeltery.config.block_engine_pins",
+        lambda cfg: {"pocket_relax": {"xtb": "6.7.1"}, "gfn2": {"xtb": "6.6.0"}},
+    )
+    with pytest.raises(ConfigError, match="two blocks pin xtb to different builds"):
+        cli._enforce_engine_pins({}, argparse.Namespace(require_engine=[]))
+
+
+def test_a_blocks_pin_wins_over_the_runs_for_the_engine_it_names(monkeypatch):
+    """`[run] require_engines` covers every stage that drives the engine; a block that names its own is more
+    specific, so it wins for that engine and leaves the rest of the run's pins alone."""
+    import argparse
+
+    from smeltery import cli
+
+    seen: dict = {}
+    monkeypatch.setattr("smeltery.config.require_engines", lambda cfg: {"xtb": "6.6.0", "vina": "1.2.5"})
+    monkeypatch.setattr("smeltery.config.block_engine_pins", lambda cfg: {"gfn2": {"xtb": "6.7.1"}})
+    monkeypatch.setattr("smeltery.engines.enforce", lambda pins: seen.update(pins))
+    cli._enforce_engine_pins({}, argparse.Namespace(require_engine=[]))
+    assert seen == {"xtb": "6.7.1", "vina": "1.2.5"}
