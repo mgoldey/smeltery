@@ -225,8 +225,26 @@ Owned by **C8 (lineage)**:
 Owned by **C11 (palette and editor)**:
 
 10. Engine, version and task on the catalog itself. `gui/blocks.py` carries a declared table from method key to
-    engine, distribution and task to get the editor built; it should be deleted once the catalog carries them,
-    rather than kept in step with them.
+    engine, distribution and task to get the editor built. The entry said it should be deleted once the catalog
+    carries them; checking that against the code says the catalog cannot carry them for most blocks as it stands,
+    and deleting the table would make the editor less accurate rather than more.
+
+    `Method.engines` and `Method.task` read `_tier_facts`, which reads the tier class. Eleven of the nineteen blocks
+    the table names have no tier at all (`structure`, `pocket`, `bound_pose`, `parity`, `pocket_relax`,
+    `field_clash`, `posebusters`, `calibration`, `charge_sensitivity`, `baseline`, `cut`): they are hooks and
+    gates, so there is nothing for the catalog to read an engine from, and all eleven report `engines = ()` today.
+    The twelfth is `docking`, whose tier declares `engines` as a method on the instance because which engine runs
+    follows from the provider it was built with, so the class states nothing and the catalog reports `()` there
+    too. The table meanwhile says "AutoDock Vina", which is the default provider's engine stated as if it were
+    fixed. So the table is not a duplicate of the catalog: it is a second, partly wrong answer.
+
+    The fix, in two halves. Give a block with no tier somewhere in the catalog to declare its engine and task, so
+    there is one place to read them from: `MethodSpec` (`methods/__init__.py`) gains `declares_engines` and
+    `declares_task`, and `Method.engines` and `Method.task` fall back to them, with the tier's own declaration
+    winning wherever there is one, because that is what the stage cache keys on. Then, for a block whose engine is
+    chosen at run time, the editor says so rather than naming one: a `engine_note` on the spec, shown in place of
+    an engine name. Only then does the table go. None of this moves a cache key, because `CACHEABLE_TIERS` is
+    `field_interaction` and `field_dft_interaction` alone and both already declare `ferric` on the tier itself.
 
 Not owned by a component above, and each a few lines:
 
