@@ -246,13 +246,40 @@ def test_provenance_names_each_run_and_the_ferric_builds_its_rows_state(folder):
     assert all(f"`{e['identifier']}`" in card for e in derived)
 
 
+def _mixed_build_run(src: Path, dst: Path) -> Path:
+    """A copy of `src` whose record claims two ferric builds and whose SCF rows state none.
+
+    `danuglipron-halogen` was that run: its 2026-11-05 record listed two ferric builds and 46 rows with no
+    build at all. The 2026-12-25 re-measure stamps all 156 rows with one build, which is what the per-block
+    engine pin is for, so no shipped run is mixed any more and the case has to be built here. `_is_mixed`
+    turns on more than one distinct build in `results.builds`; a candidate with no stated build in
+    calcs.jsonl is what makes its rows `unrecorded`.
+    """
+    shutil.copytree(src, dst)
+    record = next(p for p in dst.glob("run-*.json"))
+    rec = json.loads(record.read_text())
+    rec["results"]["builds"] = [
+        {"ferric": {"git_sha": "a" * 40, "dirty": False}, "identity": "recorded", "n_rows": 1},
+        {"ferric": {"git_sha": "b" * 40, "dirty": False}, "identity": "recorded", "n_rows": 1},
+        {"identity": "unrecorded", "n_rows": 154},
+    ]
+    record.write_text(json.dumps(rec))
+    calcs = dst / "calcs.jsonl"
+    rows = [json.loads(ln) for ln in calcs.read_text().splitlines() if ln.strip()]
+    for row in rows:
+        row.pop("build", None)
+    calcs.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return dst
+
+
 def test_a_mixed_build_run_counts_rows_whose_build_is_not_recorded(tmp_path):
-    D.write_dataset([DANUGLIPRON], tmp_path / "t.parquet")
+    run = _mixed_build_run(DANUGLIPRON, tmp_path / "mixed")
+    D.write_dataset([run], tmp_path / "t.parquet")
     out = H.export_hf(tmp_path / "t.parquet", tmp_path / "out")
     (e,) = _croissant(out)["prov:wasDerivedFrom"]
     activity = e["prov:wasGeneratedBy"]
     assert activity["prov:wasAssociatedWith"] == []  # no build is claimed for any row
-    rows = D.export_rows([DANUGLIPRON])
+    rows = D.export_rows([run])
     assert f"unrecorded {len(rows)}" in activity["description"]
     assert "unrecorded (13)" in (out / H.CARD).read_text()
 
