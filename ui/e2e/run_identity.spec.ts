@@ -1,4 +1,4 @@
-import { expect, fixture, newPipeline, test } from "./bench";
+import { expect, fixture, newPipeline, run, test } from "./bench";
 
 /**
  * Two findings about losing track of a run (docs/user-flows.md, pain points 5 and 6).
@@ -12,15 +12,17 @@ import { expect, fixture, newPipeline, test } from "./bench";
  */
 
 test("a run is listed with the directory it went to and the pipeline it belongs to", async ({ page }) => {
-  // Data source: the API's own run list, narrowed to the five runs serve_fixture.py built. The server keeps every
+  // Data source: the API's own run list, narrowed to the runs serve_fixture.py built. The server keeps every
   // run for its lifetime and several specs launch their own, so a whole-list assertion passes alone and fails
   // after any of them -- this test's first version did exactly that. The fixture's runs are the ones whose claim
-  // is being made (they share a campaign, so campaign alone cannot name them); another spec's run is not.
+  // is being made (all but the spectra run share a campaign, so campaign alone cannot name them); another spec's run is not.
   const mine = new Set(fixture().runs.map((r) => r.path));
   const all = (await (await page.request.get("/api/runs")).json()) as { id: string; path: string; campaign: string }[];
   const runs = all.filter((r) => mine.has(r.path));
   expect(runs, "the fixture's own runs are listed").toHaveLength(mine.size);
-  expect(new Set(runs.map((r) => r.campaign)).size, "the fixture runs share a campaign").toBe(1);
+  const pocket = runs.filter((r) => r.path !== run("f_spectra").path); // the azo-dyes run has a campaign of its own
+  expect(pocket).toHaveLength(runs.length - 1);
+  expect(new Set(pocket.map((r) => r.campaign)).size, "the pocket fixture runs share a campaign").toBe(1);
   await page.goto("/bench");
   const table = page.getByRole("region", { name: "Runs" }).locator("table.grid");
   await expect(table).toBeVisible();

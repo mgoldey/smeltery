@@ -8,20 +8,12 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 ## [Unreleased]
 
 ### Added
-- **Smeltery as an app** for Windows, Macs with Apple silicon, and Linux ([docs/install.md](docs/install.md)). It carries
-  its own Python, ferric and the versions in `uv.lock`, and the xTB binary, so nothing has to be installed first. It
-  opens on a finished example and says on the first start which engines the system lacks: Vina, off Linux. Closing it
-  with a run computing asks whether to let the run carry on. The `desktop` workflow builds, installs and uses it on all
-  three systems, and a release attaches the installers.
-- Runs started from Bench, and `smeltery submit` on macOS, now work without `/proc`. Bench identified its processes
-  through it, so on macOS and Windows every live run would have been declared lost. psutil answers there; it is a
-  dependency on those systems only, and Linux is unchanged.
-- On Windows a run no longer stops at its second SCF, and Bench can show its log: both read files with `os.pread`,
-  which Windows does not have.
-- The interface builds from a checkout on macOS and Windows. `Markdown.tsx` and `markdown.ts` are one file name on
-  their disks; the parser is now `parseMarkdown.ts`.
-- The `bench` extra includes `pdb2pqr`. `smeltery bench --demo` seeds pipelines with a `.pdb` pocket, which need
-  `pdb2pqr30` before they can be planned or previewed.
+- **Bench draws an excited-state run's spectra.** The Results page of a run with an `[excited_states]` step opens
+  on them, with the ranking underneath: each molecule's recorded excitations as sticks under the band they broaden into,
+  beside the parent's, with the target, the band the cut ranked (moved by the `[calibration]` shift when there is one)
+  and the cut's floor either side of it. The stretch past the highest computed root is shaded as not computed. The line width is the reader's choice and changes
+  nothing the run ranked. `GET /api/runs/{run_id}/spectra` and `/spectrum` serve it; `smeltery.gui.results.spectra`
+  reads the roots and refuses a file that does not match the run record. Every other run's pages are unchanged.
 - **G10, the field-clash gate, on by default.** `smeltery run` now measures, before any SCF, the closest approach of
   every pose atom to the pocket charges and refuses (or, with `[field_clash] on_clash = "drop"`, drops the pose index
   from every candidate) any pose under `min_distance_ang` (default 1.0 A, the library's "inside a charge" line). A point-charge field has no repulsion, so a
@@ -36,6 +28,20 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   cleared G10 at the crystal pose with it). Opt-in. `xtb = true` adds tier 2: GFN2-xTB in the field plus the same
   wall, continuing from the tier-1 geometry (`tiers.xtb_energy_gradient` reads xtb's gradient, which includes the
   field's force). The wall is soft against a full charge, so tier 2 can end closer to a site than tier 1; G10 judges.
+- **Smeltery as an app** for Windows, Macs with Apple silicon, and Linux ([docs/install.md](docs/install.md)). It carries
+  its own Python, ferric and the versions in `uv.lock`, and the xTB binary, so nothing has to be installed first. It
+  opens on a finished example and says on the first start which engines the system lacks: Vina, off Linux. Closing it
+  with a run computing asks whether to let the run carry on. The `desktop` workflow builds, installs and uses it on all
+  three systems, and a release attaches the installers.
+- Runs started from Bench, and `smeltery submit` on macOS, now work without `/proc`. Bench identified its processes
+  through it, so on macOS and Windows every live run would have been declared lost. psutil answers there; it is a
+  dependency on those systems only, and Linux is unchanged.
+- On Windows a run no longer stops at its second SCF, and Bench can show its log: both read files with `os.pread`,
+  which Windows does not have.
+- The interface builds from a checkout on macOS and Windows. `Markdown.tsx` and `markdown.ts` are one file name on
+  their disks; the parser is now `parseMarkdown.ts`.
+- The `bench` extra includes `pdb2pqr`. `smeltery bench --demo` seeds pipelines with a `.pdb` pocket, which need
+  `pdb2pqr30` before they can be planned or previewed.
 - `tests/test_core_record_conformance.py`: every record smeltery writes (converted prebuilt runs, a job's failed
   record) passes attestation's conformance suite (`attestation_schema.conformance.check_run_dir`), the check
   attestation's ledger quarantines on, so a non-conforming record fails here rather than in a user's `attest runs
@@ -105,6 +111,9 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   the stack's attestation moves to the 0.5.1 release commit (3a554f5).
 
 ### Fixed
+- **Tracing a dye on an excited-state run.** Clicking a name on Results asked every run for `dE_int`, which only a
+  pocket run records, so each dye of a spectra run answered 409. The trace now reads the quantity the run ranked on,
+  with its unit, and lists each molecule's own conformers instead of calling them paired poses.
 - `PairedPoses`'s default MCS search now runs on **heavy-atom** graphs and extends the core to hydrogens, as the
   known-core branch already did (#161). The exact MCS is exponential in graph size, so the explicit hydrogens roughly
   doubled the node count: PLB cdk8 `lig_39` vs `lig_30` (30 heavy atoms each, 53 with H) refused at

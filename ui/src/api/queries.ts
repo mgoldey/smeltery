@@ -41,6 +41,25 @@ export const figureQuery = (id: string, name: string, theme: Theme) =>
       unwrap(api.GET("/api/runs/{run_id}/figures/{name}", { params: { path: { run_id: id, name }, query: { theme } } })),
   });
 
+/** Every excitation an `[excited_states]` run recorded; a 409 for a run without that step. */
+export const spectraQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["spectra", id],
+    queryFn: () => unwrap(api.GET("/api/runs/{run_id}/spectra", { params: { path: { run_id: id } } })),
+  });
+
+/** One molecule's spectrum, drawn with lines `fwhm` eV wide for the page's colour scheme. */
+export const spectrumQuery = (id: string, candidate: string, fwhm: number, theme: Theme) =>
+  queryOptions({
+    queryKey: ["spectrum", id, candidate, fwhm, theme],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/runs/{run_id}/spectrum", {
+          params: { path: { run_id: id }, query: { candidate, fwhm_eV: fwhm, theme } },
+        }),
+      ),
+  });
+
 export const perPoseQuery = (id: string) =>
   queryOptions({
     queryKey: ["per_pose", id],
