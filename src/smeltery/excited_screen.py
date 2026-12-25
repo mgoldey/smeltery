@@ -126,16 +126,25 @@ class ExcitedScreen:
 
     # ---- the stage store ---------------------------------------------------------------------------------------
 
+    def _block(self) -> tuple[tuple[str, ...], str | None]:
+        """The engines and task `smeltery run` keys this tier's molecules by, read from the tier itself so the two
+        callers cannot drift apart (they did: a key missing them would never find a run's entry)."""
+        from .reuse import declared_engines, declared_task
+
+        return declared_engines(self.tier), declared_task(self.tier)
+
     def _key(self, smiles: str) -> str:
         """The molecule's stage key: the same one `smeltery run` gives it (`excited_run.molecule_upstream`)."""
         upstream = excited_run.molecule_upstream(smiles, self.parent_smiles)
-        return self._stages.item_key(excited_run.SECTION, upstream, excited_run.tier_settings(self.tier))
+        return self._stages.item_key(
+            excited_run.SECTION, upstream, excited_run.tier_settings(self.tier), *self._block()
+        )
 
     def _labelled(self, smiles: str) -> bool:
         canon = _canonical(smiles)
         upstream = excited_run.molecule_upstream(canon, self.parent_smiles)
         return self._key(canon) in self._memory or self._stages.has_item(
-            excited_run.SECTION, upstream, excited_run.tier_settings(self.tier)
+            excited_run.SECTION, upstream, excited_run.tier_settings(self.tier), *self._block()
         )
 
     # ---- one molecule ------------------------------------------------------------------------------------------
@@ -167,6 +176,7 @@ class ExcitedScreen:
                     excited_run.molecule_upstream(canon, self.parent_smiles),
                     excited_run.tier_settings(self.tier),
                     lambda: excited_run.molecule_output(self.tier, cand, self.parent_smiles, self._stages),
+                    *self._block(),  # the same engines and task `smeltery run` keys this molecule by
                 )
             except (ExcitedStateError, ValueError, RuntimeError) as e:
                 return self._failed_record(name, canon, f"{type(e).__name__}: {e}")

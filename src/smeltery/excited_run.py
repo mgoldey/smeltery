@@ -62,6 +62,7 @@ from .excited_methods import ExcitedMethodUnavailable
 from .funnel import CutResult, cut
 from .model import Candidate, Measurement, Pose
 from .record import RunRecord, input_digest, write_text_atomic
+from .reuse import block_identities, declared_engines, declared_task
 
 
 def sha256_of(obj) -> str:
@@ -305,7 +306,17 @@ def geometry_reuse(stages):
                 "cpu_s": time.process_time() - t0,
             }
 
-        got = stages.measure_item(GEOMETRY_STAGE, f"{recipe} geometry", upstream, settings, run)
+        got = stages.measure_item(
+            GEOMETRY_STAGE,
+            f"{recipe} geometry",
+            upstream,
+            settings,
+            run,
+            engine_names=("ferric",),
+            # The same engine and the same molecule as the spectrum, asked for something else: the task keeps the
+            # two apart in the key, where only the stage name did before.
+            task="geometry_optimization",
+        )
         return Pose(tuple(got["symbols"]), np.asarray(got["coords"], dtype=float))
 
     return reuse
@@ -375,10 +386,24 @@ def adopt_molecules(store, tier: ExcitedStates, parent_smiles: str | None) -> di
         c = Candidate(name=str(rec.get("name") or "probe"), smiles=_canonical(rec["smiles"]))
         upstream = molecule_upstream(c.smiles, parent_smiles)
         return stages.measure_item(
-            SECTION, c.name, upstream, settings, lambda: molecule_output(tier, c, parent_smiles, stages)
+            SECTION,
+            c.name,
+            upstream,
+            settings,
+            lambda: molecule_output(tier, c, parent_smiles, stages),
+            engine_names=declared_engines(tier),
+            task=declared_task(tier),
         )
 
-    return adopt_items(store, SECTION, settings, recompute, _outputs_agree)
+    return adopt_items(
+        store,
+        SECTION,
+        settings,
+        recompute,
+        _outputs_agree,
+        engine_names=declared_engines(tier),
+        task=declared_task(tier),
+    )
 
 
 def _compute(plan: ExcitedPlan, c: Candidate, stages=None) -> dict:
@@ -408,7 +433,15 @@ def run(
             return _compute(plan, c)
         # the record names the parent, so the parent is part of what the molecule's output depends on
         upstream = molecule_upstream(c.smiles, plan.parent.smiles)
-        return stages.measure_item(SECTION, c.name, upstream, settings, lambda c=c: _compute(plan, c, stages))
+        return stages.measure_item(
+            SECTION,
+            c.name,
+            upstream,
+            settings,
+            lambda c=c: _compute(plan, c, stages),
+            engine_names=declared_engines(tier),
+            task=declared_task(tier),
+        )
 
     for c in plan.candidates:
         got = measure(c)
@@ -479,7 +512,8 @@ def run(
         results["cut"]["notes"] = res.notes
     if config_info is not None:
         results["config"] = config_info
-    rec = RunRecord(plan.cfg["campaign"], plan.inputs, plan.tiers, results)
+    blocks, engine_builds = block_identities([plan.tier])
+    rec = RunRecord(plan.cfg["campaign"], plan.inputs, plan.tiers, results, blocks=blocks, engines=engine_builds)
     out_dir.mkdir(parents=True, exist_ok=True)
     er.write_jsonl(out_dir / er_file(), records)
     path = out_dir / f"run-{rec.input_digest[:12]}.json"
