@@ -7,6 +7,9 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+- **The pinned stack moves to mcp 2.4.1** (was 2.3.0) in both environments. The stack's attestation moves from the
+  0.5.1 release commit to 8c2cddf, the main commit that carries the matching pin; PyPI's attestation 0.5.1 still pins
+  mcp 2.3.0. smeltery's own requirement is unchanged (`mcp>=2.3`).
 - **The record says what became of each write to the stage store.** `StageStore.put` returns False when an entry of
   that key is already there, and a failed hard link went to stderr and nowhere else, so a run whose store silently
   took nothing looked exactly like one whose store took everything. Each cacheable stage in `results.reuse` now
