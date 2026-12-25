@@ -106,6 +106,9 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   manifest, as strong as the entry it came from and no stronger; new entries are traced, so a store narrows as it is
   used. A store whose smeltery has already changed cannot be adopted (the old bytes are gone) and is reported as
   skipped.
+  Recording what ran needs `sys.monitoring`, so the narrow key is Python 3.12 and later; on 3.11, and wherever
+  no tool slot is free, a trace is the whole package, which is coarser and never stale, so a UI change still
+  invalidates a store there.
 - **A result that is not a measurement is kept and never served.** `checkpoint.put` runs before the convergence
   check, so the store took every failed rung and handed it back to every later run: one bad afternoon became the
   permanent answer. Entries now carry an outcome class; a leg that did not converge and one the clock ended are

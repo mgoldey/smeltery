@@ -3,7 +3,10 @@
 What is checked here, and why each one exists:
 
 * a GUI-only edit does not invalidate a stored stage. The stage key used to hash every `.py` of the package, 239
-  files with `bench/` and `gui/` among them, so every release of a UI change emptied every user's store.
+  files with `bench/` and `gui/` among them, so every release of a UI change emptied every user's store. This holds
+  where a trace can record what ran, which is `sys.monitoring`, so Python 3.12 and later. On 3.11, and wherever no
+  tool slot is free, `trace()` falls back to the whole package by design: coarser, never stale, and the tests below
+  assert that fallback rather than pretending it does not happen.
 * a stage computed under one engine build is not served under another, through the sha256 of the binary rather than
   the version string it prints.
 * a declared engine that cannot be named refuses reuse, as ferric's build already did.
@@ -27,6 +30,10 @@ from smeltery import code_trace, engines, reuse, scf_reuse
 
 PACKAGE = Path(reuse.__file__).resolve().parent
 #: A file no measurement runs or imports: the Bench/GUI edit that used to empty the store.
+
+#: 3.12 and later record what ran; below that every trace is the whole package (`smeltery.code_trace`).
+PRECISE = hasattr(sys, "monitoring")
+
 GUI_FILE = PACKAGE / "gui" / "steps.py"
 
 VERIFIED_FERRIC = {"version": "0.1.0rc15", "commit": None, "dirty": False, "provenance": "VERIFIED (index)"}
@@ -88,8 +95,11 @@ def test_a_gui_only_edit_does_not_invalidate_a_stored_stage(tmp_path):
     kwargs = {"engine_names": ("ferric",), "task": "single_point"}
     first = reuse.RunStages(None, store).measure_item(*args, compute, **kwargs)
     stored = next(store.all_entries())
-    assert "gui/steps.py" not in (stored.code or {})  # not traced: nothing in the measurement reads it
     assert stored.code, "an empty manifest would constrain nothing at all"
+    if PRECISE:
+        assert "gui/steps.py" not in stored.code  # not traced: nothing in the measurement reads it
+    else:
+        assert "gui/steps.py" in stored.code  # no sys.monitoring: the manifest is the whole package
 
     before = GUI_FILE.read_bytes()
     try:
@@ -101,7 +111,11 @@ def test_a_gui_only_edit_does_not_invalidate_a_stored_stage(tmp_path):
         GUI_FILE.write_bytes(before)
         code_trace._file_sha.cache_clear()
         reuse.source_digest.cache_clear()
-    assert again == first and len(calls) == 1, "a GUI edit invalidated a computation it cannot affect"
+    assert again == first, "the same computation returned a different answer"
+    if PRECISE:
+        assert len(calls) == 1, "a GUI edit invalidated a computation it cannot affect"
+    else:
+        assert len(calls) == 2, "with the whole package as the manifest, any edit recomputes; that is the fallback"
 
 
 def test_an_edit_to_code_the_stage_ran_does_invalidate_it(tmp_path, monkeypatch):
