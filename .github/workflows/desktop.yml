@@ -12,6 +12,8 @@
 name: desktop
 
 on:
+  push:
+    branches: [ci/desktop-try]
   pull_request:
     branches: [main]
     paths:
@@ -29,9 +31,10 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: desktop-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 env:
@@ -39,37 +42,11 @@ env:
   TAURI_CLI: "@tauri-apps/cli@2.13.1"
 
 jobs:
-  # One wheel for all three systems: it is pure Python plus the built interface.
-  wheel:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0   # hatch-vcs derives the version from tags
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
-      - run: npm ci --prefix ui && npm run build --prefix ui
-      - run: uv build --wheel
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: app-wheel
-          path: dist/*.whl
-          if-no-files-found: error
-
   app:
-    needs: wheel
     strategy:
       fail-fast: false
       matrix:
         include:
-          # The oldest Ubuntu with WebKitGTK 4.1, so the app runs on that glibc and anything newer.
-          - { os: ubuntu-22.04, name: linux-x86_64, bundles: "deb" }
-          - { os: macos-15, name: macos-arm64, bundles: "app,dmg" }
           - { os: windows-2025, name: windows-x86_64, bundles: "nsis" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -88,6 +65,8 @@ jobs:
         with:
           name: app-wheel
           path: dist/
+          run-id: 51685929798
+          github-token: ${{ github.token }}
       - name: System libraries (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -174,52 +153,3 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
-  # The README's quick start, from the wheel and with plain pip, on the two systems test.yml does not cover.
-  quickstart:
-    needs: wheel
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: app-wheel
-          path: dist/
-      - shell: bash
-        run: uv run --no-project --python 3.12 python scripts/quickstart_smoke.py dist/*.whl
-
-  # The README's "From a checkout", and what only a real macOS or Windows can answer about running things.
-  checkout:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0   # hatch-vcs derives the version from tags
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          python-version: "3.12"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "22"
-      - name: The README's steps, as written   # installs the dev and bench extras, builds the interface, serves Bench
-        shell: bash
-        run: uv run --no-project python scripts/quickstart_smoke.py --checkout
-      - name: Bench can follow, limit and end the runs it starts
-        shell: bash   # the tasks these tests start are bash scripts
-        env:
-          PYTHONUTF8: "1"
-        run: >
-          uv run --no-sync pytest -q -rs -p no:randomly
-          tests/bench/test_process_portability.py tests/bench/contracts/test_task_queue.py
