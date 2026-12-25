@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { Schemas } from "../../api/client";
 
 export type LadderBlock = Schemas["LadderBlock"];
@@ -41,6 +41,12 @@ export function Ladder({
   /** Put a conflict's other outcome in force: one knob edit, applied to the draft. */
   onResolve: (outcome: BlockOutcome) => void;
 }) {
+  // What the reader last clicked, so the radio moves under their hand. `chosen` is the answer that comes back
+  // (through the address bar, then the palette's reply), and it arrives a moment later; a radio that waits for it
+  // reads as a control that did not work. When it arrives it wins, so an id the ladder does not hold cannot stick.
+  const [clicked, setClicked] = useState<string | null>(null);
+  useEffect(() => setClicked(null), [chosen]);
+  const shown = clicked ?? chosen;
   const names = Object.keys(inputs.candidates);
   return (
     <section className="ladder-wrap" aria-label="The run's stages">
@@ -72,8 +78,11 @@ export function Ladder({
                 type="radio"
                 name="insertion-point"
                 value={place.id}
-                checked={chosen === place.id}
-                onChange={() => onChoose(place.id)}
+                checked={shown === place.id}
+                onChange={() => {
+                  setClicked(place.id);
+                  onChoose(place.id);
+                }}
               />
               <span>{place.name}</span>
             </label>
@@ -171,6 +180,13 @@ export function ConflictChoice({
   disabled: boolean;
   onResolve: (outcome: BlockOutcome) => void;
 }) {
+  // Putting the other outcome in force is an edit to the draft, and the card is redrawn from the answer. Until that
+  // answer comes back the radio shows what was clicked, because a choice that stays put for a round trip reads as a
+  // choice that was refused. `in_force` is the draft's own word and wins as soon as it changes.
+  const inForce = conflict.outcomes.find((o) => o.in_force)?.id ?? null;
+  const [clicked, setClicked] = useState<string | null>(null);
+  useEffect(() => setClicked(null), [inForce]);
+  const shown = clicked ?? inForce;
   return (
     <div className="conflict" data-testid={`conflict-${conflict.block}`}>
       <p className="conflict-sentence">{conflict.sentence}</p>
@@ -181,9 +197,12 @@ export function ConflictChoice({
               type="radio"
               name={`conflict-${conflict.block}`}
               value={o.id}
-              checked={o.in_force}
+              checked={shown === o.id}
               disabled={disabled}
-              onChange={() => onResolve(o)}
+              onChange={() => {
+                setClicked(o.id);
+                onResolve(o);
+              }}
             />
             <span>
               {o.text}

@@ -55,6 +55,17 @@ describe("the ladder", () => {
     expect(onChoose).toHaveBeenCalledWith("pocket>end");
   });
 
+  it("moves the radio on the click, before the answer comes back", () => {
+    // The answer travels through the address bar and then the palette's reply, so `chosen` arrives a moment after
+    // the click. A radio that waits for it reads as a control that did not work: Playwright caught exactly this,
+    // and a person would read it the same way.
+    const { onChoose } = draw({ chosen: null });
+    const radio = screen.getByRole("radio", { name: PLACES[2]!.name }) as HTMLInputElement;
+    radio.click();
+    expect(radio.checked).toBe(true);
+    expect(onChoose).toHaveBeenCalledWith("pocket>end");
+  });
+
   it("owns no card inside the radio group: the group's only children are its radios", () => {
     draw();
     const group = screen.getByRole("radiogroup", { name: "Insertion point" });
@@ -110,6 +121,18 @@ describe("a constraint conflict on a card", () => {
     const { onResolve } = draw({ blocks: [ladderBlock({ conflict: CONFLICT })] });
     screen.getByRole("radio", { name: /Relax the atoms/ }).click();
     expect(onResolve).toHaveBeenCalledWith(CONFLICT.outcomes[1]);
+  });
+
+  it("puts the clicked outcome in force at once, before the edit comes back", () => {
+    // The edit goes to the draft and the card is redrawn from the answer. Until then the radio shows what was
+    // clicked: a choice that stays put for a round trip reads as a choice that was refused, and it is the failure
+    // Playwright found here. `in_force` is the draft's own word and takes over as soon as it changes.
+    draw({ blocks: [ladderBlock({ conflict: CONFLICT })] });
+    const inForce = screen.getByRole("radio", { name: /Keep every mapped atom/ }) as HTMLInputElement;
+    const other = screen.getByRole("radio", { name: /Relax the atoms/ }) as HTMLInputElement;
+    other.click();
+    expect(other.checked).toBe(true);
+    expect(inForce.checked).toBe(false);
   });
 
   it("is absent when nothing above the block handles a constraint differently", () => {
