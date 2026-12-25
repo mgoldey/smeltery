@@ -72,6 +72,20 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 - SDF and MOL2 paths are opened by Python instead of by RDKit (`smeltery.sdf_io`). RDKit opens a path in C++
   with the platform's narrow-character codec, so on Windows a run computed everything and then failed to save
   its poses when the folder it wrote into had an accent in its name.
+- **Every stage of the funnel records the seconds it took.** `planning.funnel_counts` built each per-stage row from
+  four keys and dropped the time, so `GET /api/runs/{id}/stages` reported `seconds: null` for every row but the
+  measurement although the run had timed them all, and the cut never passed through `_stage`, so no figure for it
+  was recorded anywhere. Each row now carries `seconds`: the stage log's own figure for a logged stage, the plan's
+  tally for electron parity (which writes no stage-log entry), and the cut's own, now that it is timed like
+  everything else. `None` still means the stage was not timed rather than that it took no time: a measurement served
+  from the stage store ran nothing, and a `generate` row's molecules came from an earlier run this one only reads a
+  file from (docs/gui-implementation.md, 11 and 12).
+- `GET /api/runs/{id}/lineage` no longer requires a candidate. The steps it serves, and their seconds, are the
+  run's: the stage log belongs to the run and not to any one molecule, so a screen that wanted the ladder's timings
+  had to name a candidate it had no other use for. With `candidate` absent the answer is the same join without the
+  four fields that belong to a candidate -- its mean, its standard error, how many poses stood behind them and the
+  poses themselves -- and `candidate` is null, which is what tells the two bodies apart. Naming a candidate is
+  answered exactly as before (docs/gui-implementation.md, 13).
 
 
 ### Added

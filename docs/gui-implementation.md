@@ -225,13 +225,17 @@ Owned by **C11 (palette and editor)**:
 
 Not owned by a component above, and each a few lines:
 
-11. Carry `"seconds"` in `planning.funnel_counts`'s per-stage comprehension. It copies four keys and drops the
-    time, so `GET /api/runs/{id}/stages` reports `seconds: null` for every row but the measurement, although
-    `results.stages` carries them all.
-12. Time the `parity` gate and the `cut` stage. Neither passes through `_stage`, so neither is timed anywhere in
-    the record, and any total a screen shows has to say so.
-13. Make `candidate` optional on `GET /api/runs/{id}/lineage`. It is the only route that serves per-stage seconds,
-    and a screen that wants the ladder's timings has to name a candidate it does not otherwise need.
+11. ~~Carry `"seconds"` in `planning.funnel_counts`'s per-stage comprehension.~~ Done: every funnel row carries
+    the time its stage took, so `GET /api/runs/{id}/stages` reports a real number for each. A run recorded before
+    this carries them only in `results.stages`, so a screen still reads both and says which it read.
+12. ~~Time the `parity` gate and the `cut` stage.~~ Half of this was wrong when it was written: parity has passed
+    through `_stage` since the library code moved out of the CLI, and `plan.stage_seconds["parity"]` held its time
+    all along. What was missing was the funnel row, which `funnel_counts` synthesises and gave no time to. The cut
+    half was right, and the cut is now timed by its own `_stage` call. Kept and corrected rather than deleted,
+    because a reader working through this list reads a removed entry as an oversight.
+13. ~~Make `candidate` optional on `GET /api/runs/{id}/lineage`.~~ Done: with no candidate it serves the run's own
+    half, the provenance and the stage log's seconds, without making the caller name a molecule. It is no longer
+    the only route carrying per-stage seconds, but it remains the only one for runs recorded before entry 11.
 14. Record the kind of an explicit `[cut] floor`. `inputs.floor` holds a value and a source, and `cut()` takes a
     bare float, so nothing says whether the number bounds an absolute error or a difference. `smeltery.floor.Floor`
     is the type that would carry it.

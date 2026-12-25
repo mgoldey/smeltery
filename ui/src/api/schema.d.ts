@@ -1126,7 +1126,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Run Lineage */
+        /**
+         * Run Lineage
+         * @description One candidate's paired ΔΔE and what made it, or -- with no `candidate` -- what the run recorded about
+         *     itself and the steps it ran, whose seconds are the run's and not any candidate's.
+         */
         get: operations["run_lineage_api_runs__run_id__lineage_get"];
         put?: never;
         post?: never;
@@ -3637,6 +3641,59 @@ export interface components {
             verdict: components["schemas"]["Verdict"];
             /** Z */
             z: number;
+        };
+        /**
+         * RunLineage
+         * @description What a run recorded about itself: the steps it ran, their seconds, and its own provenance.
+         *
+         *     This is the body `GET /api/runs/{run_id}/lineage` serves when no candidate is named. It is `Lineage` without
+         *     the four fields that belong to a candidate (its mean, its standard error, how many poses stood behind them and
+         *     the poses themselves); everything left is the run's. `candidate` is null and is what tells the two bodies
+         *     apart.
+         */
+        RunLineage: {
+            calcs: components["schemas"]["LineageCalcs"] | null;
+            /**
+             * Candidate
+             * @description always present and always null: this body names no candidate, which is how a reader tells it from Lineage
+             */
+            candidate: null;
+            config: components["schemas"]["LineageConfig"] | null;
+            /** Digest */
+            digest: string;
+            /** Engine */
+            engine: {
+                [key: string]: unknown;
+            };
+            /** @description None for a run whose method has no pocket field */
+            field: components["schemas"]["LineageField"] | null;
+            /**
+             * Missing
+             * @description items above this run did not record (an older run, or no --out)
+             */
+            missing: string[];
+            /**
+             * Paired
+             * @description as in Lineage: False for an excited-state run, whose values are not paired
+             */
+            paired: boolean;
+            /** Parent */
+            parent: string;
+            /**
+             * Quantity
+             * @description what the cut ranked on: dE_int, or an excited-state run's target_offset_nm
+             */
+            quantity: string;
+            /** Smeltery */
+            smeltery: {
+                [key: string]: unknown;
+            } | null;
+            /** Started Utc */
+            started_utc: string | null;
+            /** Steps */
+            steps: components["schemas"]["LineageStep"][];
+            /** Unit */
+            unit: string;
         };
         /**
          * RunReuse
@@ -6982,8 +7039,8 @@ export interface operations {
     };
     run_lineage_api_runs__run_id__lineage_get: {
         parameters: {
-            query: {
-                candidate: string;
+            query?: {
+                candidate?: string | null;
             };
             header?: never;
             path: {
@@ -6999,7 +7056,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Lineage"];
+                    "application/json": components["schemas"]["Lineage"] | components["schemas"]["RunLineage"];
                 };
             };
             /** @description Validation Error */
