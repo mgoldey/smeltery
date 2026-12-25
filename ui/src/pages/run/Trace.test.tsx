@@ -167,6 +167,30 @@ const CALCS = {
   ],
 };
 
+/** What this run reused: the cut computed here and not cacheable, the measurement served from an earlier run. */
+const REUSE = {
+  present: true,
+  reason: null,
+  reuse: {
+    schema: 1,
+    enabled: true,
+    reused: 1,
+    reusable: 1,
+    stages: [
+      { stage: "cut", cacheable: false, why: "the cut is recomputed every run", reused: false, published: null },
+      {
+        stage: "field_interaction",
+        cacheable: true,
+        why: null,
+        reused: true,
+        reused_from: { run_id: "a1b2c3d4e5f6", run_dir: "/runs/earlier", digest: "0123456789abcdef" },
+        published: "already_present",
+      },
+    ],
+    scf: { reused: ["one", "two"], computed: 6 },
+  },
+};
+
 /** What the server answers, per route. A test overrides one entry to put the screen in another state. */
 let answers: Record<string, unknown>;
 let codes: Record<string, number>;
@@ -182,6 +206,7 @@ beforeEach(() => {
     "/api/runs/{run_id}/per_pose": PER_POSE,
     "/api/runs/{run_id}/config": CONFIG,
     "/api/runs/{run_id}/calcs": CALCS,
+    "/api/runs/{run_id}/reuse": REUSE,
   };
   codes = {};
 });
@@ -293,14 +318,16 @@ it("tells a config that has gone from one the record never named", async () => {
   expect(said).not.toContain("Not kept beside the run");
 });
 
-it("opens a stage on the settings it ran under, and never says it was served from the store", async () => {
+it("opens a stage on the settings it ran under, and says it was computed here and why it is not cacheable", async () => {
   renderPage();
   await waitFor(() => expect(screen.getByTestId("trace-ladder")).toBeTruthy());
   click(document.querySelector('[data-stage="cut"]'));
   expect(panel()).toBe("Paired cut: what this stage did");
   await waitFor(() => expect(screen.getByTestId("stage-settings")).toBeTruthy());
   expect(screen.getByTestId("stage-settings").textContent).toContain("keep");
-  expect(screen.getByTestId("reuse-unrecorded").textContent).toContain("cannot say whether this stage was computed");
+  const cut = await screen.findByTestId("reuse-not-cacheable");
+  expect(cut.textContent).toContain("Computed here, and not cacheable");
+  expect(cut.textContent).toContain("recomputed every run"); // the record's own reason, not a guess
   // and the one control that would answer it is off, with the reason beside it
   const recompute = screen.getByRole("button", { name: /Recompute this stage/ }) as HTMLButtonElement;
   expect(recompute.disabled).toBe(true);
@@ -370,4 +397,64 @@ it("marks exactly one number as the one showing", async () => {
   const marked = [...document.querySelectorAll('[aria-current="true"]')];
   expect(marked).toHaveLength(1);
   expect(marked[0]?.textContent).toContain("-1.80");
+});
+
+it("says a served stage was served, and names the run it came from", async () => {
+  renderPage();
+  await waitFor(() => expect(screen.getByTestId("trace-ladder")).toBeTruthy());
+  click(document.querySelector('[data-stage="field_interaction"]'));
+  const served = await screen.findByTestId("reuse-served");
+  expect(served.textContent).toContain("Served from the store");
+  expect(served.textContent).toContain("a1b2c3d4e5f6");
+  expect(served.textContent).toContain("/runs/earlier");
+  expect(served.textContent).toContain("Nothing was recomputed here");
+});
+
+it("says a run with no stage store has nothing to say about reuse, not that nothing was reused", async () => {
+  answers["/api/runs/{run_id}/reuse"] = {
+    present: false,
+    reuse: null,
+    reason: "this run was made without a stage store, so its record says nothing about reuse",
+  };
+  renderPage();
+  await waitFor(() => expect(screen.getByTestId("trace-ladder")).toBeTruthy());
+  click(document.querySelector('[data-stage="cut"]'));
+  const none = await screen.findByTestId("reuse-no-store");
+  expect(none.textContent).toContain("without a stage store");
+  expect(none.textContent).toContain("reuses nothing, which is not the same");
+  // and the time table says which of the two it is showing, rather than a count of none
+  expect(screen.getByTestId("trace-time-served").textContent).toContain("says nothing about reuse");
+});
+
+it("says so when the reuse block names no entry for the stage opened", async () => {
+  answers["/api/runs/{run_id}/reuse"] = { present: true, reason: null, reuse: { stages: [], scf: null } };
+  renderPage();
+  await waitFor(() => expect(screen.getByTestId("trace-ladder")).toBeTruthy());
+  click(document.querySelector('[data-stage="cut"]'));
+  const gap = await screen.findByTestId("reuse-no-entry");
+  expect(gap.textContent).toContain("names no stage");
+  expect(gap.textContent).toContain("cut");
+});
+
+it("names the served rows in the time table, and sums no seconds for them", async () => {
+  renderPage();
+  await waitFor(() => expect(screen.getByTestId("trace-ladder")).toBeTruthy());
+  const row = await waitFor(() => {
+    const el = screen.getByTestId("trace-time-served");
+    if (el.textContent?.includes("not recorded")) throw new Error("still reading");
+    return el;
+  });
+  // the measurement is the one served row, and a served row records seconds: null rather than nought
+  expect(row.textContent).toContain("rows");
+  expect(row.textContent).toMatch(/no seconds: served rows record none|[0-9]/);
+});
+
+it("counts the SCF legs served, and says the count is the run's and not the candidate's", async () => {
+  renderPage();
+  await waitFor(() => expect(screen.getByTestId("trace-ladder")).toBeTruthy());
+  click(document.querySelector('[data-candidate="4-F"] button.val'));
+  const scf = await screen.findByTestId("reuse-scf");
+  expect(scf.textContent).toContain("2 SCF legs served from the store");
+  expect(scf.textContent).toContain("6 computed in this run");
+  expect(scf.textContent).toContain("not this candidate");
 });

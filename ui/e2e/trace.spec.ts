@@ -107,10 +107,12 @@ test("a stage opens what it took and gave, and no row claims it was served from 
 
   await page.locator(`[data-stage="${measure.stage}"]`).click();
   await expect(page.getByTestId("trace-panel-title")).toHaveText(`${measure.label}: what this stage did`);
-  await expect(page.getByTestId("reuse-unrecorded")).toContainText("cannot say whether this stage was computed");
+  // the fixture runs were made without a stage store, so the honest answer is that their records say nothing about
+  // reuse, which this screen distinguishes from a run that was offered one and found nothing in it
+  await expect(page.getByTestId("reuse-no-store")).toContainText("without a stage store");
   await expect(page.getByRole("button", { name: /Recompute this stage/ })).toBeDisabled();
 
-  // every row says the same thing about the store, because the record's reuse block has no route at all
+  // and every row says so too, rather than one row claiming more than the record holds
   for (const s of ladder.stages) {
     await expect(page.locator(`[data-stage="${s.stage}"]`)).toContainText(
       "Computed here or served from the store: not recorded",

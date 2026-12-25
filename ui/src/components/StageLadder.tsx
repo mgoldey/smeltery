@@ -36,21 +36,37 @@ export function secondsByStage(
   return out;
 }
 
-/** Where a stage's numbers came from: computed in this run, or served from the stage store. Not a question this
- * app can answer about any run -- see `REUSE_UNRECORDED`. One word for one thing, so the cell says "not recorded"
- * rather than "unknown", which would read as a failed read. */
-const REUSE_CELL = "Computed here or served from the store: not recorded";
+/**
+ * Where a stage's numbers came from, in the row's own words.
+ *
+ * `served` is the set `GET /api/runs/{id}/reuse` reports as served, and undefined for a run whose record says
+ * nothing about reuse, which is not a question this app can answer and is said as "not recorded" rather than
+ * "unknown": unknown would read as a failed read. With the set in hand a row says which it was, so the row and the
+ * panel under it cannot disagree.
+ */
+function reuseCell(
+  stage: string,
+  served: ReadonlySet<string> | undefined,
+): string {
+  if (served === undefined)
+    return "Computed here or served from the store: not recorded";
+  return served.has(stage)
+    ? "Served from the stage store"
+    : "Computed in this run";
+}
 
 export function StageLadder({
   stages,
   seconds,
   selected,
   onPick,
+  served,
 }: {
   stages: readonly Stage[];
   seconds: Map<string, number>;
   selected: string | null;
   onPick: (stage: string, el: HTMLElement) => void;
+  served?: ReadonlySet<string>;
 }) {
   return (
     <ol className="ladder" data-testid="trace-ladder">
@@ -86,7 +102,7 @@ export function StageLadder({
                 <b>
                   {t === undefined ? "Seconds not recorded" : secondsWords(t)}
                 </b>
-                {REUSE_CELL}
+                {reuseCell(s.stage, served)}
               </span>
             </button>
           </li>
@@ -97,19 +113,45 @@ export function StageLadder({
 }
 
 /**
+ * The seconds the served rows carry, as words.
+ *
+ * A stage served from the store is recorded with `seconds: null`, so the honest sum is usually none: the work was
+ * not done in this run and there is nothing to add up. Where a served row does carry seconds, they are summed and
+ * shown, because the record said so and this table reports the record.
+ */
+function servedSum(
+  stages: readonly Stage[],
+  seconds: Map<string, number>,
+  served: ReadonlySet<string>,
+): string {
+  const rows = stages.filter((s) => served.has(s.stage));
+  if (!rows.length) return "none served";
+  const timed = rows.filter((s) => seconds.has(s.stage));
+  if (!timed.length) return "no seconds: served rows record none";
+  return secondsWords(
+    timed.reduce((t, s) => t + (seconds.get(s.stage) ?? 0), 0),
+  );
+}
+
+/**
  * What the run's recorded seconds add up to, and what is left out of that sum.
  *
  * Deliberately not one total. A row with no seconds is three different facts -- a stage that is never timed, a
  * stage the record holds no log entry for, and a stage served from the store (recorded with `seconds: null` rather
- * than nought) -- and a single figure would quietly fold all three into the run's wall time. The served row says
- * "not recorded" rather than "none", because no route serves `results.reuse` and nothing here can tell.
+ * than nought) -- and a single figure would quietly fold all three into the run's wall time.
+ *
+ * `served` names the stages `GET /api/runs/{id}/reuse` reports as served, and is undefined for a run whose record
+ * says nothing about reuse (it was offered no store, or the read failed). Undefined and empty are different facts
+ * and the row says which: not recorded, against none served.
  */
 export function LadderTime({
   stages,
   seconds,
+  served,
 }: {
   stages: readonly Stage[];
   seconds: Map<string, number>;
+  served?: ReadonlySet<string>;
 }) {
   const numbered = new Map(stages.map((s, i) => [s.stage, i + 1]));
   const timed = stages.filter((s) => seconds.has(s.stage));
@@ -140,9 +182,15 @@ export function LadderTime({
         </tr>
         <tr data-testid="trace-time-served">
           <td>Served from the store</td>
-          <td>not recorded</td>
+          <td>
+            {served === undefined
+              ? "not recorded"
+              : rows(stages.filter((s) => served.has(s.stage)))}
+          </td>
           <td className="num">
-            not recorded: no route serves this run&apos;s reuse block
+            {served === undefined
+              ? "not recorded: this run's record says nothing about reuse"
+              : servedSum(stages, seconds, served)}
           </td>
         </tr>
         <tr>

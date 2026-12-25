@@ -188,8 +188,11 @@ than the record behind it: every one of these is a sentence a reader would other
 Owned by **C7 (computation identity)**:
 
 1. ~~`GET /api/runs/{id}/reuse`, serving the record's `results.reuse` block unchanged, its `scf` sub-block
-   included.~~ Done: the route serves the block as the record holds it, and answers `present: false` with a reason
-   for a run made without a store, because being offered no store and reusing nothing are different facts.
+   included.~~ Done, and read: the route serves the block as the record holds it, answering `present: false` with a
+   reason for a run made without a store, and the Trace tab's provenance panel now says per stage whether it was
+   computed here, served and from which run, not cacheable and why, or absent from the block. The time table names
+   the served rows. Being offered no store, finding nothing in one, and the record naming no entry are three facts
+   and the screen says which.
 2. ~~Write `results.reuse` on the Temporal path.~~ Done: `RunInput` carries the store, the plan activity opens it,
    and the record carries the block. The store survives the stage checkpoints, which is what lets the measurement
    see it. Per-SCF reuse is still not wired on that path: its legs run in their own activities, so a second
