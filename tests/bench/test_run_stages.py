@@ -26,6 +26,9 @@ def test_the_ladder_is_the_funnel_in_execution_order():
         "poses",
         "pocket",
         "parity",
+        # G10 runs by default, so a record measured since it landed carries it. docking's was re-measured when
+        # its parent changed to butanol, and the pre-G10 record it replaced had no field_clash stage.
+        "field_clash",
         "posebusters",
         "forcefield",
         "field_interaction",

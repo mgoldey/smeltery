@@ -364,8 +364,11 @@ def test_a_hook_must_implement_its_slot_protocol():
 PDB2PQR_AT_7389ABA = "pdb2pqr 3.8.0"
 DIGESTS_AT_7389ABA = {
     "examples/mwe_benzoic.toml": "b9410836401bc6f5115c25dabab676445e88ed1e54d478b402d7024e6f4fdf91",
-    "examples/mwe_docking.toml": "1a841ad89f2e0f2e7abb495aa0126e562209abea7013596f58d89856a7c891c6",
-    "examples/mwe_structure.toml": "bc3482ef4170810fced726a207ac434bcec15b2f59e886d922600719bf7642b2",
+    # docking and structure, and their examples/ twins, were re-measured when their parent changed from ethanol
+    # to butanol: with the smaller alcohol as parent, the analogues' extra atoms were embedded blind to the pocket
+    # and the G10 field-clash gate refused the run, so the configs no longer planned as written.
+    "examples/mwe_docking.toml": "3e90824e5a07c6101ad4c023d7b715c43d4254f30534b512e058d0219dc38d12",
+    "examples/mwe_structure.toml": "5e747450db0a112e1c3618eaa2f93f1701e5387ceff01f0691dde7a5a338d3c8",
     # Added after 7389aba, pinned as their committed runs record them. benzoic-funnel's plan includes a Vina
     # search, as docking/ and structure/ do, so it is skipped by `_needs` wherever the docking extra, posebusters
     # or the recorded pdb2pqr30 is absent.
@@ -373,7 +376,7 @@ DIGESTS_AT_7389ABA = {
         "99637d86f32f553e5a2b3bdf5e096f94615a4cd61299caa3a783bd8b2e684b63"
     ),
     "src/smeltery/prebuilt/benzoic-funnel/pipeline.toml": (
-        "c731f81cb92c4af99694b07593e42d8794035c458925771141463aebfafd8c2d"
+        "1be14d5ee41baa6c421474ea0a0554e7af291bcced0f9b1bb40f20b7e9180845"
     ),
     "src/smeltery/prebuilt/benzoic-pbe/pipeline.toml": (
         "d4f8fb6b254bae6abf1f883f40aa062644c5fee0fe58ae0fd7361324c455026e"
@@ -381,8 +384,10 @@ DIGESTS_AT_7389ABA = {
     "src/smeltery/prebuilt/benzoic-rhf/pipeline.toml": (
         "b9410836401bc6f5115c25dabab676445e88ed1e54d478b402d7024e6f4fdf91"
     ),
-    "src/smeltery/prebuilt/docking/pipeline.toml": "1a841ad89f2e0f2e7abb495aa0126e562209abea7013596f58d89856a7c891c6",
-    "src/smeltery/prebuilt/structure/pipeline.toml": "bc3482ef4170810fced726a207ac434bcec15b2f59e886d922600719bf7642b2",
+    "src/smeltery/prebuilt/docking/pipeline.toml": ("3e90824e5a07c6101ad4c023d7b715c43d4254f30534b512e058d0219dc38d12"),
+    "src/smeltery/prebuilt/structure/pipeline.toml": (
+        "5e747450db0a112e1c3618eaa2f93f1701e5387ceff01f0691dde7a5a338d3c8"
+    ),
     # this config changed after 7389aba (its file did, not the registry): 67618b4d... at 7389aba, then the controller
     # added [bound_pose], the remedy ladder and [charge_sensitivity] to the file
     "src/smeltery/prebuilt/danuglipron-halogen/pipeline.toml": (
@@ -440,6 +445,11 @@ def _needs(text: str) -> str | None:
             return f"digests were recorded with {PDB2PQR_AT_7389ABA}; the pdb2pqr30 found here is {found}"
     if "posebusters = true" in text and importlib.util.find_spec("posebusters") is None:
         return "needs the posebusters extra"
+    # Matched per uncommented line, not as a substring: benzoic-2tier carries `# xtb = true` as a comment showing
+    # how to add the tier, and that example must keep planning on a plain install.
+    if any(line.split("#", 1)[0].strip() == "xtb = true" for line in text.splitlines()):
+        if shutil.which("xtb", path=str(VENV_BIN) + os.pathsep + os.environ.get("PATH", "")) is None:
+            return "needs the xtb binary on PATH"
     return None
 
 
@@ -550,7 +560,7 @@ def test_the_digest_is_the_reference_digest_on_the_machine_that_recorded_it(conf
     here = {"inputs": plan.inputs, "tiers": plan.tiers}
     exact = plan_differences_exact(here, {k: ref[k] for k in ("inputs", "tiers")})
     if exact:
-        pytest.skip(f"this machine's conformer differs from the reference ({exact[0]}), so the digest cannot match")
+        pytest.skip(f"this machine's plan differs from the reference ({exact[0]}), so the digest cannot match")
     digest = RunRecord(plan.cfg["campaign"], plan.inputs, plan.tiers, {}).input_digest
     assert digest == DIGESTS_AT_7389ABA[config]
 

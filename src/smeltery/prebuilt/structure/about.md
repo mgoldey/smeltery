@@ -1,3 +1,3 @@
-The structure-first path: a PDB structure is prepared for Vina, the pocket field is cut around a stated centre, then the docking pipeline ranks ethanol, propanol and butanol.
+The structure-first path: a PDB structure is prepared for Vina, the pocket field is cut around a stated centre, then the docking pipeline ranks butanol, propanol and ethanol. Butanol is the parent for the same reason as in docking: an analogue's atoms outside the shared core are embedded blind to the pocket, so the largest candidate is the one to dock.
 Re-running needs the docking and posebusters extras and pdb2pqr30 on PATH.
-Does not resolve, with byte-identical numbers to docking: butanol -0.19 ± 1.09 and propanol +1.08 ± 1.33 from the same three poses. The lesson here is the prep stage, not the result — a raw PDB in, a Vina receptor and a cut pocket field out.
+Does not resolve, with byte-identical numbers to docking: ethanol +0.20 +/- 0.13 and propanol +0.02 +/- 0.07 from the same three poses. The lesson here is the prep stage, not the result -- a raw PDB in, a Vina receptor and a cut pocket field out.

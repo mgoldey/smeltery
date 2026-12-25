@@ -115,12 +115,40 @@ def test_each_prebuilt_run_is_its_configs_run(name):
     try:
         here = _plan_inputs(folder)  # planned once: for danuglipron-halogen this is the expensive part
     except StageError as e:
-        if getattr(e, "stage", None) != "field_clash":
-            raise
-        # G10 postdates the committed record. Its poses really do sit inside the pocket's charge sites, so the
-        # config no longer plans as written; the record has to be re-measured (scripts/build_prebuilt.py), not
-        # compared. Skipping says so; it does not hide it.
-        pytest.skip(f"{name}'s committed run predates G10 and its poses fail it: {str(e)[:160]}")
+        # A shipped example must PLAN AS WRITTEN. This used to skip when the stage was `field_clash`, because
+        # G10 postdated the docking and structure records and their poses failed it; the skip was honest about
+        # that but it meant the suite went green while two of the six examples could not be run at all, and the
+        # only job with the docking extra runs tests/test_docking_*.py, so nothing else noticed either.
+        #
+        # Both were repaired by docking the LARGEST candidate (`parent = "butanol"`). `PairedPoses` copies the
+        # parent's pose onto each analogue's shared core and embeds the rest in vacuum, blind to the pocket, so
+        # a parent smaller than its analogues puts their extra atoms inside the protein: with ethanol as parent
+        # butanol reached 0.16 A of a charge. With the largest as parent every analogue is a truncation and
+        # nothing is placed blind.
+        #
+        # danuglipron-halogen is the one example still exempt, and only because its RECORD cannot be rebuilt
+        # here: its analogues are methyl and halogen substitutions of a real ligand, so the parent cannot be the
+        # largest, and the remedy that does work is `[pocket_relax]`. MEASURED on the full candidate set: its
+        # defaults (wall 1.75 A, k 100) clear the gate in 12 s against 7 s, all 48 relaxations converge, and the
+        # strain lands on the four poses that were actually inside the pocket (worst +11.1 kcal/mol). `xtb = true`
+        # moves the closest approach by at most 0.03 A for 11x the time, and `relax_unmapped = false` alone is far
+        # worse (0.26 A). But `[pocket_relax]` is hashed into the plan, so adopting it means re-measuring the
+        # campaign's record, which `scripts/build_prebuilt.py` does not cover and which is a real DFT run, not a
+        # plan. Until that is done this example keeps its skip, named here rather than applied to the whole suite.
+        if name == "danuglipron-halogen" and getattr(e, "stage", None) == "field_clash":
+            pytest.skip(
+                "danuglipron-halogen's substituent atoms are embedded blind to the pocket, as docking's and "
+                f"structure's were; [pocket_relax] clears it but rebuilding this campaign's record is a real run: {e}"
+            )
+        # So a `field_clash` failure here is a real regression now, not a known gap. If this fires, check first
+        # whether the config's parent is still its largest candidate.
+        raise AssertionError(
+            f"{name} no longer plans as written: stage {getattr(e, 'stage', None)!r} refused it.\n"
+            f"  {e}\n"
+            "  A shipped example has to plan from its own folder. If the stage is 'field_clash', the usual "
+            "cause is a parent smaller than its analogues, whose extra atoms are embedded blind to the pocket; "
+            "re-measure the record with scripts/build_prebuilt.py once the config plans again."
+        ) from e
     calibrated = "calibration" in here
     if calibrated:  # the floor is measured by the run (its reference dyes), so the plan cannot know its value
         assert here["floor"]["source"] == record["inputs"]["floor"]["source"]
