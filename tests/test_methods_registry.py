@@ -469,11 +469,15 @@ GEOMETRY_TOL_ANG = 1e-9
 
 
 def plan_differences_exact(got, want) -> list[str]:
-    """`plan_differences` with no tolerance: every float must be bit-identical to the reference."""
-    return plan_differences(got, want, tol=0.0)
+    """`plan_differences` with nothing allowed to differ: every float bit-identical, every path the recorded one.
+
+    The digest hashes the xtb binary's absolute path, so a run under another $HOME cannot reproduce the pinned
+    digest even though the plan means the same thing. That is a reason for the digest test to skip, which is why
+    `any_prefix` is off here and on where the question is whether the plan changed."""
+    return plan_differences(got, want, tol=0.0, any_prefix=False)
 
 
-def plan_differences(got, want, path: str = "", tol: float | None = None) -> list[str]:
+def plan_differences(got, want, path: str = "", tol: float | None = None, any_prefix: bool = True) -> list[str]:
     """Every way `got` differs from the reference `want`: floats within `tol`, everything else exact.
 
     The digest cannot do this. It is a SHA-256 over full-precision floats, so a last-decimal difference in the
@@ -498,7 +502,7 @@ def plan_differences(got, want, path: str = "", tol: float | None = None) -> lis
             elif key not in want:
                 out.append(f"{path}.{key}: {got[key]!r}, not in the reference")
             else:
-                out += plan_differences(got[key], want[key], f"{path}.{key}", tol)
+                out += plan_differences(got[key], want[key], f"{path}.{key}", tol, any_prefix)
         return out
     if isinstance(want, (list, tuple)):
         if not isinstance(got, (list, tuple)):
@@ -507,9 +511,9 @@ def plan_differences(got, want, path: str = "", tol: float | None = None) -> lis
             return [f"{path or '<root>'}: {len(got)} entries, reference has {len(want)}"]
         out = []
         for i, (g, w) in enumerate(zip(got, want)):
-            out += plan_differences(g, w, f"{path}[{i}]", tol)
+            out += plan_differences(g, w, f"{path}[{i}]", tol, any_prefix)
         return out
-    if path.endswith(".xtb_path") and isinstance(got, str) and isinstance(want, str):
+    if any_prefix and path.endswith(".xtb_path") and isinstance(got, str) and isinstance(want, str):
         # The same binary under another prefix is not a changed plan: $HOME differs between the machine that
         # recorded the reference and CI, so the absolute path does too. `xtb_version`, hashed beside it, is what
         # says which engine this is, and that is still compared exactly. A missing binary never reaches here:
@@ -566,7 +570,7 @@ def test_the_digest_is_the_reference_digest_on_the_machine_that_recorded_it(conf
     here = {"inputs": plan.inputs, "tiers": plan.tiers}
     exact = plan_differences_exact(here, {k: ref[k] for k in ("inputs", "tiers")})
     if exact:
-        pytest.skip(f"this machine's conformer differs from the reference ({exact[0]}), so the digest cannot match")
+        pytest.skip(f"this machine's plan differs from the reference ({exact[0]}), so the digest cannot match")
     digest = RunRecord(plan.cfg["campaign"], plan.inputs, plan.tiers, {}).input_digest
     assert digest == DIGESTS_AT_7389ABA[config]
 
