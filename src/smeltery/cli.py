@@ -502,7 +502,7 @@ def _run_excited(cfg: dict, args, explicit_out: bool, config_info: dict | None) 
     if config_info is not None:  # a run into an explicit OUT logs its stages there, as every smeltery run does
         from .reuse import RunStages, store_for
 
-        stages = RunStages(args.out, store_for(args.stage_cache))
+        stages = RunStages(args.out, store_for(args.stage_cache), recompute=args.recompute or ())
         stages.run_id = plan.input_digest[:12]
         if stages.why_not:
             print(f"stage reuse off: {stages.why_not}")
@@ -661,6 +661,15 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="a stage store (smeltery.reuse): reuse the stages an identical earlier run completed, store this run's; "
         "with --out only (env SMELTERY_STAGE_CACHE)",
+    )
+    run.add_argument(
+        "--recompute",
+        dest="recompute",
+        action="append",
+        metavar="STAGE",
+        default=None,
+        help="run this stage rather than serve it from --stage-cache, and compare: the stored entry is kept, so a "
+        "cached number can be verified against a fresh one. Repeatable; without --stage-cache it changes nothing",
     )
     run.add_argument(
         "--require-engine",
@@ -831,6 +840,7 @@ def main(argv: list[str] | None = None) -> int:
                 arm=args.arm,  # the workflow's record stage writes them into the core record at its first write
                 ext=extra_ext,
                 stage_cache=args.stage_cache,  # the plan activity builds its RunStages with this store
+                recompute=tuple(args.recompute or ()),  # and honours the bypass there too, not only here
                 from_pipeline=args.from_pipeline,  # the finalize writes results.lineage from these two
                 from_run=args.from_run,
                 forked_at=args.forked_at,
@@ -942,7 +952,7 @@ def main(argv: list[str] | None = None) -> int:
 
             checkpoint = _open_checkpoint(plan, args.out, config_info["sha256"], args.force)
             # every completed stage is logged in OUT; with a stage store, reused or stored (smeltery.reuse)
-            stages = RunStages(args.out, store_for(args.stage_cache))
+            stages = RunStages(args.out, store_for(args.stage_cache), recompute=args.recompute or ())
             if stages.why_not:
                 print(f"stage reuse off: {stages.why_not}")
         # with a stage store, every SCF leg is also reused one by one when an identical one was computed before, by

@@ -1,0 +1,18 @@
+{
+  "funnel": {
+    "candidates_in": 13,
+    "candidates_out": 13,
+    "kind": "gate",
+    "stage": "field_clash"
+  },
+  "log": [
+    {
+      "candidates_in": 13,
+      "candidates_out": 13,
+      "kind": "gate",
+      "seconds": 1.0891241490026005,
+      "stage": "field_clash",
+      "summary": "field clash (>= 1 A): all 4 pose(s) clear"
+    }
+  ]
+}
