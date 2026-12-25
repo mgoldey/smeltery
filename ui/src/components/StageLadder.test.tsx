@@ -127,8 +127,54 @@ describe("how long it took", () => {
     expect(table).toContain("not in the total below");
   });
 
-  it("says nothing about what was served from the store, because no route serves it", () => {
+  it("says nothing about what was served when the record says nothing about reuse", () => {
     render(<LadderTime stages={stages} seconds={new Map()} />);
-    expect(screen.getByTestId("trace-time-served").textContent).toContain("not recorded");
+    const said = screen.getByTestId("trace-time-served").textContent ?? "";
+    expect(said).toContain("not recorded");
+    expect(said).toContain("says nothing about reuse");
+    expect(said).not.toContain("none served"); // not recorded and none served are different facts
+  });
+
+  it("names the served rows when the record names them, and sums the seconds they carry", () => {
+    render(<LadderTime stages={stages} seconds={new Map()} served={new Set([stages[1]!.stage])} />);
+    const said = screen.getByTestId("trace-time-served").textContent ?? "";
+    expect(said).toContain("rows 2");
+    // a served row is recorded with seconds: null rather than nought, so the honest sum is none
+    expect(said).toContain("no seconds: served rows record none");
+  });
+
+  it("says none served for a run that was offered a store and found nothing in it", () => {
+    render(<LadderTime stages={stages} seconds={new Map()} served={new Set()} />);
+    expect(screen.getByTestId("trace-time-served").textContent).toContain("none served");
+  });
+
+  it("sums the seconds of a served row that carries some", () => {
+    const seconds = new Map([[stages[1]!.stage, 42]]);
+    render(<LadderTime stages={stages} seconds={seconds} served={new Set([stages[1]!.stage])} />);
+    // the record said so, and this table reports the record rather than ruling that a served row took no time
+    expect(screen.getByTestId("trace-time-served").textContent).toContain("42");
+  });
+
+  it("has each row say which it was, so the row and the panel under it cannot disagree", () => {
+    const { rerender } = render(
+      <StageLadder stages={stages} seconds={new Map()} selected={null} onPick={() => {}} />,
+    );
+    // with no set, the row says not recorded rather than unknown, which would read as a failed read
+    expect(screen.getByTestId("trace-ladder").textContent).toContain(
+      "Computed here or served from the store: not recorded",
+    );
+
+    rerender(
+      <StageLadder
+        stages={stages}
+        seconds={new Map()}
+        selected={null}
+        onPick={() => {}}
+        served={new Set([stages[1]!.stage])}
+      />,
+    );
+    const rows = document.querySelectorAll("button.stage");
+    expect(rows[1]!.textContent).toContain("Served from the stage store");
+    expect(rows[0]!.textContent).toContain("Computed in this run");
   });
 });

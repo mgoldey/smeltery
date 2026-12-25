@@ -1,7 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import type { Schemas } from "../api/client";
-import { ddeQuery, lineageQuery, perPoseQuery, resolvedQuery, runConfigQuery, stagesQuery } from "../api/queries";
+import {
+  ddeQuery,
+  lineageQuery,
+  perPoseQuery,
+  resolvedQuery,
+  reuseQuery,
+  runConfigQuery,
+  stagesQuery,
+} from "../api/queries";
 import { ScfLog } from "./ScfLog";
 import { pairsOf, secondsWords, type Measured } from "./pairTests";
 import type { Stage } from "./StageLadder";
@@ -40,32 +48,126 @@ export function headingFor(sel: Selection, stages: readonly Stage[] | undefined)
 }
 
 /**
- * Why no row on this screen says whether a stage was computed here or served from the stage store.
+ * Whether a stage was computed in this run or served from the stage store, which is the question this ladder
+ * exists to answer.
  *
- * The record does carry it. `results.reuse` (schema `smeltery.reuse/1`) holds, per stage, its key, its upstream and
- * output digests, `cacheable`, `why`, `reused` and `reused_from`, and beside those an `scf` block (schema
- * `smeltery.scf-reuse/1`) counting the SCF legs computed, stored and reused. Bench serves no route for any of it,
- * so the one question this ladder exists to answer cannot be asked of the API at all.
+ * Read at `GET /api/runs/{id}/reuse`, which serves the record's `results.reuse` block unchanged. Four answers, and
+ * they are four different facts rather than degrees of one: the run was offered no store, so its record says
+ * nothing; the stage is not cacheable, and `why` says what about it is not; it was computed here, with `published`
+ * saying whether it was stored for a later run; or it was served, with the run it came from. A stage the block has
+ * no entry for is the fifth, and says so rather than being drawn as computed.
  */
-const REUSE_UNRECORDED = (
-  <div className="unrecorded" data-testid="reuse-unrecorded">
-    <p>
-      <strong>Not readable here.</strong> This app cannot say whether this stage was computed in this run or served
-      from the stage store.
+function Reuse({ runId, stage }: { runId: string; stage: string }) {
+  const reuse = useQuery(reuseQuery(runId));
+  if (reuse.isPending) return <p className="empty-state">Reading what this run reused…</p>;
+  if (reuse.isError)
+    return (
+      <p className="empty-state" data-testid="reuse-unreadable">
+        What this run reused could not be read: {reuse.error.message}.
+      </p>
+    );
+  const body = reuse.data;
+  if (!body.present)
+    return (
+      <p className="unrecorded" data-testid="reuse-no-store">
+        <strong>No store.</strong> {body.reason ?? "This run's record says nothing about reuse."} A run offered no
+        store reuses nothing, which is not the same as a run that was offered one and found nothing in it.
+      </p>
+    );
+  const entry = (body.reuse?.stages as ReuseEntry[] | undefined)?.find((e) => e.stage === stage);
+  if (!entry)
+    return (
+      <p className="unrecorded" data-testid="reuse-no-entry">
+        <strong>No entry.</strong> This run&apos;s reuse block names no stage <span className="mono">{stage}</span>,
+        so nothing here says whether it was computed or served.
+      </p>
+    );
+  if (entry.cacheable === false)
+    return (
+      <p data-testid="reuse-not-cacheable">
+        <strong>Computed here, and not cacheable.</strong>{" "}
+        {entry.why ?? "the record gives no reason, which is itself worth knowing"}.
+      </p>
+    );
+  if (!entry.reused)
+    return (
+      <p data-testid="reuse-computed">
+        <strong>Computed in this run.</strong> {publishedWords(entry.published)}
+      </p>
+    );
+  const from = entry.reused_from ?? {};
+  const digest = String(from.digest ?? entry.output_digest ?? "unrecorded").slice(0, 12);
+  return (
+    <p data-testid="reuse-served">
+      <strong>Served from the store.</strong> Computed by run{" "}
+      <span className="mono">{String(from.run_id ?? "unnamed")}</span>
+      {from.run_dir ? (
+        <>
+          {" "}
+          in <span className="mono">{String(from.run_dir)}</span>
+        </>
+      ) : null}
+      , stage digest <span className="mono">{digest}</span>. Nothing was recomputed here.
     </p>
-    <p className="lede">
-      The record carries the answer: <span className="mono">results.reuse</span> (schema{" "}
-      <span className="mono">smeltery.reuse/1</span>) holds, per stage, its key, its upstream and output digests,{" "}
-      <span className="mono">cacheable</span>, <span className="mono">why</span>, <span className="mono">reused</span>{" "}
-      and <span className="mono">reused_from</span>, and beside those an <span className="mono">scf</span> block
-      counting the SCF legs computed, stored and reused. No route serves it. It needs one —{" "}
-      <span className="route">GET /api/runs/{"{id}"}/reuse</span>, the block passed through unchanged.{" "}
-      <span className="mono">GET /api/runs/{"{id}"}/stages</span> is not that route and should not become it: its own
-      docstring disclaims the reuse bookkeeping and it answers a different question. The stage may well have been
-      served; this screen will not guess.
+  );
+}
+
+/** One stage's entry in `results.reuse`, as the record writes it. */
+type ReuseEntry = {
+  stage: string;
+  cacheable?: boolean | null;
+  why?: string | null;
+  reused?: boolean | null;
+  reused_from?: Record<string, unknown> | null;
+  output_digest?: string | null;
+  published?: string | null;
+};
+
+/** What `published` says became of the write, in a reader's words. */
+function publishedWords(published: string | null | undefined): string {
+  if (published === "written") return "Stored for a later run.";
+  if (published === "already_present") return "Another run had already stored this stage, and that entry stands.";
+  if (typeof published === "string" && published.startsWith("failed"))
+    return `It could not be stored for a later run: ${published.slice("failed: ".length)}.`;
+  return "The record does not say whether it was stored for a later run.";
+}
+
+/** What this candidate's SCF legs cost, and how many came from the store. */
+function ReuseScf({ runId }: { runId: string }) {
+  const reuse = useQuery(reuseQuery(runId));
+  if (reuse.isPending) return <p className="empty-state">Reading what this run reused…</p>;
+  if (reuse.isError)
+    return (
+      <p className="empty-state" data-testid="reuse-unreadable">
+        What this run reused could not be read: {reuse.error.message}.
+      </p>
+    );
+  const body = reuse.data;
+  if (!body.present)
+    return (
+      <p className="unrecorded" data-testid="reuse-no-store">
+        <strong>No store.</strong> {body.reason ?? "This run's record says nothing about reuse."}
+      </p>
+    );
+  const scf = body.reuse?.scf as { reused?: unknown[]; computed?: number } | undefined;
+  if (!scf)
+    return (
+      <p className="unrecorded" data-testid="reuse-no-scf">
+        <strong>Not per leg.</strong> This run&apos;s reuse block counts stages but no SCF legs, so whether an
+        individual leg was served is not something its record says.
+      </p>
+    );
+  const served = Array.isArray(scf.reused) ? scf.reused.length : 0;
+  return (
+    <p data-testid="reuse-scf">
+      <strong>
+        {served} SCF {served === 1 ? "leg" : "legs"} served from the store
+      </strong>{" "}
+      and {scf.computed ?? 0} computed in this run. The count is the whole run&apos;s, not this candidate&apos;s: the
+      record keys legs by their own identity, which does not name a candidate.
     </p>
-  </div>
-);
+  );
+}
 
 /** Why the recompute control is off, in the one sentence a reader needs and the detail behind it. */
 const RECOMPUTE_WHY = "no-recompute-why";
@@ -196,7 +298,7 @@ function StageBody({ runId, stage }: { runId: string; stage: string }) {
       <h3>Settings it ran under</h3>
       <Settings settings={s.settings} from={s.settings_from} />
       <h3>Computed here or served from the store</h3>
-      {REUSE_UNRECORDED}
+      <Reuse runId={runId} stage={stage} />
       <Recompute />
     </>
   );
@@ -404,7 +506,7 @@ function CandidateBody({
       )}
 
       <h3>Computed here or served from the store</h3>
-      {REUSE_UNRECORDED}
+      <ReuseScf runId={runId} />
       <Recompute />
       {l.missing.length ? (
         <p className="lede" data-testid="lineage-missing">

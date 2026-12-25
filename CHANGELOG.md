@@ -60,6 +60,14 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   one, because coming from no pipeline and having an unnameable one are different facts. The block is excluded
   from `reuse.visible_digest`, so forking a run does not invalidate its parent's analyses, and it carries no time
   for the same reason: a wall clock in `results` would give two identical runs two keys.
+- **The stage ladder says whether a stage was computed or served.** The route existed and nothing read it, so the
+  panel under every stage still told the reader that this app could not say, and the time table's served row read
+  "not recorded: no route serves this run's reuse block". Both read `GET /api/runs/{id}/reuse` now. A stage answers
+  computed here, with whether it was stored for a later run; served, with the run and directory it came from; not
+  cacheable, with the record's own reason; or absent from the block, which is said rather than drawn as computed. A
+  candidate answers with the SCF legs served against those computed, and says the count is the run's rather than
+  that candidate's, because the record keys legs by their own identity and a leg's identity names no candidate. A
+  run offered no store says so, which is a different fact from a run that was offered one and found nothing.
 - **The core record says where a run came from, and counts its parent as an input.** `results.lineage` has no slot
   in the core schema, so it goes to `ext.smeltery.lineage` whole, as the stage reuse block does, and the parent run
   is added to `data[]` with role `input`: a reader walking that list for what a run consumed now finds the parent

@@ -5,6 +5,7 @@ import {
   ddeQuery,
   lineageQuery,
   resolvedQuery,
+  reuseQuery,
   stagesQuery,
   verdictQuery,
 } from "../../api/queries";
@@ -40,10 +41,11 @@ import { useRunId } from "./RunLayout";
  * is here as the way in to the poses and the SCFs, and the parent, the candidates and the cut's own terms stay on
  * Summary, which is linked from the top of this page rather than repeated on it.
  *
- * Three things this screen states that the record does not carry are marked as such wherever they appear, because
- * a screen cannot be more honest than the record behind it: whether a stage was computed here or served from the
- * store (`results.reuse` is written and no route serves it), the seconds of every row but the measurement (read
- * from `/lineage`, since `/stages` reports them null), and any way to recompute one stage and compare.
+ * What this screen cannot state is marked as such wherever it appears, because a screen cannot be more honest than
+ * the record behind it. Whether a stage was computed here or served is read at `GET /api/runs/{id}/reuse`, and a
+ * run whose record carries no reuse block says so rather than being drawn as computed. The seconds come from the
+ * funnel for a run recorded since they were carried through, and from the stage log for an older one. What is
+ * still missing is any way to recompute one stage and compare.
  */
 export function Trace() {
   const runId = useRunId();
@@ -60,6 +62,19 @@ export function Trace() {
   // immaterial -- the stage log is the run's, not a candidate's -- so the first row of the ΔΔE table is used and
   // the page says so beside the ladder rather than offering a choice that changes nothing.
   const forSeconds = table.data?.rows[0]?.candidate;
+  // Which stages were served from the store, for the time table. Undefined where the record says nothing about
+  // reuse, which is a different fact from none served, and the table says which of the two it is showing.
+  const reuse = useQuery(reuseQuery(runId));
+  const served = reuse.data?.present
+    ? new Set(
+        (
+          (reuse.data.reuse?.stages as
+            { stage: string; reused?: boolean | null }[] | undefined) ?? []
+        )
+          .filter((e) => e.reused)
+          .map((e) => e.stage),
+      )
+    : undefined;
   const lineage = useQuery({
     ...lineageQuery(runId, forSeconds),
     enabled: forSeconds !== undefined,
@@ -316,13 +331,14 @@ export function Trace() {
             ) : stages ? (
               <>
                 <StageLadder
+                  served={served}
                   stages={stages}
                   seconds={seconds}
                   selected={shown.kind === "stage" ? shown.stage : null}
                   onPick={(stage, el) => open({ kind: "stage", stage }, el)}
                 />
                 <h3>How long it took</h3>
-                <LadderTime stages={stages} seconds={seconds} />
+                <LadderTime stages={stages} seconds={seconds} served={served} />
               </>
             ) : null}
           </section>
