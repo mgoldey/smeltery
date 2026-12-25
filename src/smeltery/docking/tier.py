@@ -33,6 +33,9 @@ class DockingError(RuntimeError):
 
 class Docking:
     name = "docking"
+    #: The search is the provider's; the conformer it starts from is RDKit's. A method, because which engine
+    #: searches is a property of the provider this tier was built with, not of the class.
+    task = "docking_search"
     QUANTITY = "dock_score"
     #: Vina scores are an empirical ranking heuristic, not free energies: `paired_delta` refuses them.
     is_delta_g = False
@@ -48,6 +51,10 @@ class Docking:
         self.provider = provider
         self.seeds = tuple(seeds)
         self.exhaustiveness = exhaustiveness
+
+    def engines(self) -> tuple[str, ...]:
+        """RDKit builds the conformer the search starts from, plus whatever the provider drives."""
+        return ("rdkit", *getattr(self.provider, "engines", ()))
 
     def settings(self) -> dict:
         return {

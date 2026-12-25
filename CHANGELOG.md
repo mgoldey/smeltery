@@ -18,12 +18,46 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 
 ### Added
+- XYZ files too, and the external DiffSBDD runner's SDF. `bound_pose` read a parent pose with `MolFromXYZFile`,
+  which opens the path in C++ like the rest, so a bound-pose run could not read a parent from a folder with an
+  accent in its name; it now goes through `sdf_io.read_xyz`. `generate/_sbdd_runner.py` runs under DiffSBDD's own
+  Python and imports nothing from smeltery, so it carries the same approach inline rather than importing it.
+- **A block's identity is `(engine, engine version, task, parameters)`, and that identity is the cache key.** Every
+  tier now declares the `engines` it drives (`smeltery.engines.ENGINES`) and the `task` it asks them for
+  (`smeltery.engines.TASKS`: a single point, a geometry optimization and a frequency are different blocks of one
+  engine, not one block with a hidden switch), and both go into the stage, analysis and per-SCF keys. A binary engine
+  is keyed by the **sha256 of its file**, not the version string it prints -- `xtb 6.7.1` from conda, from apt and
+  from source are three programs under one string -- so a stage computed under one xtb is no longer served under
+  another. `refusal()` now asks of every declared engine the question it asked of ferric alone, so a declared engine
+  that is absent, unreadable, or installed by a channel that rebuilds one version refuses reuse for the stages that
+  declare it and only those. The run record carries `blocks` (stage, task, engines) and `engines` (each build),
+  outside `input_digest`: which build answered is a fact about the run, not a change to the question.
+- `smeltery cache status | adopt | prune | drop`: the stage store was invisible from the command line -- no way to
+  ask how large it is, what is in it, or to throw an entry away. `status` also prints this install's engine builds.
+- `[run] require_engines = { xtb = "6.7.1" }` and `smeltery run --require-engine NAME=VERSION|NAME=sha256:HEX`: read
+  the installed engine and refuse the run, before any work, when it is not the build the pipeline declares. A version
+  pin cannot refuse a rebuild of that version, which is what `sha256:` is for; a build whose `--version` names no
+  version is refused as unreadable rather than passed, and an absent engine is told apart from one that answers
+  nothing. In `[run]`, so it never moves `input_digest`.
 - **Bench draws an excited-state run's spectra.** The Results page of a run with an `[excited_states]` step opens
   on them, with the ranking underneath: each molecule's recorded excitations as sticks under the band they broaden into,
   beside the parent's, with the target, the band the cut ranked (moved by the `[calibration]` shift when there is one)
   and the cut's floor either side of it. The stretch past the highest computed root is shaded as not computed. The line width is the reader's choice and changes
   nothing the run ranked. `GET /api/runs/{run_id}/spectra` and `/spectrum` serve it; `smeltery.gui.results.spectra`
   reads the roots and refuses a file that does not match the run record. Every other run's pages are unchanged.
+- **A run opens on what it is and what it answered.** `/run/{id}` landed on Results, which is the ddE table and its
+  figures: an answer to a question the reader had not been told. The new first tab, `summary`, states the campaign,
+  the run directory and the digest; what the run was asked (parent, candidate count, the quantity it ranks on and the
+  stage that produced it, the cut's keep and z, the floor and its source); the verdict in the app's one wording for
+  it, UNRANKED included; every stage of `results.funnel` in execution order with the candidates it took and passed on,
+  its seconds, and the settings it ran under; and the top of the cut, with a link to the full result. Nothing new is
+  recorded: `results.funnel` said which stages ran, `tiers[]` held the settings each one ran under, and
+  `inputs.<section>` the rest, and no view ever joined the three. A tier reports the settings it ACTUALLY ran under,
+  which can be more specific than the config asked for (a preset resolves to a basis and a functional). A stage that
+  records no settings of its own says so rather than showing an empty cell, since "nothing recorded" and "no settings"
+  are different facts to a reader deciding whether to trust a number; `GET /api/runs/{id}/stages` serves the join and
+  `settings_from` always names where the values came from. Not to be confused with `results.stages`, the stage-reuse
+  bookkeeping.
 - **G10, the field-clash gate, on by default.** `smeltery run` now measures, before any SCF, the closest approach of
   every pose atom to the pocket charges and refuses (or, with `[field_clash] on_clash = "drop"`, drops the pose index
   from every candidate) any pose under `min_distance_ang` (default 1.0 A, the library's "inside a charge" line). A point-charge field has no repulsion, so a
@@ -38,6 +72,20 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   cleared G10 at the crystal pose with it). Opt-in. `xtb = true` adds tier 2: GFN2-xTB in the field plus the same
   wall, continuing from the tier-1 geometry (`tiers.xtb_energy_gradient` reads xtb's gradient, which includes the
   field's force). The wall is soft against a full charge, so tier 2 can end closer to a site than tier 1; G10 judges.
+- **Smeltery as an app** for Windows, Macs with Apple silicon, and Linux ([docs/install.md](docs/install.md)). It carries
+  its own Python, ferric and the versions in `uv.lock`, and the xTB binary, so nothing has to be installed first. It
+  opens on a finished example and says on the first start which engines the system lacks: Vina, off Linux. Closing it
+  with a run computing asks whether to let the run carry on. The `desktop` workflow builds, installs and uses it on all
+  three systems, and a release attaches the installers.
+- Runs started from Bench, and `smeltery submit` on macOS, now work without `/proc`. Bench identified its processes
+  through it, so on macOS and Windows every live run would have been declared lost. psutil answers there; it is a
+  dependency on those systems only, and Linux is unchanged.
+- On Windows a run no longer stops at its second SCF, and Bench can show its log: both read files with `os.pread`,
+  which Windows does not have.
+- The interface builds from a checkout on macOS and Windows. `Markdown.tsx` and `markdown.ts` are one file name on
+  their disks; the parser is now `parseMarkdown.ts`.
+- The `bench` extra includes `pdb2pqr`. `smeltery bench --demo` seeds pipelines with a `.pdb` pocket, which need
+  `pdb2pqr30` before they can be planned or previewed.
 - `tests/test_core_record_conformance.py`: every record smeltery writes (converted prebuilt runs, a job's failed
   record) passes attestation's conformance suite (`attestation_schema.conformance.check_run_dir`), the check
   attestation's ledger quarantines on, so a non-conforming record fails here rather than in a user's `attest runs
@@ -108,6 +156,45 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   and links to it.
 
 ### Changed
+- **A stored stage is keyed by the code that ran, not by smeltery's whole source.** The stage and per-SCF keys hashed
+  every `.py` of the package -- 239 files, `bench/` and `gui/` among them -- so a release that changed only a Bench
+  view emptied every user's store. They now carry `code: TRACED`, and each entry keeps the sha256 of the smeltery
+  files the stage actually ran (`smeltery.code_trace`, the mechanism `measure_item` already used), so an edit to code
+  a computation never touched leaves it reusable. **Existing entries are not lost:** one whose stored identity is
+  exactly this process's was computed by the package on disk now, and is adopted into its new key with no
+  recomputation, on a lookup and in bulk with `smeltery cache adopt`. It is carried over under the whole-package
+  manifest, as strong as the entry it came from and no stronger; new entries are traced, so a store narrows as it is
+  used. A store whose smeltery has already changed cannot be adopted (the old bytes are gone) and is reported as
+  skipped.
+  Recording what ran needs `sys.monitoring`, so the narrow key is Python 3.12 and later; on 3.11, and wherever
+  no tool slot is free, a trace is the whole package, which is coarser and never stale, so a UI change still
+  invalidates a store there.
+- **A result that is not a measurement is kept and never served.** `checkpoint.put` runs before the convergence
+  check, so the store took every failed rung and handed it back to every later run: one bad afternoon became the
+  permanent answer. Entries now carry an outcome class; a leg that did not converge and one the clock ended are
+  stored, reported, and recomputed, while the run's own `calcs.partial.jsonl` still replays them so the remedy ladder
+  is unchanged. A non-terminal entry no longer holds a key's one file against the run that finally converges.
+- **A method declares what it measures and what may be ranked on it, separately.** `MethodSpec.quantity` becomes
+  `measures` (the physical quantity, and the only axis `Method.comparable_rigour` compares on) plus `ranks_on` (what a
+  downstream cut may consume) and `rank_evidence` (the correlation that settles which it is). `gfn2` measured
+  `dE_int`, the same name and unit as the ab-initio field tiers, while `Gfn2.produces()` writes `E_gfn2`, a total
+  energy whose ordering against DFT is Spearman 0.011 (n = 20); `forcefield` did the same for `E_mmff`, and `docking`
+  declared `docking_score`, which no tier produces (`Docking.QUANTITY` is `dock_score`). So the rigour ladder read
+  GFN2 as a cheaper estimate of the number PBE measures. Each now names the quantity its own tier writes and ranks on
+  nothing; `excited_states` measures `lambda_max_nm` and ranks on the derived `target_offset_nm`. `Method.quantity`
+  stays as a compatibility name for `measures` (the API and the UI read it).
+- **A tier that has not declared `is_delta_g` is refused rather than assumed.** `funnel.paired_delta` defaulted a
+  missing declaration to True, and four shipped tiers (`Gfn2`, `ForceField`, `FieldInteraction`,
+  `FieldDftInteraction`) had none at all, so the guard against differencing a rank-only score never fired for any of
+  them. The attribute is now required by the `Tier` protocol, every tier declares it, and an undeclared tier raises
+  `IncomparableError` naming the missing declaration. `catalog`'s `is_delta_g` reports `None`, not `true`, for a tier
+  that has not said.
+- **A systematic floor answers only for the settings it was measured at.** `tiers.MeasuredAt` records the method,
+  functional and basis behind a floor and `floor_at_settings` returns `None` for any other combination, so GFN2's
+  0.825 kcal/mol can no longer be read as a floor for a calculation it was not measured on.
+  `methods.catalog.tier_floor_at(key, knobs, quantity)` asks a tier for its floor AT a pipeline's own knobs, instead
+  of building it with none.
+
 - `docs/tiers/paired_poses.md` records a constraint that was undocumented: when the parent is **docked**, prefer the
   **largest** member of the series as the parent, because an analogue's substituent must fit the room the parent's
   pose left. Measured on PLB cdk8: with a 26-heavy-atom parent the 30-heavy-atom analogues failed 6 of 6 and 5 of 6
@@ -118,8 +205,29 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   dataset` works from a plain install and tests/test_dataset_record.py no longer skips in CI, and it carries the draft
   attestation.heartbeat/1 sidecar the job runners can write. compat/stack.toml and compat/constraints.txt pin 0.3.0, and
   the stack's attestation moves to the 0.5.1 release commit (3a554f5).
+- `Gfn2.settings()` no longer records `xtb_path`. The plan digest hashes a tier's settings, so an absolute path gave
+  one pipeline two identities on two machines: CI reads `/home/runner/.local/bin/xtb` where a container reads
+  `/root/.local/bin/xtb`, and a pinned reference digest stops matching for a reason that is nothing to do with the
+  chemistry. What the binary *is* keys the cache (`engines.key_identity`, the sha256 of the file); where it sits is
+  provenance, and `engines.identity()` still records it for the run record.
 
 ### Fixed
+- `smeltery.code_trace`: two traces open at once shared one list, so each recorded what the other ran. Temporal runs
+  stage activities concurrently (`asyncio.to_thread`), so every stored manifest named code the computation never
+  touched and an unrelated edit invalidated it. Traces are now per thread; a thread holding no trace of its own (a
+  worker pool a traced computation started) still feeds every open trace, because over-recording costs a reuse while
+  under-recording would serve a stale entry. An empty trace now means the whole package rather than no constraint at
+  all.
+- **`[cut]` can no longer be configured so that it cannot refuse to rank.** `Param` carries `min`, `exclusive_min`,
+  `max` and `unit`, enforced in `Param.check`, which both the GUI and the CLI go through; `[cut] floor` is bounded at
+  0.0 kcal/mol, `z` at 0.5 and `min_pairs` at 2. `_validate_cut` checked `keep` and `min_pairs` and never looked at
+  `floor` or `z`, so `floor = -5.0` passed and left every pair resolved. `floor = 0.0`, which the shipped examples
+  use, is unchanged.
+- `tests/test_catalog_conformance.py`: for every wired method, the quantity it declares is one its tier produces, its
+  tier says whether its numbers are free energies, a floor that is not `None` names the settings it was measured at,
+  `ranks_on` is one of the method's own `provides`, and the stage sequence `build_plan` runs agrees with
+  `execution_order()`. Every mismatch above reached a written plan because a declaration and the code disagreed and
+  nothing compared them.
 - **Tracing a dye on an excited-state run.** Clicking a name on Results asked every run for `dE_int`, which only a
   pocket run records, so each dye of a spectra run answered 409. The trace now reads the quantity the run ranked on,
   with its unit, and lists each molecule's own conformers instead of calling them paired poses.
@@ -137,6 +245,14 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   deleted the one sentence a reader acts on — "use relax_unmapped=True" vanished from a `PoseGeometryError` whose
   per-pose detail ran long, which also made `tests/test_mcp_server.py` fail depending on how many poses were bad.
   The message stays bounded at 300 characters and the elision is visible.
+- **The `docking` and `structure` examples plan again, and their records were re-measured.** Both docked
+  ethanol, the smallest candidate, so propanol's and butanol's uncovered atoms were embedded in vacuum on its pose
+  and landed inside the pocket: G10 refused them at 0.16 to 0.72 A from a charge, and neither shipped config could
+  be planned from its own folder. They now dock butanol, the largest, which plans on all 15 seeds where ethanol
+  planned on none. The verdicts moved with the geometry (ethanol +0.20 +/- 0.13, propanol +0.02 +/- 0.07, still
+  UNRANKED), and `tests/test_prebuilt.py` now asserts that every shipped config plans instead of skipping a stage
+  refusal. The `docking` job installs the pinned xtb release, so the GFN2 tests and `benzoic-funnel`'s gate are
+  exercised rather than skipped.
 
 ### Added
 - `smeltery floor measure RESULTS... [--models A B] [--json OUT] [--provisional]` (`smeltery.floor_measure`,

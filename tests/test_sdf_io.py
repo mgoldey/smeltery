@@ -7,6 +7,8 @@ the call shape that makes them pass on Windows too.
 
 from __future__ import annotations
 
+import pathlib
+
 import pytest
 
 from smeltery import sdf_io
@@ -68,3 +70,38 @@ def test_importing_the_module_does_not_require_rdkit():
 
     assert "rdkit" not in repr(importlib.import_module("smeltery.sdf_io").__dict__.get("Chem", None))
     assert sys.modules["smeltery.sdf_io"] is sdf_io
+
+
+def test_an_xyz_under_an_accented_path_reads_back(tmp_path):
+    """`MolFromXYZFile` opens the path in C++, so a bound pose could not be read from a folder with an accent."""
+    from rdkit import Chem
+    from rdkit.Chem import rdDetermineBonds
+
+    folder = tmp_path / "poses-Ångström"
+    folder.mkdir()
+    path = folder / "parent.xyz"
+    path.write_text("3\nwater\nO 0.000 0.000 0.000\nH 0.960 0.000 0.000\nH -0.240 0.930 0.000\n", encoding="utf-8")
+
+    mol = sdf_io.read_xyz(path)
+    assert mol is not None and mol.GetNumAtoms() == 3
+    rdDetermineBonds.DetermineConnectivity(mol)  # what bound_pose does next: it must survive the handoff
+    assert mol.GetNumBonds() == 2
+    assert [a.GetSymbol() for a in mol.GetAtoms()] == ["O", "H", "H"]
+    assert Chem.MolToXYZBlock(mol)
+
+
+def test_an_empty_xyz_is_no_molecule(tmp_path):
+    path = tmp_path / "empty.xyz"
+    path.write_text("", encoding="utf-8")
+    assert sdf_io.read_xyz(path) is None
+
+
+def test_the_external_sbdd_runner_writes_its_sdf_through_python():
+    """That runner executes under DiffSBDD's own Python and imports nothing from smeltery, so it cannot use the
+    helpers above and carries the same approach inline. Read as source, because calling it needs torch."""
+    runner = (pathlib.Path(__file__).resolve().parent.parent / "src/smeltery/generate/_sbdd_runner.py").read_text(
+        encoding="utf-8"
+    )
+    assert "Chem.SDWriter(str(" not in runner, "the writer is handed a path again, which Windows cannot open"
+    assert 'write_text(buf.getvalue(), encoding="utf-8")' in runner
+    assert "import smeltery" not in runner, "it must keep importing nothing from smeltery"

@@ -26,7 +26,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Protocol
+from typing import Any, ClassVar, Protocol
 
 import numpy as np
 from rdkit import Chem
@@ -57,6 +57,18 @@ GIVEN_POSE_CORE_TOL_ANG = 0.5
 
 class Tier(Protocol):
     name: str
+    #: The engines this tier drives, by name in `smeltery.engines.ENGINES`. A tuple, or a method where it depends on
+    #: how the tier was built (a force field's backend, a docking provider). Their builds are part of the block's
+    #: identity, so a result computed under one xtb is not served under another (`smeltery.reuse`).
+    engines: ClassVar[tuple[str, ...]] = ()
+    #: What the tier asks its engines for, from `smeltery.engines.TASKS`. A single point, a geometry optimization
+    #: and a frequency are different tasks of one engine, not one tier with a hidden switch.
+    task: ClassVar[str | None] = None
+
+    #: Whether this tier's quantities are free energies, so that DIFFERENCES of them mean something. Required,
+    #: and read as a refusal when absent (`smeltery.funnel.paired_delta`): a rank-only score that forgot to
+    #: declare itself would otherwise be differenced as if it were a free energy, which is the whole defect.
+    is_delta_g: bool
 
     def run(self, candidates: list[Candidate], ctx: dict) -> None: ...
 
@@ -77,6 +89,45 @@ class Tier(Protocol):
 
 class UndeclaredQuantityError(ValueError):
     """Raised when a tier writes a `per_pose` key it did not declare in `produces()`."""
+
+
+@dataclass(frozen=True)
+class MeasuredAt:
+    """The settings a systematic floor was measured at. The floor holds for these settings and for no others.
+
+    A floor is a measurement, not a property of the method's name: 0.825 kcal/mol measured for GFN2-xTB
+    against DFT says nothing about a different functional or a different basis, and the tier pages say so in
+    prose ("that 0.825 transfers to ... a different basis: it is one molecule, one conformer set"). This is
+    that sentence as data, so a pipeline whose basis just changed gets None rather than somebody else's number.
+
+    A field left None means the measurement had no such setting (xtb has no basis); it then matches only a tier
+    that has no such setting either, because a floor measured without a basis cannot answer for one with it.
+    """
+
+    method: str
+    functional: str | None = None
+    basis: str | None = None
+    source: str = ""
+
+    def matches(self, settings: dict) -> bool:
+        """Whether `settings` (a tier's own `settings()`) are the settings this floor was measured at."""
+        for key in ("method", "functional", "basis"):
+            want, got = getattr(self, key), settings.get(key)
+            if want is None and got is None:
+                continue
+            if want is None or got is None or str(want).strip().lower() != str(got).strip().lower():
+                return False
+        return True
+
+
+def floor_at_settings(tier: Tier, quantity: str, value: float) -> float | None:
+    """`value` when `tier`'s current settings are the ones `quantity`'s floor was measured at, else None.
+
+    A tier declares those settings in `floors_measured_at: {quantity: MeasuredAt}`. An undeclared quantity
+    gives None: a floor nobody said where it came from is not a floor.
+    """
+    at = getattr(tier, "floors_measured_at", {}).get(quantity)
+    return value if at is not None and at.matches(tier.settings()) else None
 
 
 def run_checked(tier: Tier, candidates: list[Candidate], ctx: dict) -> None:
@@ -263,6 +314,9 @@ class PairedPoses:
     perceived from coordinates). Topology here always comes from SMILES.
     """
 
+    #: Builds poses and writes no per_pose quantity, so there is nothing here to difference.
+    is_delta_g = False
+
     n_poses: int = 6
     seed: int = 20261005
     jitter_deg: float = 15.0
@@ -283,6 +337,8 @@ class PairedPoses:
     #: `_extend_core_to_hydrogens`, so pass heavy atoms only.
     known_cores: dict[str, list[tuple[int, int]]] | None = field(default=None, repr=False, compare=False)
     name: str = "paired_poses"
+    engines: ClassVar[tuple[str, ...]] = ("rdkit",)
+    task: ClassVar[str] = "conformer_search"
     #: Per analogue name: (analogue atom, parent atom) pairs copied exactly. Read
     #: by `smeltery.generate.pairs_from_candidates`; reset on every `run`. OUTPUT ONLY:
     #: a known core goes in through `known_cores`, never through this field.
@@ -776,6 +832,9 @@ class FieldInteraction:
     both the analogue and the parent, and records what was dropped and why. A failure is never silent.
     """
 
+    #: dE_int is already a difference at one geometry, which is what makes paired ddE meaningful.
+    is_delta_g = True
+
     basis: str = "sto-3g"
     energy_conv: float = 1e-10
     density_conv: float = 1e-8
@@ -795,6 +854,8 @@ class FieldInteraction:
     #: lower solution, reuse keeps the old one. `refuse_false_convergence` still compares rungs.
     guess_from: str = "off"
     name: str = "field_interaction"
+    engines: ClassVar[tuple[str, ...]] = ("ferric",)
+    task: ClassVar[str] = "single_point"
     field_provenance: dict | None = None  # set from a `PocketField` in `run`: file digest, pdb2pqr30 version, cutoff
     #: One dict per SCF of the last `run` (candidate, pose, leg, converged, iterations, energy_hartree, seconds).
     calc_log: list[dict] = field(default_factory=list, init=False, repr=False, compare=False)
@@ -1078,6 +1139,9 @@ class FieldDftInteraction:
     tensor to disk, which costs roughly a minute per iteration in pure IO.
     """
 
+    #: The same dE_int as the RHF tier, from KS-DFT: a difference, so differences of it mean something.
+    is_delta_g = True
+
     basis: str = "sto-3g"
     functional: str = "PBE"
     energy_conv: float = 1e-10
@@ -1094,6 +1158,8 @@ class FieldDftInteraction:
     #: `memory_budget_gb`, which is a fixed prediction and cannot see a loaded box). None disables it.
     require_free_gb: float | None = None
     name: str = "field_dft_interaction"
+    engines: ClassVar[tuple[str, ...]] = ("ferric",)
+    task: ClassVar[str] = "single_point"
     field_provenance: dict | None = None  # set from a `PocketField` in `run`: file digest, pdb2pqr30 version, cutoff
     #: One dict per SCF of the last `run` (candidate, pose, leg, converged, iterations, energy_hartree, seconds).
     calc_log: list[dict] = field(default_factory=list, init=False, repr=False, compare=False)
@@ -1333,12 +1399,17 @@ class SurfaceEsp:
     A descriptor, not a ranker: no systematic floor has been measured.
     """
 
+    #: Surface ESP extrema and a buried-atom count are descriptors, not energies to subtract.
+    is_delta_g = False
+
     basis: str = "sto-3g"
     vdw_scale: float = 1.4
     n_angular: int = 110
     energy_conv: float = 1e-10
     density_conv: float = 1e-8
     name: str = "surface_esp"
+    engines: ClassVar[tuple[str, ...]] = ("ferric",)
+    task: ClassVar[str] = "single_point"
     surfaces: dict[tuple[str, int], SurfaceEspResult] = field(default_factory=dict)
 
     def settings(self) -> dict:
@@ -1570,7 +1641,18 @@ class Gfn2:
     is the vacuum energy.
     """
 
+    #: E_gfn2 is a TOTAL energy and a gate: over a 3 kcal/mol span its ordering against DFT was Spearman 0.011 (n =
+    #: 20), so neither its order nor its differences carry information.
+    is_delta_g = False
+
+    #: Where the floor below comes from, and what it answers for: it was measured for GFN2-xTB against DFT single
+    #: points at STO-3G, on one molecule's 20 conformers. docs/tiers/gfn2.md states that it does not transfer to
+    #: another basis or another molecule, and this is that statement as data (`floor_at_settings`).
+    floors_measured_at = {"E_gfn2": MeasuredAt(method="GFN2-xTB", source="docs/tiers/gfn2.md, systematic floor (M16)")}
+
     name: str = "gfn2"
+    engines: ClassVar[tuple[str, ...]] = ("xtb",)
+    task: ClassVar[str] = "single_point"
     field_provenance: dict | None = None
 
     def settings(self) -> dict:
@@ -1578,8 +1660,7 @@ class Gfn2:
             "method": "GFN2-xTB",
             "engine": "xtb subprocess, threads=1",
             "role": "gate, not ranker",
-            "xtb_path": xtb_path(),
-            "xtb_version": xtb_version(),
+            "xtb_version": xtb_version(),  # the build, not its path: see engines.key_identity
             "point_charge_unit": "bohr",
             "field": self.field_provenance,
         }
@@ -1590,7 +1671,7 @@ class Gfn2:
     def systematic_floor(self, quantity: str) -> float | None:
         if quantity != "E_gfn2":
             raise _unknown_quantity(self, quantity)
-        return XTB_VS_DFT_MAE_KCAL
+        return floor_at_settings(self, quantity, XTB_VS_DFT_MAE_KCAL)
 
     def estimate_cost(self, candidates: list[Candidate]) -> dict:
         return {"xtb_runs": sum(len(c.poses) for c in candidates), "kind": "xtb subprocess, ~0.1-1 s each"}
@@ -1670,7 +1751,12 @@ class Designability:
     has been measured, so `systematic_floor` returns None for every quantity.
     """
 
+    #: Descriptors and drift, not energies; `paired_delta` would read a QED difference as a free energy.
+    is_delta_g = False
+
     name: str = "designability"
+    engines: ClassVar[tuple[str, ...]] = ("rdkit",)
+    task: ClassVar[str] = "descriptors"
     #: Reported alongside each drift so a reader sees what regime the parent itself sits in.
     parent_properties: dict | None = None
 
@@ -1823,13 +1909,23 @@ class ForceField:
     strain is not contaminated by charges that follow the geometry.
     """
 
+    #: MMFF94 / OpenMM totals are not comparable across formulas and no floor has been measured: a descriptor and a
+    #: gate, never a ranker.
+    is_delta_g = False
+
     path: str = "mmff"
     variant: str = "MMFF94"
     max_iters: int = 2000
     ligand_ff: str = "openff_unconstrained-2.2.1.offxml"
     force_tolerance_kj_mol_nm: float = 0.1
     name: str = "forcefield"
+    task: ClassVar[str] = "geometry_optimization"  # it minimizes to measure strain against the free minimum
     _cache: dict = field(default_factory=dict, repr=False, compare=False)
+
+    def engines(self) -> tuple[str, ...]:
+        """The backend this instance was built with: MMFF94 is RDKit's, the OpenMM path is OpenMM's. A method and
+        not a tuple, because a block's engine is not a property of the class here."""
+        return ("rdkit",) if self.path == "mmff" else ("openmm", "rdkit")
 
     def __post_init__(self) -> None:
         if self.path not in ("mmff", "openmm"):
@@ -2134,6 +2230,10 @@ class Qmmm:
     distance in Angstrom, cut bonds, MM components).
     """
 
+    #: An embedded total energy per pose; the embedding error is unmeasured and the totals are not differenceable
+    #: across formulas.
+    is_delta_g = False
+
     params: MmParameters
     qm_indices: tuple[int, ...]
     qm_charge: int
@@ -2144,6 +2244,8 @@ class Qmmm:
     energy_conv: float = 1e-10
     density_conv: float = 1e-8
     name: str = "qmmm"
+    engines: ClassVar[tuple[str, ...]] = ("ferric",)
+    task: ClassVar[str] = "single_point"
     diagnostics: dict[tuple[str, int], dict] = field(default_factory=dict)
 
     def __post_init__(self) -> None:

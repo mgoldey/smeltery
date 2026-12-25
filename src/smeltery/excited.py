@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 import numpy as np
 
@@ -285,6 +286,12 @@ class ExcitedStates:
     already has poses is computed on them (so a pose tier upstream decides the geometry); one without is given
     `n_conformers` ETKDG + MMFF conformers here."""
 
+    #: An excitation energy is already a difference between two states at one geometry, so a shift of it between
+    #: an analogue and the parent means something. A bare assignment, never an annotated one: an annotation would
+    #: make it a dataclass field, hence a config knob. What a pipeline ranks on here is not this difference but the
+    #: distance from a target band (`smeltery.excited_run`), which is a derived quantity (`ranks_on`).
+    is_delta_g = True
+
     preset: str | None = None
     method: str | None = None
     functional: str | None = None
@@ -296,6 +303,10 @@ class ExcitedStates:
     window_nm: tuple[float, float] = (250.0, 1000.0)
     f_bright: float = 0.01
     name: str = "excited_states"
+    engines: ClassVar[tuple[str, ...]] = ("ferric", "rdkit")  # ferric for the states, RDKit for conformers
+    #: Vertical excitations. The geometry optimization this tier may run first is an item of its own
+    #: (`excited_run.geometry_reuse`), keyed as `geometry_optimization`, so the two never share an entry.
+    task: ClassVar[str] = "excited_states"
     #: Implicit solvent for `tda`/`casida`: a ferric solvent name or a dielectric constant (None = vacuum).
     solvent: str | float | None = None
     #: "nonequilibrium" (optical epsilon, vertical absorption), "equilibrium" (static).

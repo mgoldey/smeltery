@@ -66,7 +66,7 @@
   ]
  },
  "examples/mwe_docking.toml": {
-  "input_digest": "1a841ad89f2e0f2e7abb495aa0126e562209abea7013596f58d89856a7c891c6",
+  "input_digest": "3e90824e5a07c6101ad4c023d7b715c43d4254f30534b512e058d0219dc38d12",
   "inputs": {
    "candidates": {
     "butanol": "CCCCO",
@@ -102,7 +102,7 @@
     "posebusters": true,
     "xtb": false
    },
-   "parent": "ethanol",
+   "parent": "butanol",
    "pocket": {
     "center_ang": null,
     "cutoff_ang": null,
@@ -148,7 +148,7 @@
     "max_iters": 2000,
     "name": "forcefield",
     "path": "mmff",
-    "rdkit": "2026.03.6",
+    "rdkit": "2026.09.3",
     "variant": "MMFF94"
    },
    {
@@ -174,7 +174,7 @@
   ]
  },
  "examples/mwe_structure.toml": {
-  "input_digest": "bc3482ef4170810fced726a207ac434bcec15b2f59e886d922600719bf7642b2",
+  "input_digest": "5e747450db0a112e1c3618eaa2f93f1701e5387ceff01f0691dde7a5a338d3c8",
   "inputs": {
    "candidates": {
     "butanol": "CCCCO",
@@ -210,7 +210,7 @@
     "posebusters": true,
     "xtb": false
    },
-   "parent": "ethanol",
+   "parent": "butanol",
    "pocket": {
     "center_ang": [
      0.4,
@@ -309,7 +309,7 @@
     "max_iters": 2000,
     "name": "forcefield",
     "path": "mmff",
-    "rdkit": "2026.03.6",
+    "rdkit": "2026.09.3",
     "variant": "MMFF94"
    },
    {
@@ -412,7 +412,7 @@
   ]
  },
  "src/smeltery/prebuilt/benzoic-funnel/pipeline.toml": {
-  "input_digest": "c731f81cb92c4af99694b07593e42d8794035c458925771141463aebfafd8c2d",
+  "input_digest": "1be14d5ee41baa6c421474ea0a0554e7af291bcced0f9b1bb40f20b7e9180845",
   "inputs": {
    "candidates": {
     "4-Cl": "OC(=O)c1ccc(Cl)cc1",
@@ -514,7 +514,6 @@
     "name": "gfn2",
     "point_charge_unit": "bohr",
     "role": "gate, not ranker",
-    "xtb_path": "/root/.local/bin/xtb",
     "xtb_version": "6.7.1"
    },
    {
@@ -776,7 +775,7 @@
   ]
  },
  "src/smeltery/prebuilt/docking/pipeline.toml": {
-  "input_digest": "1a841ad89f2e0f2e7abb495aa0126e562209abea7013596f58d89856a7c891c6",
+  "input_digest": "3e90824e5a07c6101ad4c023d7b715c43d4254f30534b512e058d0219dc38d12",
   "inputs": {
    "candidates": {
     "butanol": "CCCCO",
@@ -812,7 +811,7 @@
     "posebusters": true,
     "xtb": false
    },
-   "parent": "ethanol",
+   "parent": "butanol",
    "pocket": {
     "center_ang": null,
     "cutoff_ang": null,
@@ -858,7 +857,7 @@
     "max_iters": 2000,
     "name": "forcefield",
     "path": "mmff",
-    "rdkit": "2026.03.6",
+    "rdkit": "2026.09.3",
     "variant": "MMFF94"
    },
    {
@@ -884,7 +883,7 @@
   ]
  },
  "src/smeltery/prebuilt/structure/pipeline.toml": {
-  "input_digest": "bc3482ef4170810fced726a207ac434bcec15b2f59e886d922600719bf7642b2",
+  "input_digest": "5e747450db0a112e1c3618eaa2f93f1701e5387ceff01f0691dde7a5a338d3c8",
   "inputs": {
    "candidates": {
     "butanol": "CCCCO",
@@ -920,7 +919,7 @@
     "posebusters": true,
     "xtb": false
    },
-   "parent": "ethanol",
+   "parent": "butanol",
    "pocket": {
     "center_ang": [
      0.4,
@@ -1019,7 +1018,7 @@
     "max_iters": 2000,
     "name": "forcefield",
     "path": "mmff",
-    "rdkit": "2026.03.6",
+    "rdkit": "2026.09.3",
     "variant": "MMFF94"
    },
    {

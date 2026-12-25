@@ -1,5 +1,5 @@
 {
-  "campaign": "benzoic-funnel",
+  "campaign": "mwe-docking",
   "ferric": {
     "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
     "dirty": false,
@@ -11,12 +11,12 @@
     "node": "vm",
     "python": "3.12.3"
   },
-  "input_digest": "c731f81cb92c4af99694b07593e42d8794035c458925771141463aebfafd8c2d",
+  "input_digest": "3e90824e5a07c6101ad4c023d7b715c43d4254f30534b512e058d0219dc38d12",
   "inputs": {
     "candidates": {
-      "4-Cl": "OC(=O)c1ccc(Cl)cc1",
-      "4-F": "OC(=O)c1ccc(F)cc1",
-      "benzoic": "OC(=O)c1ccccc1"
+      "butanol": "CCCCO",
+      "ethanol": "CCO",
+      "propanol": "CCCO"
     },
     "cut": {
       "keep": 1,
@@ -45,9 +45,9 @@
     "gates": {
       "forcefield": true,
       "posebusters": true,
-      "xtb": true
+      "xtb": false
     },
-    "parent": "benzoic",
+    "parent": "butanol",
     "pocket": {
       "center_ang": null,
       "cutoff_ang": null,
@@ -60,7 +60,7 @@
       "pdb2pqr_version": "pdb2pqr 3.8.0"
     }
   },
-  "record_sha256": "1b5161cedc83a35d36df37b2c422598ecbe8e60084e445059d6dd07149cb214b",
+  "record_sha256": "65e2c57515ff118efc989992a2743b8c995da2bf44f02527b7407edb958361f9",
   "results": {
     "calcs": {
       "by_model": {
@@ -71,9 +71,9 @@
       "primary": "AMBER"
     },
     "candidate_order": [
-      "benzoic",
-      "4-F",
-      "4-Cl"
+      "ethanol",
+      "propanol",
+      "butanol"
     ],
     "config": {
       "file": "config.toml",
@@ -89,13 +89,13 @@
           "source": "pocket_pep5.pdb"
         }
       },
-      "sha256": "c5caaab753978606aa884800cbf05fd173a5e511c84d2d97f9197ac6e622e7ed"
+      "sha256": "06c6219e626ce10dedadd9e36b756d7a7a103b74d38b24e9fa65b6a42c51c614"
     },
     "cut": {
       "groups": [
         [
-          "4-Cl",
-          "4-F"
+          "propanol",
+          "ethanol"
         ]
       ],
       "survivors": null,
@@ -635,15 +635,9 @@
       {
         "candidates_in": 3,
         "candidates_out": 3,
-        "kind": "recorded",
-        "stage": "xtb"
-      },
-      {
-        "candidates_in": 3,
-        "candidates_out": 3,
         "kind": "measure",
-        "seconds": 25.272324766999986,
-        "stage": "field_dft_interaction"
+        "seconds": 2.6607707940002,
+        "stage": "field_interaction"
       },
       {
         "candidates_in": 2,
@@ -657,20 +651,20 @@
       "field_clash": {
         "clashing_pose_indices": [],
         "closest_ang": {
-          "4-Cl": [
-            2.0238854609611745,
-            1.9108172028179213,
-            3.029283405014971
+          "butanol": [
+            1.7395955206721379,
+            1.9163845072546282,
+            2.0125496246119217
           ],
-          "4-F": [
-            2.0238854609611745,
-            1.9108172028179213,
-            3.029283405014971
+          "ethanol": [
+            2.059218240341876,
+            1.9760325860461898,
+            2.0125496246119217
           ],
-          "benzoic": [
-            2.0238854609611745,
-            1.9108172028179213,
-            3.029283405014971
+          "propanol": [
+            1.97019316020791,
+            1.9760325860461898,
+            2.0125496246119217
           ]
         },
         "enabled": true,
@@ -678,7 +672,7 @@
         "on_clash": "raise"
       },
       "posebusters": {
-        "4-Cl": {
+        "butanol": {
           "all_passed": true,
           "config": "dock",
           "posebusters_version": "0.6.5",
@@ -770,7 +764,7 @@
           ],
           "receptor": "inputs/79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb/pocket_pep5.pdb"
         },
-        "4-F": {
+        "ethanol": {
           "all_passed": true,
           "config": "dock",
           "posebusters_version": "0.6.5",
@@ -862,7 +856,7 @@
           ],
           "receptor": "inputs/79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb/pocket_pep5.pdb"
         },
-        "benzoic": {
+        "propanol": {
           "all_passed": true,
           "config": "dock",
           "posebusters_version": "0.6.5",
@@ -956,271 +950,320 @@
         }
       },
       "strain_kcal": {
-        "4-Cl": [
-          2.6915154693170162,
-          5.7921577885876605,
-          2.2907133525823653
+        "butanol": [
+          2.9353286769088354,
+          0.960454560682765,
+          4.314822801672001
         ],
-        "4-F": [
-          2.7503358765520733,
-          5.851933955202348,
-          2.3480611698873606
+        "ethanol": [
+          1.7967902691624982,
+          0.7411731105114147,
+          0.8882558439650369
         ],
-        "benzoic": [
-          2.6766729796801734,
-          5.776338950234942,
-          2.2764757276090393
+        "propanol": [
+          2.8390694320637455,
+          0.4885284124285718,
+          4.736119056215861
         ]
       }
     },
     "paired_ddE": {
-      "4-Cl": {
-        "mean": -1.1481929024139819,
+      "ethanol": {
+        "mean": 0.2003308150710367,
         "n": 3,
         "per_pose": [
-          -1.4369562598483734,
-          -2.9691969664155637,
-          0.9615745190219918
+          -0.047713377265929946,
+          0.24679153217536687,
+          0.4019142903036732
         ],
-        "sem": 1.143864695543115
+        "sem": 0.13185877361329537
       },
-      "4-F": {
-        "mean": 0.1641733088379101,
+      "propanol": {
+        "mean": 0.02302461996800294,
         "n": 3,
         "per_pose": [
-          0.4588922752561251,
-          0.22496858720455792,
-          -0.19134093594695273
+          -0.10929344395442842,
+          0.08064807939040675,
+          0.0977192244680305
         ],
-        "sem": 0.19015156817797152
+        "sem": 0.06634231562811374
       }
     },
     "per_pose": {
-      "4-Cl": {
-        "E_d3": [
-          -10.847435774419061,
-          -10.817574581076459,
-          -10.851846115136254
-        ],
-        "E_gfn2": [
-          -18967.11036848122,
-          -18964.336891350988,
-          -18963.16948939021
-        ],
+      "butanol": {
         "E_mmff": [
-          12.84240647642056,
-          15.94304879555321,
-          12.44160435960833
+          0.9210268037274956,
+          0.3860941766488679,
+          3.3328571184514466
         ],
         "E_mmff_relaxed": [
-          10.150891007103544,
-          10.15089100696555,
-          10.150891007025965
+          -2.01430187318134,
+          -0.5743603840338971,
+          -0.9819656832205546
         ],
         "dE_int": [
-          -8.629063646804019,
-          -4.647331332373356,
-          1.1514106878969952
-        ]
-      },
-      "4-F": {
-        "E_d3": [
-          -9.706389203652638,
-          -9.676509000053567,
-          -9.710724107231437
-        ],
-        "E_gfn2": [
-          -19078.249952750943,
-          -19075.66785089862,
-          -19074.382619868684
-        ],
-        "E_mmff": [
-          11.537423958192736,
-          14.6390220368366,
-          11.135149251448595
-        ],
-        "E_mmff_relaxed": [
-          8.787088081640663,
-          8.787088081634252,
-          8.787088081561235
-        ],
-        "dE_int": [
-          -6.73321511169952,
-          -1.4531657787532344,
-          -0.001504767071949277
-        ]
-      },
-      "benzoic": {
-        "E_d3": [
-          -9.601035907960563,
-          -9.571143697388964,
-          -9.605380170268855
-        ],
-        "E_gfn2": [
-          -16422.950067568774,
-          -16419.020264618626,
-          -16422.030694356377
-        ],
-        "E_mmff": [
-          14.129262174490231,
-          17.228928145283923,
-          13.729064922433732
-        ],
-        "E_mmff_relaxed": [
-          11.452589194810058,
-          11.452589195048981,
-          11.452589194824693
-        ],
-        "dE_int": [
-          -7.192107386955645,
-          -1.6781343659577923,
-          0.18983616887500346
+          -3.0091520133434053,
+          -3.1427258198972043,
+          3.3517504403923546
         ],
         "dock_score": [
-          -2.993,
-          -2.696,
-          -2.383
+          -2.116,
+          -1.832,
+          -1.742
+        ]
+      },
+      "ethanol": {
+        "E_mmff": [
+          0.27969269197186974,
+          -0.5956839535370898,
+          -0.6288417332302615
+        ],
+        "E_mmff_relaxed": [
+          -1.5170975771906283,
+          -1.3368570640485045,
+          -1.5170975771952984
+        ],
+        "dE_int": [
+          -3.0568653906093353,
+          -2.8959342877218375,
+          3.753664730696028
+        ]
+      },
+      "propanol": {
+        "E_mmff": [
+          1.0288240985310155,
+          -0.5678165629755005,
+          3.2119315407648372
+        ],
+        "E_mmff_relaxed": [
+          -1.81024533353273,
+          -1.0563449754040724,
+          -1.5241875154510232
+        ],
+        "dE_int": [
+          -3.1184454572978337,
+          -3.0620777405067976,
+          3.449469664860385
         ]
       }
     },
     "pose_maps": {
-      "4-Cl": [
+      "ethanol": [
         [
           0,
-          0
-        ],
-        [
-          1,
-          1
-        ],
-        [
-          2,
           2
         ],
         [
-          3,
+          1,
           3
         ],
         [
-          4,
+          2,
           4
         ],
         [
-          5,
-          5
-        ],
-        [
-          6,
-          6
-        ],
-        [
-          8,
-          7
-        ],
-        [
-          9,
-          8
-        ],
-        [
-          10,
-          9
-        ],
-        [
-          11,
+          3,
           10
         ],
         [
-          12,
+          4,
           11
         ],
         [
-          13,
+          6,
+          12
+        ],
+        [
+          7,
           13
         ],
         [
-          14,
+          8,
           14
         ]
       ],
-      "4-F": [
+      "propanol": [
         [
           0,
-          0
-        ],
-        [
-          1,
           1
         ],
         [
-          2,
+          1,
           2
         ],
         [
-          3,
+          2,
           3
         ],
         [
-          4,
+          3,
           4
         ],
         [
-          5,
-          5
-        ],
-        [
-          6,
-          6
-        ],
-        [
-          8,
-          7
-        ],
-        [
-          9,
+          4,
           8
         ],
         [
-          10,
+          5,
           9
         ],
         [
-          11,
+          7,
           10
         ],
         [
-          12,
+          8,
           11
         ],
         [
-          13,
+          9,
+          12
+        ],
+        [
+          10,
           13
         ],
         [
-          14,
+          11,
           14
         ]
       ]
     },
     "poses": {
-      "4-Cl": {
-        "file": "poses/4-Cl.sdf",
+      "butanol": {
+        "file": "poses/butanol.sdf",
         "n_poses": 3,
-        "sha256": "e0bdb04e638ba7ebab52d2b52d914a90a846c6bf94c3d607934f6539f8a4c1a5"
+        "sha256": "1b5d55b6c4dc990994e7d2b49e287e803fae2c13338b0d378e9ff2c5cd51ffac"
       },
-      "4-F": {
-        "file": "poses/4-F.sdf",
+      "ethanol": {
+        "file": "poses/ethanol.sdf",
         "n_poses": 3,
-        "sha256": "ab83f8f651a53e0793eb304bc26e1ac9b51b8f23405017cea03e094a0179013e"
+        "sha256": "e1dbe302e397fcdeba7baf43439c76897235c60b0fd007473097240ba962e92e"
       },
-      "benzoic": {
-        "file": "poses/benzoic.sdf",
+      "propanol": {
+        "file": "poses/propanol.sdf",
         "n_poses": 3,
-        "sha256": "e4a21934ef53500578a38ea80714f53968597da0900e2e3684b99e6ec6270df8"
+        "sha256": "879d8030711265455d2e757935383a187695d47b608282166af3b0435b4b1598"
       }
     },
     "receptor": {
       "file": "inputs/79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb/pocket_pep5.pdb",
       "sha256": "79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb"
+    },
+    "reuse": {
+      "enabled": true,
+      "identity": {
+        "ferric": {
+          "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+          "dirty": false,
+          "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+          "version": "0.1.0rc15"
+        },
+        "numpy": "2.5.3",
+        "python": "3.12.3",
+        "smeltery_source_sha256": "24c387f8aa86606720b0907d46fdd1019928078f68d428bd25430d600333f146"
+      },
+      "plan_digest": "804dace78306865c4e26007fd0c5aae9fb490a7fff4223ec067121b5b15a519d",
+      "reusable": 1,
+      "reused": 0,
+      "scf": {
+        "computed": 18,
+        "enabled": true,
+        "legs": [],
+        "reused": 0,
+        "schema": "smeltery.scf-reuse/1",
+        "stored": 18,
+        "why_not": null
+      },
+      "schema": "smeltery.reuse/1",
+      "stages": [
+        {
+          "cacheable": false,
+          "kind": "search",
+          "output_digest": "804dace78306865c4e26007fd0c5aae9fb490a7fff4223ec067121b5b15a519d",
+          "reused": false,
+          "reused_from": null,
+          "stage": "docking",
+          "why": "recomputed every run: geometry and files built from the inputs; digested as the measurement's upstream"
+        },
+        {
+          "cacheable": false,
+          "kind": "pair",
+          "output_digest": "804dace78306865c4e26007fd0c5aae9fb490a7fff4223ec067121b5b15a519d",
+          "reused": false,
+          "reused_from": null,
+          "stage": "poses",
+          "why": "recomputed every run: geometry and files built from the inputs; digested as the measurement's upstream"
+        },
+        {
+          "cacheable": false,
+          "kind": "field",
+          "output_digest": "804dace78306865c4e26007fd0c5aae9fb490a7fff4223ec067121b5b15a519d",
+          "reused": false,
+          "reused_from": null,
+          "stage": "pocket",
+          "why": "recomputed every run: geometry and files built from the inputs; digested as the measurement's upstream"
+        },
+        {
+          "cacheable": false,
+          "kind": "gate",
+          "output_digest": "804dace78306865c4e26007fd0c5aae9fb490a7fff4223ec067121b5b15a519d",
+          "reused": false,
+          "reused_from": null,
+          "stage": "parity",
+          "why": "recomputed every run: geometry and files built from the inputs; digested as the measurement's upstream"
+        },
+        {
+          "cacheable": false,
+          "kind": "gate",
+          "output_digest": "804dace78306865c4e26007fd0c5aae9fb490a7fff4223ec067121b5b15a519d",
+          "reused": false,
+          "reused_from": null,
+          "stage": "field_clash",
+          "why": "recomputed every run: geometry and files built from the inputs; digested as the measurement's upstream"
+        },
+        {
+          "cacheable": false,
+          "kind": "gate",
+          "output_digest": "804dace78306865c4e26007fd0c5aae9fb490a7fff4223ec067121b5b15a519d",
+          "reused": false,
+          "reused_from": null,
+          "stage": "posebusters",
+          "why": "recomputed every run: geometry and files built from the inputs; digested as the measurement's upstream"
+        },
+        {
+          "cacheable": false,
+          "kind": "recorded",
+          "output_digest": "804dace78306865c4e26007fd0c5aae9fb490a7fff4223ec067121b5b15a519d",
+          "reused": false,
+          "reused_from": null,
+          "stage": "forcefield",
+          "why": "recomputed every run: geometry and files built from the inputs; digested as the measurement's upstream"
+        },
+        {
+          "cacheable": true,
+          "digest": "bc881a577732dc167a50252299dc595812c6d75422498fc5078d061d49d02e4c",
+          "kind": "measure",
+          "output_digest": "3e4fa1a4eb4307c7edc2a818f8ca815c4fead737c927ebc82478f1e0ca08bafd",
+          "reused": false,
+          "reused_from": null,
+          "stage": "field_interaction",
+          "upstream": "804dace78306865c4e26007fd0c5aae9fb490a7fff4223ec067121b5b15a519d",
+          "why": null
+        },
+        {
+          "cacheable": false,
+          "digest": "672387936db235aa34c885216359e035a453de961b2d1d1be3dbdab2e6add1b7",
+          "kind": "rank",
+          "output_digest": "3ec1151cf46a1ebd4d9a46539142e53372c6065eb95c32e6eb608af84f9d674e",
+          "reused": false,
+          "reused_from": null,
+          "stage": "cut",
+          "upstream": "3e4fa1a4eb4307c7edc2a818f8ca815c4fead737c927ebc82478f1e0ca08bafd",
+          "why": "recomputed every run: arithmetic on the measurement, cheaper than a lookup"
+        }
+      ],
+      "why_not": null
     },
     "stages": [
       {
@@ -1228,19 +1271,19 @@
         "candidates_out": 1,
         "kind": "search",
         "scores": [
-          -2.993,
-          -2.696,
-          -2.383
+          -2.116,
+          -1.832,
+          -1.742
         ],
-        "seconds": 2.630576495000014,
+        "seconds": 2.8164389789999404,
         "stage": "docking",
-        "summary": "docking benzoic: 3 pose(s), best -2.99 kcal/mol"
+        "summary": "docking butanol: 3 pose(s), best -2.12 kcal/mol"
       },
       {
         "candidates_in": 3,
         "candidates_out": 3,
         "kind": "pair",
-        "seconds": 0.044042305999937525,
+        "seconds": 0.030642572000033397,
         "stage": "poses",
         "summary": "paired poses: 3 per candidate, 3 candidates"
       },
@@ -1248,7 +1291,7 @@
         "candidates_in": 3,
         "candidates_out": 3,
         "kind": "field",
-        "seconds": 1.1669699610000634,
+        "seconds": 1.2276159779999034,
         "stage": "pocket",
         "summary": "pocket pocket_pep5.pdb: 81 point charges"
       },
@@ -1256,7 +1299,7 @@
         "candidates_in": 3,
         "candidates_out": 3,
         "kind": "gate",
-        "seconds": 0.0006993260000172086,
+        "seconds": 0.0006403570000657055,
         "stage": "field_clash",
         "summary": "field clash (>= 1 A): all 3 pose(s) clear"
       },
@@ -1265,7 +1308,7 @@
         "candidates_out": 3,
         "kind": "gate",
         "posebusters_version": "0.6.5",
-        "seconds": 0.8056254279999848,
+        "seconds": 0.5624519580001106,
         "stage": "posebusters",
         "summary": "posebusters (ligand + protein): all 9 pose(s) of 3 candidate(s) pass"
       },
@@ -1273,78 +1316,51 @@
         "candidates_in": 3,
         "candidates_out": 3,
         "kind": "recorded",
-        "seconds": 0.025932025000088288,
+        "seconds": 0.015263120000327035,
         "stage": "forcefield",
         "strain": {
-          "4-Cl": [
-            2.6915154693170162,
-            5.7921577885876605,
-            2.2907133525823653
+          "butanol": [
+            2.9353286769088354,
+            0.960454560682765,
+            4.314822801672001
           ],
-          "4-F": [
-            2.7503358765520733,
-            5.851933955202348,
-            2.3480611698873606
+          "ethanol": [
+            1.7967902691624982,
+            0.7411731105114147,
+            0.8882558439650369
           ],
-          "benzoic": [
-            2.6766729796801734,
-            5.776338950234942,
-            2.2764757276090393
+          "propanol": [
+            2.8390694320637455,
+            0.4885284124285718,
+            4.736119056215861
           ]
         },
-        "summary": "forcefield MMFF94 recorded, no rejection threshold; largest pose strain 5.9 kcal/mol"
-      },
-      {
-        "E_gfn2": {
-          "4-Cl": [
-            -18967.11036848122,
-            -18964.336891350988,
-            -18963.16948939021
-          ],
-          "4-F": [
-            -19078.249952750943,
-            -19075.66785089862,
-            -19074.382619868684
-          ],
-          "benzoic": [
-            -16422.950067568774,
-            -16419.020264618626,
-            -16422.030694356377
-          ]
-        },
-        "candidates_in": 3,
-        "candidates_out": 3,
-        "kind": "recorded",
-        "seconds": 1.9122205200000053,
-        "stage": "xtb",
-        "summary": "xtb GFN2 recorded (a failed xtb run is a stage error; no energy threshold; not a ranker)"
+        "summary": "forcefield MMFF94 recorded, no rejection threshold; largest pose strain 4.7 kcal/mol"
       }
     ],
     "units": {
-      "E_d3": "kcal/mol",
-      "E_gfn2": "kcal/mol",
       "E_mmff": "kcal/mol",
       "E_mmff_relaxed": "kcal/mol",
       "dE_int": "kcal/mol",
       "dock_score": "kcal/mol"
     },
     "unpaired_sem": {
-      "4-Cl": 3.6018790043064177,
-      "4-F": 3.0155934359030976
+      "ethanol": 3.1027186138577783,
+      "propanol": 3.056850956521165
     }
   },
   "schema_version": 1,
   "smeltery": {
-    "commit": "8394434dc74fa8edb2db9060c88603c11058b951",
+    "commit": "88cdbac84601a985d87c5f95c96ce7beba53ab8a",
     "dirty": true,
-    "git_branch": "feat/benzoic-funnel-examples",
+    "git_branch": "fix/docking-example-parent",
     "git_remote": "https://github.com/mgoldey/smeltery",
     "provenance": "INFERRED from the local source directory's current git state",
     "source": "file:///home/claude/smeltery",
-    "version": "0.1.dev1+g88cdbac84"
+    "version": "0.1.dev3+g21fc9df9a"
   },
-  "smeltery_version": "0.1.dev1+g88cdbac84",
-  "started_utc": "2026-12-24T21:14:36Z",
+  "smeltery_version": "0.1.dev3+g21fc9df9a",
+  "started_utc": "2026-12-24T22:06:32Z",
   "tiers": [
     {
       "exhaustiveness": 4,
@@ -1382,29 +1398,8 @@
       "variant": "MMFF94"
     },
     {
-      "engine": "xtb subprocess, threads=1",
-      "field": {
-        "center_ang": null,
-        "cutoff_ang": null,
-        "drop_waters": false,
-        "input": "pocket_pep5.pdb",
-        "input_sha256": "79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb",
-        "n_charges": 81,
-        "n_total": 81,
-        "pdb2pqr_ff": "AMBER",
-        "pdb2pqr_version": "pdb2pqr 3.8.0"
-      },
-      "method": "GFN2-xTB",
-      "name": "gfn2",
-      "point_charge_unit": "bohr",
-      "role": "gate, not ranker",
-      "xtb_path": "/root/.local/bin/xtb",
-      "xtb_version": "6.7.1"
-    },
-    {
       "basis": "sto-3g",
       "density_conv": 1e-08,
-      "dispersion": "D3(BJ), reported as E_d3; cancels in dE_int at fixed geometry",
       "energy_conv": 1e-10,
       "engine": "ferric",
       "field": {
@@ -1418,12 +1413,9 @@
         "pdb2pqr_ff": "AMBER",
         "pdb2pqr_version": "pdb2pqr 3.8.0"
       },
-      "functional": "PBE",
       "max_iter": null,
-      "memory_budget_gb": 8.0,
-      "method": "KS-DFT PBE + D3(BJ)",
-      "name": "field_dft_interaction",
-      "require_free_gb": null
+      "method": "RHF",
+      "name": "field_interaction"
     }
   ]
 }

@@ -45,7 +45,7 @@ def read_tail(path: str | Path, lines: int) -> str:
     `_TAIL_MAX_BYTES` it stops and drops the partial line it stopped inside rather than return a fragment."""
     if lines <= 0:
         return ""
-    fd = os.open(path, os.O_RDONLY)
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0))
     try:
         end = pos = os.fstat(fd).st_size
         chunks: list[bytes] = []
@@ -54,7 +54,11 @@ def read_tail(path: str | Path, lines: int) -> str:
         while pos > 0 and newlines <= lines and end - pos < _TAIL_MAX_BYTES:
             n = min(_TAIL_BLOCK, pos)
             pos -= n
-            chunk = os.pread(fd, n, pos)
+            if hasattr(os, "pread"):
+                chunk = os.pread(fd, n, pos)
+            else:  # Windows
+                os.lseek(fd, pos, os.SEEK_SET)
+                chunk = os.read(fd, n)
             chunks.append(chunk)
             newlines += chunk.count(b"\n")
     finally:

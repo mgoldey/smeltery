@@ -1351,6 +1351,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Stages
+         * @description Every stage of the run's funnel with the settings it ran under: the knobs beside the numbers they produced.
+         *
+         *     Not `results.stages`, which is the stage-reuse bookkeeping. This is `results.funnel` joined to the recorded tier
+         *     settings and the config sections, through the method catalog (`use_cases.run_story`).
+         */
+        get: operations["run_stages_api_runs__run_id__stages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/verdict": {
         parameters: {
             query?: never;
@@ -3581,6 +3604,49 @@ export interface components {
             /** Z */
             z: number;
         };
+        /**
+         * RunStage
+         * @description One stage of the funnel as it ran, with the settings it ran under (`use_cases.run_story`).
+         */
+        RunStage: {
+            /** Candidates In */
+            candidates_in: number | null;
+            /** Candidates Out */
+            candidates_out: number | null;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Role */
+            role: string | null;
+            /** Rung */
+            rung: string | null;
+            /** Seconds */
+            seconds: number | null;
+            /** Settings */
+            settings: components["schemas"]["StageSetting"][];
+            /**
+             * Settings From
+             * @description where the settings were read from ("tiers", "inputs.<section>", "gates"), null when the stage records none
+             */
+            settings_from: string | null;
+            /** Stage */
+            stage: string;
+            /** Unranked */
+            unranked: boolean;
+        };
+        /**
+         * RunStages
+         * @description The ladder this run climbed, in execution order, and what the cut ranked on.
+         */
+        RunStages: {
+            /** Quantity */
+            quantity: string;
+            /** Stages */
+            stages: components["schemas"]["RunStage"][];
+            /** Unit */
+            unit: string;
+        };
         /** RunSummary */
         RunSummary: {
             /** Campaign */
@@ -3692,6 +3758,16 @@ export interface components {
             shift_nm: number | null;
             /** Target Nm */
             target_nm: number | null;
+        };
+        /**
+         * StageSetting
+         * @description One recorded knob of a stage. `value` is flattened to one cell: a nested table reads as `key=value` pairs.
+         */
+        StageSetting: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: unknown;
         };
         /** StepEdit */
         StepEdit: {
@@ -7317,6 +7393,46 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    run_stages_api_runs__run_id__stages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStages"];
                 };
             };
             /** @description Validation Error */

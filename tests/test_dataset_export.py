@@ -146,8 +146,12 @@ def test_smiles_are_canonical_unless_asked_not_to_and_the_form_says_which():
 
 
 def test_unranked_runs_are_undecided_not_dropped():
+    # Read from the record, as this file's other expectations are: the parent is the reference and every other
+    # candidate is undecided, whichever candidate the example docks.
+    inputs = record_of(DOCKING)["inputs"]
+    parent, candidates = inputs["parent"], inputs["candidates"]
     decisions = {r["ligand"]: r["decision"] for r in D.export_rows([DOCKING]) if r["tier"] == "field_interaction"}
-    assert decisions == {"ethanol": "reference", "propanol": "undecided", "butanol": "undecided"}
+    assert decisions == {name: "reference" if name == parent else "undecided" for name in candidates}
 
 
 def test_the_same_run_twice_and_an_empty_directory_are_refused(tmp_path):

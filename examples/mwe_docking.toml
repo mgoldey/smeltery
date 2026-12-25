@@ -4,7 +4,15 @@
 #   uv run --extra docking --extra posebusters smeltery run examples/mwe_docking.toml
 # Receptor and pocket are the same pentapeptide, so they share a frame (required).
 campaign = "mwe-docking"
-parent = "ethanol"
+# The parent is the LARGEST candidate, and that is load-bearing. `PairedPoses` copies the parent's pose
+# onto each analogue's common core and freshly EMBEDS whatever the core does not cover, in vacuum, with
+# no knowledge of the pocket (tiers.py: embed, align on the core, then overwrite every mapped atom).
+# With a smaller parent, each analogue's extra atoms are placed blind and land inside the protein: with
+# ethanol as parent here, butanol's chain came to 0.16 A of a pocket charge and the G10 field-clash gate
+# refused the run, as it should. Docking the largest candidate makes every analogue a TRUNCATION of the
+# parent core, so no atom is ever placed blind. Measured across 15 Vina seeds: every one plans, where
+# ethanol as parent planned on none of them.
+parent = "butanol"
 
 [candidates]
 ethanol = "CCO"

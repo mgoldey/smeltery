@@ -265,6 +265,13 @@ label.check { display: block; color: var(--ink); font-size: 14px; margin: 4px 0;
 .error-boundary { max-width: 640px; margin: 64px auto; padding: 0 16px; }
 .error-boundary p.mono { color: var(--ink-muted); overflow-wrap: anywhere; }
 
+/* A stage's recorded knobs on the Summary page. A plain list rather than a nested table: there are two or three
+   of them on most stages and a dozen on an SCF tier, and the row they sit in has to stay scannable. */
+.stage-settings { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.stage-settings li { font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
+/* A row header in a two-column fact table (Summary's "what it was asked") reads as a label, not as a column head. */
+table.grid tbody th[scope="row"] { width: 10rem; border-bottom: 1px solid var(--hairline); }
+
 /* The handoff from reading a result to acting on it, and the round-closing sections that end Decisions and
    Proposals. A link styled as the primary action gets the button's look without losing link behaviour. */
 .next-step {

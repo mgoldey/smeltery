@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type Block, type Inline, parseMarkdown } from "./markdown";
+import { type Block, type Inline, parseMarkdown } from "./parseMarkdown";
 
 function inline(nodes: Inline[]): ReactNode[] {
   return nodes.map((n, i) => {

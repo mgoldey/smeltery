@@ -78,7 +78,8 @@ def test_tier_runs_checked_and_records_binary():
     run_checked(g, [c], {"field": []})
     assert len(c.per_pose["E_gfn2"]) == 1
     s = g.settings()
-    assert s["xtb_path"] == shutil.which("xtb") and s["xtb_version"]
+    assert s["xtb_version"], "the build the tier ran is not in its settings"
+    assert "xtb_path" not in s, "where the binary sits is machine-specific and the plan digest hashes settings"
 
 
 def test_systematic_floor_is_measured_and_not_zero():
@@ -99,7 +100,19 @@ def test_absent_binary_gives_actionable_error(monkeypatch):
     monkeypatch.setattr(tiers.shutil, "which", lambda name: None)
     with pytest.raises(XtbUnavailableError, match="install xtb"):
         Gfn2().run([_nh4_candidate()], {"field": []})
-    assert Gfn2().settings()["xtb_path"] is None
+    assert Gfn2().settings()["xtb_version"] is None
+
+
+def test_the_same_build_in_two_places_is_one_set_of_settings(monkeypatch):
+    """The plan digest hashes a tier's settings, so a path in them gives one pipeline two identities: CI reads
+    /home/runner/.local/bin/xtb where a container reads /root/.local/bin/xtb, and the reference run stops matching
+    for a reason that has nothing to do with the chemistry. What the binary *is* keys the cache
+    (`engines.key_identity`, the sha256 of the file); where it sits belongs to the run record and not to the key."""
+    monkeypatch.setattr(tiers, "xtb_version", lambda: "6.7.1")
+    monkeypatch.setattr(tiers.shutil, "which", lambda name: "/home/runner/.local/bin/xtb")
+    runner = Gfn2().settings()
+    monkeypatch.setattr(tiers.shutil, "which", lambda name: "/root/.local/bin/xtb")
+    assert Gfn2().settings() == runner, "the same xtb in two places gave the pipeline two plan digests"
 
 
 def test_xtb_absent_is_recorded_as_a_skip_in_ci():

@@ -167,6 +167,8 @@ def make_run_dir(root: Path, *, unranked: bool = False) -> Path:
             "gates": {"field_clash": {"enabled": False}},  # the always-on gate records, even when switched off
         },
         "smeltery_version": "0.0.0+fixture",
+        "blocks": [],  # one row per stage: {stage, task, engines}; no tier ran here
+        "engines": {},  # {engine: what names its build}; likewise
         "ferric": {"provenance": "UNKNOWN (fixture: no tier ran)"},
         "smeltery": {"provenance": "UNKNOWN (fixture: no tier ran)"},
         "host": {"node": "fixture", "python": "3"},
