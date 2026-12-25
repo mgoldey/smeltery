@@ -398,7 +398,9 @@ def _validate_cut(cfg: dict) -> None:
         raise ConfigError(f"[cut] keep must be an integer in 1..{n_analogues} (the number of analogues)")
     # z, floor and min_pairs are bounded by their own `Param`s: a cut whose floor is negative or whose z is near
     # zero resolves every pair, so it cannot refuse to rank, which is the one answer the cut must be able to give.
-    check_params("cut", cut_cfg, ("z", "floor", "min_pairs"))
+    check_params("cut", cut_cfg, ("z", "floor", "min_pairs", "floor_applies_to"))
+    if "floor_applies_to" in cut_cfg and "floor" not in cut_cfg:
+        raise ConfigError("[cut] floor_applies_to says what kind the explicit floor is, so it needs [cut] floor")
 
 
 def _validate_pocket(cfg: dict) -> None:

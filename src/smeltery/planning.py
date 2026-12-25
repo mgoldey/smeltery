@@ -88,6 +88,10 @@ class Plan:
     stage_log: list = dataclasses.field(default_factory=list)  # one dict per stage: its name and a summary line
     receptor_pdb: Path | None = None  # a receptor .pdb in the poses' frame, when one exists
     decisions_in: dict | None = None  # {"file", "sha256", "excluded"} when [decisions] was given
+    #: Which kind of error the floor bounds (`smeltery.floor`), when the config states it. None is undeclared,
+    #: which is what every floor is today: the ab initio tiers have measured none, so every cut runs on an
+    #: explicit number whose kind only its author knows. Undeclared is reported as undeclared, never assumed.
+    floor_applies_to: str | None = None
     generation_in: dict | None = None  # {"file", "sha256", "block"} when [generation] was given
     gate_results: dict = dataclasses.field(default_factory=dict)  # results["gates"]: per-pose gate results that ran
     stage_seconds: dict = dataclasses.field(default_factory=dict)  # this plan's wall time per stage (`_stage`)
@@ -104,6 +108,8 @@ class Plan:
             "gates": {k: bool(gates.get(k, False)) for k in sorted(gate_keys())},
             **self.extra_inputs,
         }
+        if self.floor_applies_to:  # only when stated, so configs from before this knob keep their digests
+            inputs["floor"]["applies_to"] = self.floor_applies_to
         if "max_strain_kcal" in gates:  # only when set, so configs from before this knob keep their digests
             inputs["gates"]["max_strain_kcal"] = float(gates["max_strain_kcal"])
         if "field_clash" in self.cfg:  # only when set, so configs from before this gate keep their digests
@@ -782,6 +788,10 @@ def build_plan(cfg: dict, out_dir: Path | None = None, fetch=None) -> Plan:
         floor, source = float(cfg["cut"]["floor"]), "config [cut] floor (explicit; the tier's own is unmeasured)"
     receptor = pocket_path if pocket_path is not None and pocket_path.suffix.lower() == ".pdb" else None
     plan = Plan(cfg, cands, parent, field, poses, tier, floor, source, before, after, extra, log)
+    # The config may say which kind of error its explicit floor bounds. A tier's own floor carries no kind, so one
+    # that came from a tier stays undeclared rather than borrowing the config's answer.
+    if "floor" in cfg["cut"] and cfg["cut"].get("floor_applies_to"):
+        plan = dataclasses.replace(plan, floor_applies_to=str(cfg["cut"]["floor_applies_to"]))
     plan.receptor_pdb, plan.decisions_in = receptor, decisions_in
     plan.generation_in = generation_in
     plan.gate_results = gate_results

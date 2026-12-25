@@ -265,9 +265,22 @@ Not owned by a component above, and each a few lines:
 13. ~~Make `candidate` optional on `GET /api/runs/{id}/lineage`.~~ Done: with no candidate it serves the run's own
     half, the provenance and the stage log's seconds, without making the caller name a molecule. It is no longer
     the only route carrying per-stage seconds, but it remains the only one for runs recorded before entry 11.
-14. Record the kind of an explicit `[cut] floor`. `inputs.floor` holds a value and a source, and `cut()` takes a
-    bare float, so nothing says whether the number bounds an absolute error or a difference. `smeltery.floor.Floor`
-    is the type that would carry it.
+14. ~~Record the kind of an explicit `[cut] floor`.~~ Done, as far as it can be done without guessing. `[cut]
+    floor_applies_to` states which kind the explicit floor bounds, validated against `smeltery.floor`'s two kinds,
+    and `inputs.floor` carries it only when stated, so a config from before this knob keeps its input digest. The
+    run's own report says what the kind means for this cut: a difference floor is the kind the paired cut
+    compares, and an absolute one bounds a single value and is conservative here by roughly sqrt(n). Declaring an
+    absolute floor is allowed rather than refused, because a deliberately conservative floor is a legitimate
+    choice; what is not legitimate is an absolute number passing as though it were the right kind, which
+    `smeltery.floor` records as having happened on a real result in this project.
+
+    What is left is the tier side, and it is a question rather than an omission. `Tier.systematic_floor` returns a
+    bare float, so a tier's own floor has no kind either. No cut is affected today: `field_interaction` and
+    `field_dft_interaction` both return None, so every cut runs on an explicit number, and the one measured floor
+    in the tree (`XTB_VS_DFT_MAE_KCAL`, an xtb-vs-DFT mean absolute error, which is absolute by the module's
+    definition) belongs to a quantity the catalog types as a gate and not a ranker. Giving `systematic_floor` a
+    kind means deciding what each measured floor actually bounds, which is a measurement question and not a
+    refactor.
 15. `GET /api/tasks/{id}/calcs`, the live checkpoint's own lines. `GET /api/tasks` gives `done`, `total` and
     `reused`, so per-candidate and per-pose progress and any expected finish are derived in the browser with
     nothing behind them.

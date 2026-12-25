@@ -40,6 +40,13 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   Each entry also carries `output_digest_timeless`, which is what a comparison has to be made on: the calc log
   carries each SCF's `seconds`, so two identical measurements of the same geometry never share a plain
   `output_digest` and a check against that would report a difference every time.
+- **A cut's floor can say which kind of error it bounds.** `inputs.floor` held a value and a source, so nothing
+  said whether the number bounds one value or a difference -- the distinction `smeltery.floor` exists to make
+  structural, and which it records as having been got wrong on a real result here. `[cut] floor_applies_to` states
+  it, `inputs.floor` carries it only when stated so older configs keep their input digests, and the run's report
+  says what it means for this cut: a difference floor is the kind the paired cut compares, an absolute one bounds a
+  single value and is conservative here by roughly sqrt(n). An absolute floor is allowed and labelled rather than
+  refused, because a deliberately conservative floor is a choice someone may want to make on purpose.
 - **The API serves what a run reused.** `results.reuse` was written and no route served it, so the one question the
   stage ladder exists to answer -- computed here, or served from the store -- could not be asked of the API at all.
   `GET /api/runs/{id}/reuse` serves the block unchanged, its per-stage provenance and its `scf` sub-block included.
