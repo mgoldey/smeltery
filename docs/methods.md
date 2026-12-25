@@ -23,7 +23,8 @@ used to list methods by hand is derived from `registry()`.
 | `hook` | an object implementing the slot's protocol |
 | `needs`, `provides` | artefacts (`receptor`, `field`, `parent_poses`, `poses`, `dE_int`, `survivors`) |
 | `gate_key` | the `[gates]` key that switches it on |
-| `summary`, `extras`, `quantity`, `implicit` | catalog text and metadata |
+| `measures`, `ranks_on`, `rank_evidence` | the quantity its tier produces (the rigour axis); what a cut may rank on, `None` for a gate; and the measured correlation behind that |
+| `summary`, `extras`, `implicit` | catalog text and metadata |
 | `validate` | `validate(cfg)` replaces the generic section check; called for every config, present or not; raises `smeltery.config.ConfigError` |
 | `cost_model`, `memory_model` | callables returning a sentence for `--plan` and the catalog |
 
