@@ -509,6 +509,12 @@ def plan_differences(got, want, path: str = "", tol: float | None = None) -> lis
         for i, (g, w) in enumerate(zip(got, want)):
             out += plan_differences(g, w, f"{path}[{i}]", tol)
         return out
+    if path.endswith(".xtb_path") and isinstance(got, str) and isinstance(want, str):
+        # The same binary under another prefix is not a changed plan: $HOME differs between the machine that
+        # recorded the reference and CI, so the absolute path does too. `xtb_version`, hashed beside it, is what
+        # says which engine this is, and that is still compared exactly. A missing binary never reaches here:
+        # `_needs` skips the config before the plan is built.
+        return [] if os.path.basename(got) == os.path.basename(want) else [f"{path}: {got!r} != {want!r}"]
     return [] if got == want else [f"{path or '<root>'}: {got!r} != {want!r}"]
 
 

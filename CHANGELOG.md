@@ -114,6 +114,14 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   deleted the one sentence a reader acts on — "use relax_unmapped=True" vanished from a `PoseGeometryError` whose
   per-pose detail ran long, which also made `tests/test_mcp_server.py` fail depending on how many poses were bad.
   The message stays bounded at 300 characters and the elision is visible.
+- **The `docking` and `structure` examples plan again, and their records were re-measured.** Both docked
+  ethanol, the smallest candidate, so propanol's and butanol's uncovered atoms were embedded in vacuum on its pose
+  and landed inside the pocket: G10 refused them at 0.16 to 0.72 A from a charge, and neither shipped config could
+  be planned from its own folder. They now dock butanol, the largest, which plans on all 15 seeds where ethanol
+  planned on none. The verdicts moved with the geometry (ethanol +0.20 +/- 0.13, propanol +0.02 +/- 0.07, still
+  UNRANKED), and `tests/test_prebuilt.py` now asserts that every shipped config plans instead of skipping a stage
+  refusal. The `docking` job installs the pinned xtb release, so the GFN2 tests and `benzoic-funnel`'s gate are
+  exercised rather than skipped.
 
 ### Added
 - `smeltery floor measure RESULTS... [--models A B] [--json OUT] [--provisional]` (`smeltery.floor_measure`,
