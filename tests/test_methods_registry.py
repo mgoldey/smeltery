@@ -376,7 +376,7 @@ DIGESTS_AT_7389ABA = {
         "99637d86f32f553e5a2b3bdf5e096f94615a4cd61299caa3a783bd8b2e684b63"
     ),
     "src/smeltery/prebuilt/benzoic-funnel/pipeline.toml": (
-        "c731f81cb92c4af99694b07593e42d8794035c458925771141463aebfafd8c2d"
+        "1be14d5ee41baa6c421474ea0a0554e7af291bcced0f9b1bb40f20b7e9180845"
     ),
     "src/smeltery/prebuilt/benzoic-pbe/pipeline.toml": (
         "d4f8fb6b254bae6abf1f883f40aa062644c5fee0fe58ae0fd7361324c455026e"
@@ -469,15 +469,11 @@ GEOMETRY_TOL_ANG = 1e-9
 
 
 def plan_differences_exact(got, want) -> list[str]:
-    """`plan_differences` with nothing allowed to differ: every float bit-identical, every path the recorded one.
-
-    The digest hashes the xtb binary's absolute path, so a run under another $HOME cannot reproduce the pinned
-    digest even though the plan means the same thing. That is a reason for the digest test to skip, which is why
-    `any_prefix` is off here and on where the question is whether the plan changed."""
-    return plan_differences(got, want, tol=0.0, any_prefix=False)
+    """`plan_differences` with no tolerance: every float must be bit-identical to the reference."""
+    return plan_differences(got, want, tol=0.0)
 
 
-def plan_differences(got, want, path: str = "", tol: float | None = None, any_prefix: bool = True) -> list[str]:
+def plan_differences(got, want, path: str = "", tol: float | None = None) -> list[str]:
     """Every way `got` differs from the reference `want`: floats within `tol`, everything else exact.
 
     The digest cannot do this. It is a SHA-256 over full-precision floats, so a last-decimal difference in the
@@ -502,7 +498,7 @@ def plan_differences(got, want, path: str = "", tol: float | None = None, any_pr
             elif key not in want:
                 out.append(f"{path}.{key}: {got[key]!r}, not in the reference")
             else:
-                out += plan_differences(got[key], want[key], f"{path}.{key}", tol, any_prefix)
+                out += plan_differences(got[key], want[key], f"{path}.{key}", tol)
         return out
     if isinstance(want, (list, tuple)):
         if not isinstance(got, (list, tuple)):
@@ -511,14 +507,8 @@ def plan_differences(got, want, path: str = "", tol: float | None = None, any_pr
             return [f"{path or '<root>'}: {len(got)} entries, reference has {len(want)}"]
         out = []
         for i, (g, w) in enumerate(zip(got, want)):
-            out += plan_differences(g, w, f"{path}[{i}]", tol, any_prefix)
+            out += plan_differences(g, w, f"{path}[{i}]", tol)
         return out
-    if any_prefix and path.endswith(".xtb_path") and isinstance(got, str) and isinstance(want, str):
-        # The same binary under another prefix is not a changed plan: $HOME differs between the machine that
-        # recorded the reference and CI, so the absolute path does too. `xtb_version`, hashed beside it, is what
-        # says which engine this is, and that is still compared exactly. A missing binary never reaches here:
-        # `_needs` skips the config before the plan is built.
-        return [] if os.path.basename(got) == os.path.basename(want) else [f"{path}: {got!r} != {want!r}"]
     return [] if got == want else [f"{path or '<root>'}: {got!r} != {want!r}"]
 
 

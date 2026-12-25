@@ -412,7 +412,7 @@
   ]
  },
  "src/smeltery/prebuilt/benzoic-funnel/pipeline.toml": {
-  "input_digest": "c731f81cb92c4af99694b07593e42d8794035c458925771141463aebfafd8c2d",
+  "input_digest": "1be14d5ee41baa6c421474ea0a0554e7af291bcced0f9b1bb40f20b7e9180845",
   "inputs": {
    "candidates": {
     "4-Cl": "OC(=O)c1ccc(Cl)cc1",
@@ -514,7 +514,6 @@
     "name": "gfn2",
     "point_charge_unit": "bohr",
     "role": "gate, not ranker",
-    "xtb_path": "/root/.local/bin/xtb",
     "xtb_version": "6.7.1"
    },
    {
