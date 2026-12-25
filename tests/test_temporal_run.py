@@ -1096,3 +1096,18 @@ def test_the_stage_cache_reaches_the_workflow_and_an_old_payload_still_decodes(t
 
     old = {k: v for k, v in dataclasses.asdict(inp).items() if k not in ("arm", "ext", "stage_cache")}
     assert temporal_run.RunInput(**old).stage_cache is None
+
+
+def test_the_lineage_flags_reach_the_workflow_and_an_old_payload_still_decodes(tmp_path):
+    """A durable run writes `results.lineage` in its finalize, so the two halves ride on `RunInput`: the workflow
+    sees the argv nowhere else. An execution started before the fields decodes without them, as it behaved."""
+    import dataclasses
+
+    inp = dataclasses.replace(
+        _staged(_config(tmp_path), tmp_path / "out"), from_pipeline="pipe0123:cfgsha", from_run="d00d:stamp"
+    )
+    assert (inp.from_pipeline, inp.from_run) == ("pipe0123:cfgsha", "d00d:stamp")
+
+    old = {k: v for k, v in dataclasses.asdict(inp).items() if k not in ("from_pipeline", "from_run")}
+    decoded = temporal_run.RunInput(**old)
+    assert decoded.from_pipeline is None and decoded.from_run is None

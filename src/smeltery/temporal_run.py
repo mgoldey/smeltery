@@ -79,6 +79,8 @@ from .calc_log import (  # noqa: F401 -- the SCF log lives in `smeltery.calc_log
     primary_model,
     read_rows,
 )
+from .lineage import KEY as LINEAGE_KEY
+from .lineage import block as lineage_block
 from .record import file_sha256, utc_now, write_text_atomic
 from .temporal_defaults import DEFAULT_HOST, DEFAULT_NAMESPACE, DOCKER_COMMAND
 from .temporal_defaults import PIPELINE_QUEUE as TASK_QUEUE
@@ -172,6 +174,10 @@ class RunInput:
     #: run records no `results.reuse` at all, which is what it did before this field existed -- an old history
     #: decodes to None and behaves as it did.
     stage_cache: str | None = None
+    #: `--from-pipeline` / `--from-run`: where this run came from (`smeltery.lineage`), written into
+    #: `results.lineage` by the finalize. Defaults keep an old history's payload decodable, as every field above.
+    from_pipeline: str | None = None
+    from_run: str | None = None
 
 
 @dataclass
@@ -838,6 +844,8 @@ def record_sync(done: _Finishing, inp: RunInput) -> RunSummary:
         rec.results["dropped_poses"] = done.dropped
     if inp.config_info is not None:
         rec.results["config"] = inp.config_info
+    if (lineage := lineage_block(inp.from_pipeline, inp.from_run)) is not None:
+        rec.results[LINEAGE_KEY] = lineage  # where this run came from, as the launcher named it
     if done.stages is not None and (reuse := done.stages.summary()) is not None:
         rec.results["reuse"] = reuse  # what this run reused and stored; absent without a store, as before
     _stamp_runner(rec, rows, done.builds)
@@ -1675,6 +1683,8 @@ def run_cli(
     arm: str | None = None,
     ext: dict | None = None,
     stage_cache: str | None = None,
+    from_pipeline: str | None = None,
+    from_run: str | None = None,
 ) -> int:
     """`smeltery run --temporal`: 0 done, 2 the server is down (never a silent fallback), 3 the run failed. `arm` /
     `ext` (`--arm`, `--ext-json`) reach the core record at its first write, as in a plain run. `stage_cache`
@@ -1701,6 +1711,8 @@ def run_cli(
             arm=arm,
             ext=ext,
             stage_cache=stage_cache,
+            from_pipeline=from_pipeline,
+            from_run=from_run,
         )
         try:
             s = await start_and_wait(client, inp, task_queue, poll_s)

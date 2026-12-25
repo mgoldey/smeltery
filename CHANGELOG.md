@@ -42,6 +42,15 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   rename moves the folder and the identity with it; a clone gets an id of its own and keeps the parent, because the
   config did come from that run; a pipeline made before this adopts an id the first time it is read. Both appear on
   `GET /api/pipelines/{name}`. The run record does not carry them yet (docs/gui-implementation.md, C8).
+- **A run records where it came from.** A run recorded its campaign and nothing about its origin, so a pipeline
+  forked from a run produced runs that pointed at neither the pipeline nor the parent, and no screen could trace a
+  fork or compare two runs' configs. `results.lineage` now carries `template` (the pipeline's stable id and the
+  hash of the config as that launch read it) and `parent_run` (the forked run's input digest and record stamp).
+  Bench passes both when it launches a pipeline; `smeltery run --from-pipeline ID[:SHA256] --from-run
+  DIGEST[:SHA256]` is the same thing by hand, and a run started without them records no block rather than an empty
+  one, because coming from no pipeline and having an unnameable one are different facts. The block is excluded
+  from `reuse.visible_digest`, so forking a run does not invalidate its parent's analyses, and it carries no time
+  for the same reason: a wall clock in `results` would give two identical runs two keys.
 - **One rule about where a block may go.** `Pipeline.addable` listed the conditions itself -- wired, not implicit,
   not placed, not ruled out by something placed -- and the editor's per-place verdict (`gui.blocks.fit`) listed the
   same four again with its own sentences. Both now read `gui.blocks.why_not_placeable`, so the blocks the palette

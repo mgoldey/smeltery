@@ -6,6 +6,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+from smeltery.bench.ports.pipeline_store import PipelineFile
 from smeltery.bench.ports.task_queue import DurableRuns
 from smeltery.gui.pipeline import Pipeline
 from smeltery.run_inputs import poses_key, staged_sha256, write_staged
@@ -82,6 +83,23 @@ class ResumeRefused(ValueError):
     """The directory cannot be resumed (it holds a finished run record, or no staged config): nothing was submitted."""
 
 
+def _lineage_flags(f: PipelineFile | None) -> list[str]:
+    """`--from-pipeline` and `--from-run` for a run launched from the stored pipeline `f`; [] for None.
+
+    Each value is `id:sha256`, the id saying which one and the hash saying which version of it: the pipeline's id
+    with the config's hash as this launch read it, and the parent run's digest with its record's stamp. A pipeline
+    built from no run contributes only the first.
+    """
+    if f is None or not f.pipeline_id:
+        return []
+    out = ["--from-pipeline", f"{f.pipeline_id}:{f.sha256}"]
+    parent = f.parent_run or {}
+    if digest := parent.get("input_digest"):
+        stamp = parent.get("record_sha256")
+        out += ["--from-run", f"{digest}:{stamp}" if stamp else str(digest)]
+    return out
+
+
 def campaign_of(config: Path) -> str | None:
     """The campaign name out of a staged config, for the task's name. Unreadable or absent is not an error: the
     task gets named after its directory instead, which is still the thing the user is looking for. A config names it
@@ -115,6 +133,7 @@ class LaunchRun:
         text: str | None = None,
         preview_dir: Path | None = None,
         timeout_s: float | None = None,
+        lineage: PipelineFile | None = None,
     ):  # noqa: E501
         """Stage inputs into `out_dir`, write `out_dir/config.toml` and submit `smeltery run` on it. `text` is the
         config as the user wrote it (comments and all); given, it is what the run directory holds, with only the input
@@ -122,7 +141,12 @@ class LaunchRun:
 
         The run waits in `queued` for one of the queue's run slots (`capped`), and gets a memory cap from the
         pipeline's preview (`preview_dir/plan.json`, see `default_memory_limit_gb`) and the optional wall-clock
-        `timeout_s`. Under Temporal neither is passed: the workflow's workers bound their own work."""
+        `timeout_s`. Under Temporal neither is passed: the workflow's workers bound their own work.
+
+        `lineage` is the stored pipeline this run was launched from. Given, the run is told its id and, if that
+        pipeline was built from a finished run, that run, so the record can say where it came from
+        (`smeltery.lineage`). The run cannot work this out for itself: it reads a staged copy of the config in its
+        own OUT, and nothing in that copy says which pipeline the copy was made from."""
         if out_dir is None:
             out_dir = out if out is not None else Path("out")
         out_dir = Path(out_dir)
@@ -138,7 +162,7 @@ class LaunchRun:
         per_calc = None if uses_temporal(self.task_queue) else predicted_memory_gb(source, base, preview_dir)
         return self.task_queue.submit(
             f"run {pipeline.campaign}",
-            list(command) if command is not None else self._command(out_dir),
+            list(command) if command is not None else self._command(out_dir) + _lineage_flags(lineage),
             cwd=str(out_dir.parent),
             note=f"user={self.identity.current()} time={self.clock.now().isoformat()}",
             capped=True,
