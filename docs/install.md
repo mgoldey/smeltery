@@ -75,7 +75,7 @@ Extras add what a stage needs: `docking` (Vina, Linux only) and `posebusters`. T
 [xTB](https://github.com/grimme-lab/xtb/releases) and put it on `PATH`. A run that needs something you do not have
 stops before it computes and names it.
 
-On Windows, keep your pipelines and runs in a folder whose whole path has no accented letters: one of the libraries
-cannot open files there. The app does not have this limit.
+On Windows, the XYZ file of a `[bound_pose]` has to be in a folder whose whole path has no accented letters. The app does
+not have this limit.
 
 To work on Smeltery itself, see the [README](../README.md#from-a-checkout).
