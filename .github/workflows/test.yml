@@ -81,6 +81,7 @@ jobs:
         echo "OPENBLAS_NUM_THREADS=1" >> "$GITHUB_ENV"
         uv run --no-sync python -c "from smeltery import core_record as c; assert c.AVAILABLE, c.NOT_INSTALLED"
         uv pip install pdb2pqr
+        bash scripts/install_xtb.sh   # the GFN2 tier shells out to the binary; tests/test_gfn2.py skips without it
       ruff-version: "0.16.10"   # must equal the ruff== pin in pyproject.toml's dev extras (tests/test_ruff_pin.py)
       lock-check: false
       test-command: |
@@ -241,12 +242,15 @@ jobs:
       - name: Install pdb2pqr30 (pocket files in the docking tests are PDBs)
         run: uv pip install pdb2pqr
 
+      - name: Install xtb (pinned; benzoic-funnel gates on GFN2-xTB, so planning it needs the binary)
+        run: bash scripts/install_xtb.sh
+
       - name: Docking tests (real Vina + Meeko)
         run: |
           set -o pipefail
           uv run --no-sync pytest -q -rs tests/test_docking_*.py | tee /tmp/docking.txt
-          if grep -iE '^SKIPPED.*(vina|meeko|rdkit|docking extra|pdb2pqr)' /tmp/docking.txt; then
-            echo "::error::a docking test skipped for a missing vina/meeko/rdkit/pdb2pqr30; the docking job install is not effective"
+          if grep -iE '^SKIPPED.*(vina|meeko|rdkit|docking extra|pdb2pqr|xtb)' /tmp/docking.txt; then
+            echo "::error::a docking test skipped for a missing vina/meeko/rdkit/pdb2pqr30/xtb; the docking job install is not effective"
             exit 1
           fi
 
@@ -259,8 +263,8 @@ jobs:
         run: |
           set -o pipefail
           uv run --no-sync pytest -q -rs tests/test_prebuilt.py tests/test_methods_registry.py | tee /tmp/prebuilt.txt
-          if grep -iE '^SKIPPED.*(vina|meeko|rdkit|docking extra|pdb2pqr30)' /tmp/prebuilt.txt; then
-            echo "::error::a prebuilt test skipped for a missing vina/meeko/rdkit/pdb2pqr30; this job's install is not effective"
+          if grep -iE '^SKIPPED.*(vina|meeko|rdkit|docking extra|pdb2pqr30|xtb)' /tmp/prebuilt.txt; then
+            echo "::error::a prebuilt test skipped for a missing vina/meeko/rdkit/pdb2pqr30/xtb; this job's install is not effective"
             exit 1
           fi
 
