@@ -101,7 +101,9 @@ def _without_provenance(rec: dict) -> dict:
         **{k: v for k, v in results["reuse"].items() if k != "scf"},  # per-SCF reuse: what this run took, from where
         "reused": None,
         "stages": [
-            {k: v for k, v in e.items() if k not in ("reused", "reused_from")} for e in results["reuse"]["stages"]
+            # `published` is this run's own write, like `reused`: a run that served a stage never wrote one
+            {k: v for k, v in e.items() if k not in ("reused", "reused_from", "published")}
+            for e in results["reuse"]["stages"]
         ],
     }
     return {**rec, "results": results}
@@ -152,6 +154,25 @@ def test_the_core_record_and_its_step_say_which_stage_was_reused_and_from_where(
     assert body["reuse"]["reused"] is True and body["reuse"]["reused_from"]["run_dir"] == str(tmp_path / "a")
     pre = json.loads(next((tmp_path / "b" / "steps").glob("*-poses/stage.json")).read_text())
     assert pre["reuse"]["reused"] is False and "recomputed every run" in pre["reuse"]["why"]
+
+
+def test_the_record_says_what_became_of_each_write_to_the_store(tmp_path, engine):
+    """ "Stored for later" was not a thing the record could say. `put` returns False when an entry is already there
+    and a failed link went to stderr and nowhere else, so a run whose store silently took nothing looked exactly
+    like one whose store took everything. Each stage now carries what became of its own write."""
+    cfg, store = _config(tmp_path, SMALL.format(floor=0.0)), tmp_path / "store"
+    assert _run(cfg, tmp_path / "a", store) == 0
+    first = [s for s in _record(tmp_path / "a")["results"]["reuse"]["stages"] if s.get("cacheable")]
+    assert first and all(s["published"] == "written" for s in first), first
+
+    # the second run finds the entry already there, which is not the same as having written it
+    assert _run(cfg, tmp_path / "b", store) == 0
+    again = [s for s in _record(tmp_path / "b")["results"]["reuse"]["stages"] if s.get("cacheable")]
+    assert again and all(s["reused"] for s in again), again
+
+    # a stage nothing can store says nothing about publishing, rather than claiming a write that never happened
+    pre = [s for s in _record(tmp_path / "a")["results"]["reuse"]["stages"] if not s.get("cacheable")]
+    assert pre and all(s.get("published") is None for s in pre), pre
 
 
 def test_without_a_stage_store_the_record_keeps_its_shape(tmp_path, engine):

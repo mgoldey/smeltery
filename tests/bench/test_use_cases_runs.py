@@ -251,6 +251,29 @@ def test_the_recorded_config_is_the_file_and_an_edit_is_flagged(tmp_path):
 # ------------------------------------------------------------------------------------------------ launch port
 
 
+def test_a_durable_run_is_not_launched_with_a_stage_cache_it_would_ignore(tmp_path):
+    """The workflow's plan activity builds its stage bookkeeping with no store, so `--stage-cache` on that path is
+    accepted and does nothing, and the record carries no `results.reuse` to say so. An argv that asks for reuse a
+    run will not do is worse than one that asks for none: nothing afterwards can tell the two apart."""
+    from smeltery.bench.use_cases.launch_run import LaunchRun
+
+    class Durable(FakeTaskQueue):
+        def run_flags(self):
+            return ["--durable"]
+
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "config.toml").write_text('campaign = "x"\n')
+
+    durable = Durable()
+    LaunchRun(durable, None, None, FakeIdentity(), FixedClock(), root=tmp_path).resume(out)
+    assert "--stage-cache" not in durable.submitted[0][1]
+
+    plain = FakeTaskQueue()
+    LaunchRun(plain, None, None, FakeIdentity(), FixedClock(), root=tmp_path).resume(out)
+    assert "--stage-cache" in plain.submitted[0][1], "a plain run still reuses what the workspace holds"
+
+
 def test_only_a_durable_queue_launches_with_its_own_run_flags(tmp_path):
     """`LaunchRun` asks the queue (`DurableRuns.run_flags`), not which adapter class it is."""
     from smeltery.bench.use_cases.launch_run import LaunchRun, uses_temporal
