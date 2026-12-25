@@ -73,7 +73,7 @@ For work on the window alone, `cargo run` in `src-tauri/` is enough. Without a b
 ## Testing
 
 `cargo test`, and then the real thing: `python app-tauri/bundle/smoke.py PATH/TO/smeltery-app` opens the installed app
-on an empty workspace, starts a two-second pipeline from it that goes through Ferric, MMFF94 and xTB, closes it, and
+on an empty workspace, starts a small pipeline from it that goes through Ferric, MMFF94 and xTB, closes it, and
 fails if a process is left behind. The `desktop` workflow does this on Linux, macOS and Windows with the installers it
 has just built and installed, and keeps the installers and screenshots.
 

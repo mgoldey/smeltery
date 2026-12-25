@@ -1,5 +1,5 @@
 # The run the packaged app is tested with: two small alcohols beside one charge, through every engine the app carries
-# but Vina. About two seconds. Its numbers mean nothing; that it finishes, on each system, is the point.
+# but Vina. A few seconds. Its numbers mean nothing; that it finishes, on each system, is the point.
 campaign = "app-check"
 parent = "ethanol"
 
@@ -15,6 +15,9 @@ distance = 3.0
 
 [poses]
 n_poses = 2
+
+[pocket_relax]
+xtb = true
 
 [gates]
 forcefield = true

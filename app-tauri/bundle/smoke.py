@@ -4,7 +4,7 @@
     python app-tauri/bundle/smoke.py PATH/TO/smeltery-app --shots shots/
 
 1. First start on an empty workspace: the server comes up, the example runs are there, the engines answer.
-2. A run started through Bench finishes, using Ferric, MMFF94 and the bundled xTB.
+2. A run started through Bench finishes, using Ferric, MMFF94, pose relaxation (scipy) and the bundled xTB.
 3. Closing the window stops the server and leaves no process.
 4. Second start: the window itself loads Bench (seen in the server's access log, not assumed).
 5. Closing while a run computes, told to stop runs, stops it too.

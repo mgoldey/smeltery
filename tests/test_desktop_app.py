@@ -49,6 +49,14 @@ def test_every_target_has_each_engine_or_a_reason_the_person_reads():
         assert "docking" in ENGINES["extras"][where] or ENGINES["absent"][f"vina-{where}"]
 
 
+def test_every_target_gets_what_a_core_stage_imports():
+    """The macOS and Windows apps shipped without scipy: xTB was there, and relaxing a pose with it failed."""
+    extras = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]
+    for where in TARGETS:
+        names = _load(BUNDLE / "build_runtime.py").extras_for(ENGINES, where)
+        assert any(req.startswith("scipy") for e in names for req in extras[e]), where
+
+
 def test_the_extras_the_app_installs_exist():
     declared = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]
     for where in TARGETS:
