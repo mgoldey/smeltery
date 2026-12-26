@@ -77,14 +77,36 @@ def test_the_route_lists_every_prebuilt_with_their_three_lines_and_the_example_v
         "benzoic-rhf": "RESOLVED",
         "danuglipron-halogen": "RESOLVED",  # the 2026-12-25 re-measure: 4 groups, so keep=3 has 3 to keep
         "docking": "UNRANKED",
-        # No verdict at all: these ship no example run, because each answers a question about a method rather
-        # than ranking candidates, and its answer is its third line.
+        # No verdict at all. These do ship an example run, but it answers a question about a method rather than
+        # ranking candidates, so every result key a verdict is made of is absent by design and reporting that as
+        # INCOMPLETE would read as a broken ranking. They carry `answer` instead, asserted below.
         "alkane-benchmark": None,
         "conformer-ladder": None,
         "proton-relay": None,
         "structure": "UNRANKED",
     }
     assert "pdb2pqr30" in by["docking"]["needs"]
+    # Of the two kinds, exactly one carries an answer and exactly one carries a verdict, and never both: an
+    # example that ranks candidates says what it resolved in its verdict, and the rest say it in a sentence.
+    method_questions = ["alkane-benchmark", "conformer-ladder", "proton-relay"]
+    assert [n for n in NAMES if by[n]["answer"]] == method_questions
+    for n in method_questions:
+        assert by[n]["verdict"] is None, n
+        assert by[n]["answer"].strip()
+
+
+def test_a_method_questions_answer_is_the_sentence_its_shipped_run_wrote(client_for):
+    """The answer comes off the record rather than out of about.md, so the card cannot claim an answer the run
+    did not reach. That is the whole reason to ship the run: the two could otherwise drift apart silently."""
+    from smeltery.bench.adapters.prebuilt_source import PackagedPrebuilts
+
+    source = PackagedPrebuilts()
+    c, _ = client_for()
+    by = {p["name"]: p for p in c.get("/api/prebuilt").json()}
+    for n in ("alkane-benchmark", "conformer-ladder", "proton-relay"):
+        record = source.example_record(n)
+        assert record is not None, f"{n} ships no run record"
+        assert by[n]["answer"] == record["results"]["answer"]
 
 
 def test_the_route_returns_the_curated_order_not_the_alphabet(client_for):

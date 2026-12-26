@@ -3664,6 +3664,8 @@ export interface components {
         Prebuilt: {
             /** About */
             about: string;
+            /** Answer */
+            answer?: string | null;
             /** Name */
             name: string;
             /** Needs */
