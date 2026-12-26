@@ -191,6 +191,16 @@ describe("what a colleague sent back", () => {
     expect(posted[0]?.path).toBe("/api/runs/{run_id}/comments/read");
   });
 
+  it("offers the mark once, on the run's own thread, not on every anchor", async () => {
+    // The report page renders a thread per candidate and per pose. A mark-read button on each of them repeated
+    // one run-wide count and did one run-wide thing.
+    comments = [comment("one"), comment("two", true)];
+    proposals = [];
+    renderAt(<Proposals />);
+    await screen.findByTestId("mark-read");
+    expect(screen.getAllByTestId("mark-read")).toHaveLength(1);
+  });
+
   it("offers no mark when every comment has been read", async () => {
     comments = [comment("one", true)];
     proposals = [];
