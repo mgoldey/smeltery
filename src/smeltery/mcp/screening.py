@@ -667,6 +667,24 @@ def _logged_tiers(run_dir: Path) -> list[TierProgress]:
     return out
 
 
+def _workflow_tiers(run_dir: Path, state: str) -> list[TierProgress]:
+    """A live or stopped workflow's calculations, counted by stage from its stage log, against how many it planned
+    (`smeltery.workflows.PROGRESS`; unknown when that depends on the answers). Empty for a screen."""
+    from ..reuse import read_progress
+    from ..workflows import PROGRESS
+
+    try:
+        doc = json.loads((run_dir / PROGRESS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    done: dict[str, int] = {}
+    for e in read_progress(run_dir) or []:
+        done[str(e["stage"])] = done.get(str(e["stage"]), 0) + 1
+    rows = [TierProgress(s, state, n, None, "calculations", "finished so far") for s, n in done.items()]
+    note = "Everything planned." if doc["planned"] else "How many there will be depends on what the earlier ones find."
+    return [*rows, TierProgress(str(doc["workflow"]), state, sum(done.values()), doc["planned"], "calculations", note)]
+
+
 def status(handle: str, *, settings, root: str | None = None, backend=None) -> Status:
     """A screen's state, plus progress per stage where it is knowable.
 
@@ -691,6 +709,8 @@ def status(handle: str, *, settings, root: str | None = None, backend=None) -> S
             tiers = _finished_tiers(json.loads(record.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             tiers = []
+    if not tiers:
+        tiers = _workflow_tiers(run_dir, st.state.value)
     if not tiers:
         logged = _logged_tiers(run_dir)
         measured = any(t.stage in ("field_interaction", "field_dft_interaction") for t in logged)

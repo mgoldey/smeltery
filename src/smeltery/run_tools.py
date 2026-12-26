@@ -94,6 +94,14 @@ def _run_verify(argv: list[str]) -> int:
 
 def summary(rec: dict) -> list[str]:
     res, inp = rec.get("results") or {}, rec.get("inputs") or {}
+    if isinstance(res.get("workflow"), str):  # no candidates, cut or floor: its own answer (smeltery.workflows)
+        from .workflows import format_results
+
+        head = [f"campaign: {rec.get('campaign')}", f"input_digest: {rec.get('input_digest')}"]
+        files = [
+            f"  {label}: {e.get('file') or e.get('path')} sha256={e.get('sha256')}" for label, e in _file_entries(res)
+        ]
+        return [*head, f"workflow: {res['workflow']}", "", format_results(res), "", "inputs:", *files]
     cut = res.get("cut") or {}
     verdict = (
         "UNRANKED at the cut"

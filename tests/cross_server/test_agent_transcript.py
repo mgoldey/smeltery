@@ -48,7 +48,14 @@ REQUIRE = os.environ.get("SMELTERY_REQUIRE_CROSS_SERVER") == "1"
 #: attestation's tools this transcript calls; an older `attest-mcp` (PyPI 0.5.0 has no runs.status and no core-record
 #: reader) is reported as unavailable rather than failing on the first missing tool.
 ATTEST_TOOLS = {"runs.status", "runs.scan", "runs.list", "runs.compare", "runs.detail", "runs.claims_check"}
-SMELTERY_TOOLS = {"screen_candidates", "run_status", "explain_drop", "estimate_cost"}
+SMELTERY_TOOLS = {
+    "screen_candidates",
+    "run_status",
+    "explain_drop",
+    "estimate_cost",
+    "benchmark_method",
+    "run_result",
+}
 
 CAMPAIGN = "xserver"
 PROJECT = "smeltery"  # the project directory under attestation's RESEARCH_ROOT that the screens are written into

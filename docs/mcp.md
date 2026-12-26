@@ -1,7 +1,8 @@
 # MCP server: `smeltery mcp`
 
-Four coarse tools that let an agent run a screen, follow it, and ask why a molecule did not survive — without
-knowing any quantum chemistry and without choosing a single calculation setting.
+Four coarse tools let an agent run a screen, follow it, and ask why a molecule did not survive — without knowing any
+quantum chemistry and without choosing a single calculation setting. [The workflow tools](#workflow-tools) beside
+them run the calculations people otherwise script by hand.
 
 ```sh
 pip install 'smeltery[mcp,attestation]'    # the SDK, plus the campaign-job backend the tools submit through
@@ -36,7 +37,7 @@ uvx --python 3.12 --from 'smeltery[mcp,attestation] @ git+https://github.com/mgo
 pipx run --python python3.12 --spec 'smeltery[mcp,attestation] @ git+https://github.com/mgoldey/smeltery' smeltery mcp --list-tools
 ```
 
-Both print the four tool names and exit. Once a release with the `mcp` extra is on PyPI, replace the requirement with
+Both print the tool names and exit. Once a release with the `mcp` extra is on PyPI, replace the requirement with
 `smeltery[mcp,attestation]`.
 
 To install versions known to work together instead of the newest of each, use the pinned set: smeltery with
@@ -116,8 +117,22 @@ The full guide, with the example conversation and the variable table, is attesta
 | `explain_drop` | `(candidate, handle)` | Which stage dropped a molecule, on what number, against what threshold and what systematic-error floor — all read from that run's own record. No new calculation. |
 | `estimate_cost` | `(target, ligand_set, reference_ligand=None, target_class=None, keep=None, relax_unmapped=None)` | Candidates, poses, calculation count, predicted CPU-hours and memory. Submits nothing. |
 
-There is deliberately **no fifth, catch-all tool**. A question none of these answers comes back as a refusal naming
+There is deliberately **no catch-all tool**. A question none of these answers comes back as a refusal naming
 what is answerable, rather than landing in a bucket that answers everything badly.
+
+### Workflow tools
+
+These start the runs [workflows.md](workflows.md) describes, which have no pocket and no reference ligand. The caller
+does name levels of theory here (`"pbe-d3bj/def2-tzvp"`), because which one is good enough is the question.
+
+| Tool | Signature | What it does |
+|---|---|---|
+| `benchmark_method` | `(levels, reference_set="alkane-conformers", campaign=None, out_dir=None, dry_run=False, confirm=False)` | Runs each level over a set of known values: errors per entry and overall, and whether the set can tell two levels apart. |
+| `run_result` | `(handle)` | A finished workflow's answer in a sentence, its numbers with units, the detail behind them and the files it wrote. Refused for a run that is not finished, and for a screen. |
+
+`run_status` follows them like any screen, counting calculations finished against calculations planned. They have no
+cost model, so with `SMELTERY_MAX_CPU_HOURS` set each is refused until `confirm=True`. They run on the local job
+backend only.
 
 ### Arguments an agent can actually supply
 
@@ -252,6 +267,9 @@ explain_drop("analogue-2", handle)
 * `explain_drop` reads a finished run's record. Before the record exists it refuses and points at `run_status`.
 
 ## Tests
+
+`tests/test_mcp_workflows.py` drives the workflow tools end to end on the real engine: a job submitted, followed and
+read back over the protocol.
 
 `tests/test_mcp_server.py` drives the tools through the server itself (`list_tools` / `call_tool`) against the local
 job backend with the fake engine `tests/test_job_backends.py` uses, so "submitted", "complete" and "dropped" mean

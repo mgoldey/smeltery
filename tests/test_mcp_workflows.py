@@ -1,0 +1,128 @@
+"""The workflow tools of `smeltery mcp`, driven through the server, on the real engine and the real local job backend.
+
+A tool call here submits a job, the job runs `smeltery run` in its own process, and the answer is read back over the
+same protocol: what an agent does, end to end.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("mcp.server.mcpserver", reason="the MCP surface needs the `mcp` extra")
+pytest.importorskip("attestation_schema", reason="campaign jobs need attestation-schema (the `attestation` extra)")
+
+from test_workflows import h2_set  # noqa: E402
+
+from smeltery import jobs  # noqa: E402
+from smeltery.mcp.server import ToolContext, build_server  # noqa: E402
+from smeltery.settings import resolve  # noqa: E402
+
+pytestmark = pytest.mark.needs_ferric
+
+
+class Agent:
+    """A client of the server: calls tools by name and reads structured content."""
+
+    def __init__(self, root: Path, env: dict | None = None) -> None:
+        self.backend = jobs.LocalJobBackend(root / "ws")
+        self.server = build_server(ToolContext(resolve(env or {}), root=str(root / "ws"), backend=self.backend))
+
+    def call(self, name: str, **arguments) -> dict:
+        return asyncio.run(self.server.call_tool(name, arguments)).structured_content
+
+    def wait(self, handle: str, timeout: float = 240) -> dict:
+        deadline = time.monotonic() + timeout
+        while not (status := self.call("run_status", handle=handle))["finished"]:
+            assert time.monotonic() < deadline, status
+            time.sleep(0.3)
+        return status
+
+
+@pytest.fixture
+def agent(tmp_path):
+    a = Agent(tmp_path)
+    try:
+        yield a
+    finally:
+        a.backend.queue.stop_live("test teardown")
+
+
+@pytest.fixture
+def h2(tmp_path) -> str:
+    p = tmp_path / "h2.toml"
+    p.write_text(h2_set())
+    return str(p)
+
+
+def test_an_agent_benchmarks_a_method_and_reads_the_answer(agent, h2):
+    out = agent.call("benchmark_method", levels=["hf/sto-3g", "hf/6-31g"], reference_set=h2)
+    assert out["submitted"] and out["workflow"] == "benchmark" and out["calculations"] == 10
+    assert out["levels"] == ["HF/sto-3g", "HF/6-31g"]
+    status = agent.wait(out["handle"])
+    assert status["state"] == "complete", status["message"]
+    assert [t["stage"] for t in status["tiers"]] == ["energy-hf.sto-3g", "energy-hf.6-31g"]
+    got = agent.call("run_result", handle=out["handle"])
+    assert "is off by" in got["answer"] and got["calculations"] == 10 and got["failed"] == 0
+    mae = {n["labels"]["level"]: n["value"] for n in got["numbers"] if n["name"] == "benchmark.mae"}
+    assert set(mae) == {"HF/sto-3g", "HF/6-31g"} and all(v > 0 for v in mae.values())
+    record = json.loads(Path(got["record"]).read_text())
+    assert got["details"] == record["results"]["benchmark"]
+
+    # asked again, the workspace's store answers and nothing is computed
+    again = agent.call("benchmark_method", levels=["hf/sto-3g"], reference_set=h2)
+    agent.wait(again["handle"])
+    assert agent.call("run_result", handle=again["handle"])["reused"] == 5
+
+
+def test_a_dry_run_counts_the_calculations_and_submits_nothing(agent, tmp_path):
+    out = agent.call("benchmark_method", levels=["pbe/def2-tzvp", "pbe-d3bj/def2-tzvp"], dry_run=True)
+    assert out["handle"] is None and out["calculations"] == 18  # the shipped set; the two levels share their SCFs
+    assert "aconf" in out["does"]
+    assert not (tmp_path / "ws" / ".smeltery" / "screens").exists()
+
+
+@pytest.mark.parametrize(
+    ("arguments", "why"),
+    [
+        ({"levels": ["nonsense/sto-3g"]}, "nonsense"),
+        ({"levels": []}, "levels"),
+        ({"levels": ["hf/sto-3g"], "reference_set": "/no/such/file"}, "alkane-conformers"),
+    ],
+)
+def test_a_benchmark_that_cannot_run_is_refused_before_a_job(agent, arguments, why):
+    with pytest.raises(Exception, match=why):
+        agent.call("benchmark_method", **arguments)
+
+
+def test_a_cpu_ceiling_refuses_what_cannot_be_priced_until_confirmed(tmp_path, h2):
+    a = Agent(tmp_path, {"SMELTERY_MAX_CPU_HOURS": "5"})
+    try:
+        with pytest.raises(Exception, match="no cost model.*confirm=True"):
+            a.call("benchmark_method", levels=["hf/sto-3g"], reference_set=h2)
+        out = a.call("benchmark_method", levels=["hf/sto-3g"], reference_set=h2, confirm=True)
+        assert out["submitted"] and "overridden" in out["note"]
+        assert a.wait(out["handle"])["state"] == "complete"
+    finally:
+        a.backend.queue.stop_live("test teardown")
+
+
+def test_a_result_is_refused_until_there_is_one(agent, tmp_path):
+    slow = agent.call("benchmark_method", levels=["pbe/def2-tzvp"])
+    with pytest.raises(Exception, match="has no result: it is (submitted|running)"):
+        agent.call("run_result", handle=slow["handle"])
+    deadline = time.monotonic() + 120
+    while True:  # a live run says how many of its calculations are done
+        tiers = {t["stage"]: t for t in agent.call("run_status", handle=slow["handle"])["tiers"]}
+        if tiers.get("benchmark", {}).get("done"):
+            assert tiers["benchmark"]["total"] == 18 and tiers["benchmark"]["done"] < 18
+            break
+        assert time.monotonic() < deadline, tiers
+        time.sleep(0.2)
+    agent.backend.cancel(jobs.handle_in(slow["handle"]))
+    with pytest.raises(Exception, match="cancelled"):
+        agent.call("run_result", handle=slow["handle"])

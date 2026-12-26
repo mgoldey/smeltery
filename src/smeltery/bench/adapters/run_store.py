@@ -116,6 +116,11 @@ class FilesystemRunStore:
             inputs = raw.get("inputs", {}) if isinstance(raw.get("inputs"), dict) else {}
             cut_cfg = inputs.get("cut", {}) if isinstance(inputs.get("cut"), dict) else {}
             digest = raw.get("input_digest") if isinstance(raw.get("input_digest"), str) else None
+            results = raw.get("results")
+            if isinstance(results, dict) and isinstance(results.get("workflow"), str):
+                # a benchmark, a path or a refinement (smeltery.workflows): finished, and not a screen, so it has no
+                # ranking for any page here. Left out of the listing rather than listed as a dead screen.
+                return {"id": run_id(self.root, p, digest), "path": str(p), "workflow": results["workflow"]}
             return {
                 "id": run_id(self.root, p, digest),
                 "path": str(p),
@@ -156,7 +161,7 @@ class FilesystemRunStore:
 
     def list_runs(self, root: str | Path | None = None) -> list[dict[str, Any]]:
         found = self._discover(Path(root) if root else None)
-        rows = [self._row(p) for p in found]
+        rows = [r for r in (self._row(p) for p in found) if not r.get("workflow")]
         if root is None:  # a full listing of ROOT says which records still exist; drop the rest from both caches
             live = {str(p) for p in found}
             for cache in (self._cache, self._records):

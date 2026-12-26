@@ -25,9 +25,11 @@ _OTHER_INPUT_PATHS: tuple[tuple[str, str], ...] = (("decisions", "file"), ("gene
 
 def input_paths() -> tuple[tuple[str, str], ...]:
     """(table, key) of every config value that may name an input file: each registration's `file_knobs` under its
-    section (`smeltery.methods.registry()`, in catalog order), then the decisions file."""
+    section (`smeltery.methods.registry()`, in catalog order), then the decisions file, then the workflows' own."""
+    from . import workflows
+
     own = tuple((s.section, k) for s in registry().values() if s.section is not None for k in s.file_knobs)
-    return own + _OTHER_INPUT_PATHS
+    return own + _OTHER_INPUT_PATHS + workflows.input_paths()
 
 
 def named_inputs(cfg: dict):

@@ -130,7 +130,7 @@ EXTRA_CHECKS: dict[str, list[str]] = {
         "need = tuple(int(x) for x in r.REQUIRED_SCHEMA.split('.')[:2]); "
         "assert r.AVAILABLE == (have >= need), (have, r.not_installed())",
     ],
-    # The MCP surface: the SDK imports, the server builds with its four tools, and the target-class table the
+    # The MCP surface: the SDK imports, the server builds with its tools, and the target-class table the
     # tool descriptions are generated from loads out of the installed package data (not the checkout).
     "mcp": [
         "import mcp; from mcp.server.mcpserver import MCPServer",
@@ -138,7 +138,8 @@ EXTRA_CHECKS: dict[str, list[str]] = {
         "from smeltery.settings import resolve; "
         "s = build_server(ToolContext(resolve({}))); "
         "names = sorted(t.name for t in asyncio.run(s.list_tools())); "
-        "assert names == ['estimate_cost', 'explain_drop', 'run_status', 'screen_candidates'], names",
+        "assert names == ['benchmark_method', 'estimate_cost', 'explain_drop', 'run_result', 'run_status', "
+        "'screen_candidates'], names",
         "from smeltery.mcp import targets; "
         "assert targets.default_name() in targets.names() and len(targets.names()) >= 2, targets.names()",
     ],
