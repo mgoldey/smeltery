@@ -4,6 +4,7 @@ A screen (docs/configs.md) ranks analogues of a parent in a pocket. These ask a 
 parent, pocket or cut, and each has its own top-level section:
 
     [benchmark]   run one or more methods over a reference set and report their errors (`benchmark_set`)
+    [refine]      optimize geometries with one method after another, each dearer than the last (`refine`)
 
 What they share with a screen: the config is staged into OUT, every calculation goes through the stage store and is
 keyed by its engine, build, task and settings (`smeltery.reuse`), the run record and the core record are written the
@@ -25,7 +26,7 @@ from types import ModuleType
 from ..config import ConfigError, StageError
 
 #: Config section -> the module that runs it.
-KINDS: dict[str, str] = {"benchmark": "benchmark_set"}
+KINDS: dict[str, str] = {"benchmark": "benchmark_set", "refine": "refine"}
 #: What a live run says about itself, for `run_status`: `{"workflow", "planned"}`. Removed when the record is written.
 PROGRESS = "workflow.json"
 CALCS = "calcs.jsonl"

@@ -40,6 +40,7 @@ TOOLS = {
     "estimate_cost",
     # the workflows' (tests/test_mcp_workflows.py drives them on the real engine)
     "benchmark_method",
+    "refine_geometry",
     "run_result",
 }
 #: The reference, one analogue the cut resolves and drops, and the one it keeps (the fake engine's field term

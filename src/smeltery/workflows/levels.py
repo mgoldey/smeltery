@@ -21,6 +21,8 @@ import hashlib
 import json
 import math
 import re
+import subprocess
+import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -29,6 +31,7 @@ from pathlib import Path
 import numpy as np
 
 from ..config import ConfigError
+from ..model import HARTREE_TO_KCAL
 
 DISPERSION = {"d3bj": "d3bj", "d3(bj)": "d3bj", "mbd": "mbd"}
 #: SCF thresholds of every ferric calculation here. Tighter than ferric's own defaults: a conformer energy or a
@@ -282,6 +285,80 @@ def _energy(level: Level, geom: Geometry, label: str) -> dict:
     return {"energy_hartree": float(energy), "iterations": None if res is None else int(res.iterations)}
 
 
+def _optimize(level: Level, geom: Geometry, label: str, max_steps: int, mol) -> dict:
+    if level.method == "mmff94":
+        return _optimize_mmff94(geom, label, max_steps, mol)
+    if level.method == "gfn2":
+        return _optimize_gfn2(geom, label, max_steps)
+    import ferric
+
+    kw: dict = {"max_steps": max_steps}
+    if level.method == "dft":
+        kw |= {"xc": level.functional, "dispersion": level.dispersion}
+    elif level.method == "rimp2":
+        kw |= {"method": "rimp2", "auxbasis": level.auxbasis}
+    try:
+        res = ferric.run_optimize(_molecule(geom, label), level.basis, **kw)
+    except Exception as e:  # noqa: BLE001 - as `_energy`: named, never a traceback
+        raise CalculationError(f"{label}: {type(e).__name__}: {e}") from e
+    if not res.converged:
+        raise CalculationError(f"{label}: the optimization did not converge in {max_steps} steps")
+    m = res.mol()
+    return {
+        "symbols": list(m.symbols()),
+        "coords": [list(r) for r in m.coords()],
+        "energy_hartree": float(res.energy),
+        "steps": int(res.steps),
+    }
+
+
+def _optimize_mmff94(geom: Geometry, label: str, max_steps: int, mol) -> dict:
+    from rdkit import Chem
+    from rdkit.Chem import AllChem
+    from rdkit.Geometry import Point3D
+
+    m = Chem.Mol(mol)
+    m.RemoveAllConformers()
+    conf = Chem.Conformer(m.GetNumAtoms())
+    for i, xyz in enumerate(geom.coords):
+        conf.SetAtomPosition(i, Point3D(*xyz))
+    m.AddConformer(conf, assignId=True)
+    props = AllChem.MMFFGetMoleculeProperties(m)
+    if props is None:
+        raise CalculationError(f"{label}: MMFF94 has no parameters for this molecule")
+    ff = AllChem.MMFFGetMoleculeForceField(m, props)
+    if ff.Minimize(maxIts=100 * max_steps):  # its steps are small and nearly free; it does not say how many it took
+        raise CalculationError(f"{label}: the MMFF94 minimization did not converge")
+    return {
+        "symbols": list(geom.symbols),
+        "coords": m.GetConformer().GetPositions().tolist(),
+        "energy_hartree": ff.CalcEnergy() / HARTREE_TO_KCAL,
+        "steps": None,
+    }
+
+
+def _optimize_gfn2(geom: Geometry, label: str, max_steps: int) -> dict:
+    from ..tiers import XTB, _xtb_env
+
+    with tempfile.TemporaryDirectory(prefix="smeltery-xtb-") as wd:
+        (Path(wd) / "mol.xyz").write_text(geom.xyz(label), encoding="utf-8")
+        argv = [XTB, "mol.xyz", "--gfn", "2", "--chrg", str(geom.charge), "--opt", "tight", "--cycles", str(max_steps)]
+        try:
+            proc = subprocess.run(argv, cwd=wd, env=_xtb_env(), capture_output=True, text=True, timeout=3600)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise CalculationError(f"{label}: {type(e).__name__}: {e}") from e
+        done = re.search(r"GEOMETRY OPTIMIZATION CONVERGED AFTER\s+(\d+)", proc.stdout)
+        if proc.returncode != 0 or done is None:
+            raise CalculationError(f"{label}: xtb did not converge the geometry: {proc.stderr.strip()[-200:]}")
+        [out] = read_xyz(Path(wd) / "xtbopt.xyz", geom.charge)
+    return {
+        "symbols": list(out.symbols),
+        "coords": [list(r) for r in out.coords],
+        "energy_hartree": _energy(Level("gfn2"), out, label)["energy_hartree"],
+        "steps": int(done.group(1)),
+    }
+
+
 def _d3bj(level: Level, geom: Geometry, label: str) -> float:
     import ferric
 
@@ -352,6 +429,19 @@ class Calculator:
         if isinstance(known, CalculationError):
             raise known
         return known if base == level else known + _d3bj(level, geom, label)
+
+    def optimize(self, level: Level, geom: Geometry, label: str, max_steps: int, mol=None) -> dict:
+        """Relax a geometry: `{"symbols", "coords", "energy_hartree", "steps"}` (steps None where the engine does not
+        say). `mol` is the RDKit molecule with its
+        hydrogens, in the geometry's atom order; only MMFF94 reads it. Raises `CalculationError` when it stops short:
+        a geometry that is not a minimum is not the answer to this question."""
+        extra: dict = {"max_steps": max_steps}
+        if level.method == "mmff94":
+            from rdkit import Chem
+
+            extra["smiles"] = Chem.MolToSmiles(mol)
+        run = functools.partial(_optimize, level, geom, label, max_steps, mol)
+        return self.item("optimize", "geometry_optimization", level, geom, label, extra, run)
 
     @property
     def engine_names(self) -> tuple[str, ...]:

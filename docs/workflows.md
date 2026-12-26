@@ -6,6 +6,7 @@ pocket; these ask something else, so they have no parent, pocket or cut.
 | You want to | Section | Example |
 |---|---|---|
 | Run a method over a benchmark set and see how far off it is | [`[benchmark]`](#benchmark-a-method) | `alkane-benchmark` |
+| Optimize geometries with one method after another, each dearer than the last | [`[refine]`](#optimize-through-a-ladder-of-methods) | `conformer-ladder` |
 
 Start from an example and change it:
 
@@ -29,6 +30,7 @@ A level is written the way you would say it:
 
 | Written | Runs |
 |---|---|
+| `mmff94` | RDKit's MMFF94, for optimizing a molecule given as SMILES |
 | `gfn2` | GFN2-xTB, through the `xtb` binary |
 | `hf/def2-svp` | Hartree-Fock |
 | `pbe-d3bj/def2-tzvp` | any functional ferric knows, with `-d3bj` or `-mbd` dispersion when you add it |
@@ -103,3 +105,46 @@ stoichiometry = { hcn = -1, hnc = 1 }
 ```
 
 An entry that does not balance, a structure nothing uses, or a set with no `source` is refused.
+
+## Optimize through a ladder of methods
+
+```toml
+campaign = "conformer-ladder"
+
+[molecules]
+aminoethanol = "NCCO"
+
+[refine]
+levels = ["mmff94", "hf/sto-3g", "pbe-d3bj/def2-svp"]
+conformers = 40
+window = [8.0, 2.5]
+```
+
+Every level starts from the geometries the one before it left, so the expensive method takes few steps from a good
+start, and only on what the cheap ones could not rule out. The example takes 2 min 47 s on 4 cores and needs only the
+base install:
+
+```
+aminoethanol
+  MMFF94                    40 in,  12 kept         0.30 A moved on average, 0.1 s
+  HF/sto-3g                 12 in,   8 kept     6.6 steps, 0.06 A moved on average, 11.7 s
+  PBE-D3BJ/def2-svp          8 in,   7 kept    25.9 steps, 0.12 A moved on average, 154.4 s
+```
+
+Then it prints how far above the lowest each survivor stood at every level, and writes the geometries to
+`aminoethanol.xyz`, lowest first.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `levels` | required | cheapest first; `mmff94` only as the first |
+| `conformers`, `seed` | 20, fixed | geometries embedded per molecule (RDKit ETKDG) |
+| `window` | 10.0 | kcal/mol above the lowest that is passed on: one number, or one for each level but the last |
+| `keep` | none | at most this many are passed on |
+| `max_steps` | 200 | an optimization that needs more is dropped and named |
+| `start`, `charge` | none | an XYZ file of geometries of one molecule or complex, in place of `[molecules]` |
+
+* **What a ladder can get wrong is dropping the best geometry early,** at a level that misjudged it, and nothing after
+  the cut can see that. The answer says when a survivor stood close to a window at a cheaper level. In the example one
+  stood 2.3 kcal/mol up at HF/STO-3G against a window of 2.5: widen it, or use a better middle level.
+* **Two geometries are one conformer** when their interatomic distances agree, mirror images included.
+* **A geometry whose bonds changed is dropped and named:** a proton that moved made it another molecule.

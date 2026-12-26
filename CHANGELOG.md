@@ -102,6 +102,12 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   says what it means for this cut: a difference floor is the kind the paired cut compares, an absolute one bounds a
   single value and is conservative here by roughly sqrt(n). An absolute floor is allowed and labelled rather than
   refused, because a deliberately conservative floor is a choice someone may want to make on purpose.
+- **Geometries can be optimized through a ladder of methods with one config.** `[refine]` embeds a molecule's
+  conformers, or takes yours from an XYZ file, optimizes them at the cheapest level, and hands each dearer level only
+  what stands within a window of the lowest, starting from the geometry the last one left. Duplicates are merged, a
+  geometry that failed or whose bonds changed is dropped by name, and the record keeps every survivor's height at every
+  level, so a window that nearly dropped a winner says so. `smeltery new --from conformer-ladder` takes 40 geometries
+  of 2-aminoethanol to 7 at PBE-D3(BJ)/def2-SVP in under 3 minutes on 4 cores; `smeltery mcp` gains `refine_geometry`.
 - **A method can be benchmarked with one config.** Running a method over a reference set and working out its errors was
   a script everybody wrote. `[benchmark]` is the first of the workflows (`smeltery.workflows`, docs/workflows.md):
   configs `smeltery run` takes that ask something other than which analogue wins, so they have no parent, pocket or

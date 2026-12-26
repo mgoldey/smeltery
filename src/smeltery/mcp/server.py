@@ -14,6 +14,7 @@ same run_status and read by run_result. Here the caller DOES name levels of theo
 enough is the question being asked:
 
     benchmark_method(levels, reference_set, ...)   how far off each level is over a set of known values
+    refine_geometry(levels, molecules, ...)        a molecule's low-energy shapes, through a ladder of levels
     run_result(handle)                             a finished workflow's answer, numbers and files
 
 There is deliberately no catch-all tool: a question none of these answers should come back as a refusal naming what
@@ -254,11 +255,47 @@ def build_server(ctx: ToolContext | None = None) -> MCPServer:
         return submit(cfg, given, out_dir, dry_run, confirm)
 
     @server.tool(
+        name="refine_geometry",
+        description=(
+            "Find a molecule's low-energy shapes (conformers) by optimizing many starting geometries with a cheap "
+            "method, then only the promising ones with each dearer method in turn, and return a handle immediately. "
+            "Give either `molecules`, which maps a name to its SMILES string (the plain text form of a molecule, e.g. "
+            "'CCO' for ethanol), or `start`: an XYZ file of geometries of one molecule or complex, or the text of "
+            "one, in Angstrom, with its `charge`. `levels` lists the methods from cheapest to dearest. "
+            + LEVEL_HELP
+            + " With `molecules` the first one can also be 'mmff94', a force field that is nearly free. `window` is "
+            "how many kcal/mol above the lowest a shape may stand and still be passed on: one number, or one for "
+            "each level but the last; `keep` caps how many are. Once run_status says complete, run_result gives the "
+            "shapes that are left, ranked, each with its height at every level and its geometry, and says when the "
+            "window came close to dropping one of them. " + SUBMIT_HELP
+        ),
+    )
+    @_guard
+    def refine_geometry(
+        levels: list[str],
+        molecules: dict[str, str] | None = None,
+        start: str | None = None,
+        charge: int | None = None,
+        conformers: int | None = None,
+        window: float | list[float] | None = None,
+        keep: int | None = None,
+        campaign: str | None = None,
+        out_dir: str | None = None,
+        dry_run: bool = False,
+        confirm: bool = False,
+    ) -> Submitted:
+        asked = {"levels": levels, "charge": charge, "conformers": conformers, "window": window, "keep": keep}
+        cfg: dict = {"campaign": campaign or "refine", "refine": {k: v for k, v in asked.items() if v is not None}}
+        if molecules is not None:
+            cfg["molecules"] = molecules
+        return submit(cfg, {} if start is None else {("refine", "start"): start}, out_dir, dry_run, confirm)
+
+    @server.tool(
         name="run_result",
         description=(
-            "The answer of a finished benchmark_method run, read from that run's own record: a sentence or two in "
-            "plain words, the final numbers with their units, the full detail behind them (every entry), the files "
-            "the run wrote, and how many calculations it did, reused from an earlier identical one, or lost. "
+            "The answer of a finished benchmark_method or refine_geometry run, read from that run's own record: a "
+            "sentence or two in plain words, the final numbers with their units, the full detail behind them, the "
+            "files the run wrote, and how many calculations it did, reused from an earlier identical one, or lost. "
             "`handle` is what the tool that started the run returned. A run that is still going, or that failed, is "
             "refused with its state; a screen is refused, because explain_drop answers for those."
         ),
@@ -314,7 +351,8 @@ INSTRUCTIONS = (
     "estimate_cost or screen_candidates(dry_run=True) to see what a screen would cost, then screen_candidates to "
     "submit it, run_status to poll, and explain_drop to ask why a molecule did not survive. Nothing here waits "
     "for a calculation, and no tool invents a number it could not compute. A second family answers questions about "
-    "methods and molecules on their own, with no pocket: benchmark_method, then run_status, then run_result."
+    "methods and molecules on their own, with no pocket: benchmark_method or refine_geometry, then run_status, then "
+    "run_result."
 )
 
 

@@ -138,8 +138,8 @@ EXTRA_CHECKS: dict[str, list[str]] = {
         "from smeltery.settings import resolve; "
         "s = build_server(ToolContext(resolve({}))); "
         "names = sorted(t.name for t in asyncio.run(s.list_tools())); "
-        "assert names == ['benchmark_method', 'estimate_cost', 'explain_drop', 'run_result', 'run_status', "
-        "'screen_candidates'], names",
+        "assert names == ['benchmark_method', 'estimate_cost', 'explain_drop', 'refine_geometry', 'run_result', "
+        "'run_status', 'screen_candidates'], names",
         "from smeltery.mcp import targets; "
         "assert targets.default_name() in targets.names() and len(targets.names()) >= 2, targets.names()",
     ],
