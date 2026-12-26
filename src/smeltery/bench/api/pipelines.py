@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import re
 import tempfile
+import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -20,7 +21,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
+from smeltery import workflows
 from smeltery.bench.ports.pipeline_store import NAME, PipelineFile, StaleWrite, check_pipeline_name
+from smeltery.config import ConfigError
 from smeltery.config_text import ConfigTextError, diff_lines
 from smeltery.gui import blocks as block_model
 from smeltery.gui import steps as step_model
@@ -30,7 +33,7 @@ from ..use_cases import bundle_export, bundle_import, next_round
 from ..use_cases import create_pipeline as new_pipeline
 from ..use_cases import edit_pipeline as editing
 from ..use_cases.impact import SourceRun, as_dict, impact
-from ..use_cases.launch_run import LaunchRun, LiveRunRefused, smeltery_command
+from ..use_cases.launch_run import LaunchRun, LiveRunRefused, smeltery_command, uses_temporal
 from . import models as M
 from .common import (
     MAX_UPLOAD,
@@ -192,7 +195,31 @@ def _issues(text: str) -> list[M.Issue]:
         return [M.Issue(level="error", stage=None, message=str(e))]
     if p is None:
         return [M.Issue(level="error", stage=None, message="this TOML is not a pipeline config")]
+    if (workflow := _workflow_issues(text)) is not None:
+        return workflow
     return [M.Issue.model_validate({"level": i.level, "stage": i.stage, "message": i.message}) for i in p.check()]
+
+
+def _workflow_issues(text: str) -> list[M.Issue] | None:
+    """A workflow config's own errors, or None when this is a screen.
+
+    A benchmark, a refinement ladder and a reaction path answer a question about a method: they rank no
+    candidates, so they have no pocket, no field and no cut, and `Pipeline.check()` reports the absence of each
+    as an error. Run refused every one of them with four errors about a screen it was never asked to build.
+    The workflow's own validator is what has something to say about it.
+    """
+    try:
+        cfg = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return None  # the parse above already reported it
+    if workflows.kind_of(cfg) is None:
+        return None
+    try:
+        workflows.validate(cfg)
+    except ConfigError as e:
+        # One error, not a list: `validate` names the first problem and stops.
+        return [M.Issue(level="error", stage=None, message=str(e))]
+    return []
 
 
 def _doc(f: PipelineFile, notes: list[str] | None = None) -> M.PipelineDoc:
@@ -772,6 +799,16 @@ def pipeline_launch(request: Request, name: str, body: PipelineLaunch) -> Any:
             content={"reason": f"{n} error{'s' if n != 1 else ''} block Run: " + "; ".join(errors)},
         )
     st = ports(request)
+    # A workflow runs whole, so `smeltery run` refuses --temporal on one. Without this it would launch under a
+    # durable queue and die a second later on a flag the user never chose; said here, the reason is the truth.
+    if _workflow_issues(f.text) is not None and uses_temporal(st.task_queue):
+        return JSONResponse(
+            status_code=409,
+            content={
+                "reason": "this workspace runs on a durable queue, and a benchmark, refinement ladder or "
+                "reaction path runs whole rather than stage by stage. Run it from the command line."
+            },
+        )
     root = Path(st.settings.root)
     default = root / "out" / f"{p.campaign}-{st.clock.now().strftime('%Y%m%d-%H%M%S')}"
     out = confined_out(root, body.out, default)

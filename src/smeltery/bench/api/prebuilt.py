@@ -28,11 +28,16 @@ class Prebuilt(BaseModel):
     teaches: str  # the outcome of the example run and what reading it demonstrates
     tier: Tier  # where the landing page files it: one card per non-variant tier
     variant_of: str | None = None  # the prebuilt this is a variant of, folded under its card
-    verdict: M.Verdict  # of the example run
+    #: Of the example run; null for an example that ships none. An example asking a question about a method
+    #: ranks no candidates, so it has no verdict to be INCOMPLETE about: saying "missing run record" of one
+    #: would describe it as a broken ranking rather than a different kind of example.
+    verdict: M.Verdict | None = None
 
 
-def _example_verdict(record: dict[str, Any] | None) -> M.Verdict:
-    v = verdict_of(record) if record is not None else None
+def _example_verdict(record: dict[str, Any] | None) -> M.Verdict | None:
+    if record is None:
+        return None
+    v = verdict_of(record)
     if v is None:
         return M.Verdict(state="INCOMPLETE", winner=None, floor=None, missing=["run record"])
     return M.Verdict(state=v.state, winner=v.winner, floor=v.floor, missing=list(v.missing))

@@ -1,0 +1,4 @@
+# Where this example sits on the Bench landing page, read by bench/adapters/prebuilt_source.py. It lives beside
+# the example, not in a list in library code, for the reason that file's header gives.
+rank = 11          # the order the gallery shows, lowest first
+tier = "method_question"

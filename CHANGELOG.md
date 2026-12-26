@@ -31,6 +31,16 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   funnel parse *failing* rather than by its own marker, so the day `load_run` learns to read one every benchmark
   would have appeared as a screen with no candidates; and the benchmark table's summary rows were misaligned,
   because a column wide enough for the entry names was not wide enough for "mean |error|".
+- **A benchmark, a ladder or a reaction path can be started and run from Bench.** The landing page offered eight
+  examples; `smeltery new --from <name>` has always resolved a name against the prebuilts *and* the workflow
+  examples, so the three that ask a question about a method could be copied by somebody who knew a name and by
+  nobody who did not. They are now offered beside the rest, under a heading of their own, and the tier's words are
+  said once rather than over each of its cards. Starting one used to lead nowhere: Run checked every config as a
+  screen, so a benchmark was refused with four errors about a pocket, a field and a cut it does not have, although
+  the runner behind the button (`smeltery run`) has always dispatched on the config. Run now checks a workflow
+  config with the workflow's own validator and launches it; under a durable queue, where `smeltery run` refuses a
+  whole-run workflow, it says that instead of launching and dying on a flag nobody chose. An example that ships no
+  finished run reports no verdict rather than INCOMPLETE, which read as a broken ranking.
 - **The cache key and the run record cannot disagree about which build ran, and a test says so.** They were listed
   as one fact with two owners. They are not: `engines.key_identity` is a projection of the `identity` the record
   writes, not a second reader of the same registry. The test pins both halves of that -- every field the key

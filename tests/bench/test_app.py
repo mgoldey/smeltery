@@ -210,19 +210,26 @@ def test_demo_seeds_every_prebuilt_and_lists_their_runs_without_scf(tmp_path):
 
     root = tmp_path / "demo"
     added = _seed(root)
+    # Every example the landing page offers, from both packages that ship them.
     assert added == [
+        "alkane-benchmark",
         "azo-dyes",
         "benzoic-2tier",
         "benzoic-funnel",
         "benzoic-pbe",
         "benzoic-rhf",
+        "conformer-ladder",
         "danuglipron-halogen",
         "docking",
+        "proton-relay",
         "structure",
     ]
+    #: Of those, the ones that ship a finished run to read. A method question ships none: its answer is a
+    #: sentence in its own about.md, and seeding it gives a pipeline to run rather than a run to read.
+    with_a_run = [n for n in added if n not in ("alkane-benchmark", "conformer-ladder", "proton-relay")]
     c = TestClient(build_app(root, web_dir=tmp_path / "no-web"), base_url="http://localhost")
     runs = c.get("/api/runs").json()
-    assert len(runs) >= len(added)  # one finished run ships with each
+    assert len(runs) >= len(with_a_run)  # one finished run ships with each of those
     assert sorted(c.get("/api/pipelines").json()) == added
     assert c.get("/api/tasks").json() == []  # nothing was submitted: finished runs only
 

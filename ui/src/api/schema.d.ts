@@ -3674,10 +3674,10 @@ export interface components {
              * Tier
              * @enum {string}
              */
-            tier: "start_here" | "teaches_unranked" | "real_campaign" | "variant";
+            tier: "start_here" | "teaches_unranked" | "real_campaign" | "method_question" | "variant";
             /** Variant Of */
             variant_of?: string | null;
-            verdict: components["schemas"]["Verdict"];
+            verdict?: components["schemas"]["Verdict"] | null;
         };
         /** PreviewStarted */
         PreviewStarted: {
