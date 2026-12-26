@@ -356,7 +356,19 @@ def _next_round(request: Request, spec: M.NextRoundIn, staging: Path) -> tuple[s
     Everything that decides the round lives in `use_cases.next_round`; this only names the run and turns a refusal
     into a 400.
     """
-    text, files, notes, _ = _from_run(request, spec.run, allow_rebuild=bool(spec.rebuild_from_record))
+    # Three callers ask this question and two of them answer it the same way, so the rule is stated once, here.
+    #
+    # A plain fork from the home screen refuses, because the person is choosing a run from a list, can choose
+    # another, and should be told at the moment the choice is cheap that a copy is not what they would get.
+    #
+    # The run page's "open the pipeline that made this" and the next round both rebuild. Neither has another run
+    # to offer: the first is asking to see one run as a pipeline, and the second is the loop's own edge, where a
+    # refusal would mean a decision just recorded cannot be carried forward at all.
+    #
+    # What makes that safe is not that a rebuild is harmless -- it drops the comments -- but that it is never
+    # silent. The note goes in this pipeline's `notes`, which the workspace shows; the mark goes on its parent,
+    # into the record of any run launched from it, and out through `/api/compare/config`.
+    text, files, notes, _ = _from_run(request, spec.run, allow_rebuild=True)
     r = run(request, spec.run)
     digest = r.record["input_digest"]
     try:

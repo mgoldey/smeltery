@@ -3370,11 +3370,6 @@ export interface components {
              */
             drop?: string[];
             /**
-             * Rebuild From Record
-             * @description when the run's config was not kept beside it, rebuild the pipeline from the run's record instead of refusing; the rebuild recovers the candidates, the parent, the gates and the cut, but not the comments or the atom sites behind the pocket charges, and it is recorded as a rebuild
-             */
-            rebuild_from_record?: boolean | null;
-            /**
              * Run
              * @description the run whose decisions and proposals seed the next round
              */

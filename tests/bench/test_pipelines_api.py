@@ -399,3 +399,17 @@ def test_renaming_a_pipeline_keeps_its_identity_and_cloning_it_does_not(client_f
     assert copy.status_code in (200, 201), copy.text
     assert copy.json()["pipeline_id"] != made["pipeline_id"]
     assert copy.json()["parent_run"] == made["parent_run"]
+
+
+def test_the_next_round_rebuilds_rather_than_refusing_and_says_so(client_for, run_dir):
+    """The loop's own edge: refusing here would mean a decision just recorded cannot be carried forward at all,
+    and unlike the home screen's fork there is no other run to offer instead. What makes that safe is not that a
+    rebuild is harmless -- it drops the comments -- but that it is never silent."""
+    c, _ = client_for(run_dir)  # the bare fixture run: no config.toml beside it
+    rid = run_id_of(c)
+    candidates = [k for k in c.get(f"/api/runs/{rid}").json()["candidates"]]
+    _decide(c, rid, candidates[-1])  # a round needs a decision or a proposal, whatever the config question
+    r = _next(c, run=rid)
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert any("rebuilt from the run's record" in n for n in body["notes"]), body["notes"]

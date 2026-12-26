@@ -248,14 +248,6 @@ class NextRoundIn(BaseModel):
         default_factory=list,
         description="candidate names to delete outright; a reject stays and `smeltery run` drops it, a drop does not",
     )
-    rebuild_from_record: bool | None = Field(
-        None,
-        description=(
-            "when the run's config was not kept beside it, rebuild the pipeline from the run's record instead of "
-            "refusing; the rebuild recovers the candidates, the parent, the gates and the cut, but not the comments "
-            "or the atom sites behind the pocket charges, and it is recorded as a rebuild"
-        ),
-    )
 
 
 class PipelineCreate(BaseModel):
