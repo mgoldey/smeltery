@@ -20,6 +20,14 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   took nothing looked exactly like one whose store took everything. Each cacheable stage in `results.reuse` now
   carries `published`: `written`, `already_present`, or `failed: <reason>`. A stage nothing can store carries none,
   rather than claiming a write that never happened.
+- **A run whose structure was a PDB id can be re-run from its own directory with no network.** The fetched
+  structure is now kept under `inputs/<sha256>/` like any other input and read back from there. Staging could not
+  do it before, because at staging time a PDB id names nothing on disk; the bytes arrive later, when the structure
+  stage fetches them, and the only thing kept was the cleaned receptor, which is a different file -- re-running
+  from it would skip the chain selection and cleaning that produced it. The copy is offered only when its own
+  bytes still hash to what the manifest recorded, and the source it presents is the one the first run recorded,
+  not the path of the copy, since `inputs.structure.source` is inside the input digest and a re-run must hash to
+  the same inputs as the run it reproduces.
 - **A fork refuses rather than quietly rebuilding the config it could not copy.** Forking a run whose config was
   not kept beside it used to hand back a pipeline rebuilt from the record, which looks like a copy and is not: it
   drops the comments, and in this project a config carries its documentation in them. A fork exists to change one
@@ -132,12 +140,25 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   says what it means for this cut: a difference floor is the kind the paired cut compares, an absolute one bounds a
   single value and is conservative here by roughly sqrt(n). An absolute floor is allowed and labelled rather than
   refused, because a deliberately conservative floor is a choice someone may want to make on purpose.
+- **A reaction's transition state can be found with one config, with and without a catalyst.** `[reaction]` takes a
+  reactant and a product and does what is done by hand: a relaxed scan of the bonds that change for the guess
+  (`smeltery.workflows.scan`, which is new; ferric has the saddle search and the walk down, and nothing to start them
+  from), the climb to the transition state, and the walk down both sides, which must end at the reactant and product
+  given, isomer included, or the run fails and says what it found. `[catalyst]` runs the same reaction with the
+  catalyst there and compares. The example, `smeltery new --from proton-relay`, has a water molecule lower the barrier
+  of formamide's proton transfer from 46.2 to 19.5 kcal/mol at B3LYP/6-31G(d,p), the two published values, in 3 minutes
+  on 4 cores. `smeltery mcp` gains `find_reaction_path`. The engine vocabulary gains two tasks, `transition_state` and
+  `reaction_path`.
 - **Geometries can be optimized through a ladder of methods with one config.** `[refine]` embeds a molecule's
   conformers, or takes yours from an XYZ file, optimizes them at the cheapest level, and hands each dearer level only
   what stands within a window of the lowest, starting from the geometry the last one left. Duplicates are merged, a
   geometry that failed or whose bonds changed is dropped by name, and the record keeps every survivor's height at every
   level, so a window that nearly dropped a winner says so. `smeltery new --from conformer-ladder` takes 40 geometries
   of 2-aminoethanol to 7 at PBE-D3(BJ)/def2-SVP in under 3 minutes on 4 cores; `smeltery mcp` gains `refine_geometry`.
+- **The benchmark example's data is credited and its licence stated.** Its geometries and reference values are the ACONF
+  subset of GMTKN55, which its authors publish under CC BY 4.0. docs/licensing.md had called the terms unknown. The
+  file now carries the copyright line, the licence and what was changed, as that licence asks, and was compared with the
+  authors' own copy: every geometry and value is the same.
 - **A method can be benchmarked with one config.** Running a method over a reference set and working out its errors was
   a script everybody wrote. `[benchmark]` is the first of the workflows (`smeltery.workflows`, docs/workflows.md):
   configs `smeltery run` takes that ask something other than which analogue wins, so they have no parent, pocket or

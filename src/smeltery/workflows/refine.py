@@ -45,7 +45,7 @@ from ..model import HARTREE_TO_KCAL
 from ..record import file_sha256
 from . import check_keys, input_file, metric, positive, positive_int, stage_row
 from .benchmark_set import parse_levels
-from .levels import CalculationError, Calculator, Geometry, Level, closed_shell_problem, read_xyz
+from .levels import CalculationError, Calculator, Geometry, Level, bonds, closed_shell_problem, read_xyz
 
 SECTION = "refine"
 TABLES = (SECTION, "molecules")
@@ -114,18 +114,6 @@ def _mol(name: str, smiles: object):
     if odd % 2 or any(a.GetNumRadicalElectrons() for a in mol.GetAtoms()):
         raise ConfigError(f"[molecules] {name}: {smiles!r} is open-shell; these workflows are closed-shell")
     return mol
-
-
-def bonds(geom: Geometry) -> frozenset[tuple[int, int]]:
-    """Which atoms are bonded, read from the distances: closer than 1.25 times the sum of their covalent radii."""
-    from rdkit import Chem
-
-    table = Chem.GetPeriodicTable()
-    r = np.array([table.GetRcovalent(s) for s in geom.symbols])
-    x = geom.array
-    d = np.linalg.norm(x[:, None] - x[None], axis=-1)
-    i, j = np.nonzero(np.triu(d < 1.25 * (r[:, None] + r[None]), 1))
-    return frozenset(zip(i.tolist(), j.tolist(), strict=True))
 
 
 def shape(geom: Geometry) -> np.ndarray:

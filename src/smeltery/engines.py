@@ -51,6 +51,8 @@ SHA_PREFIX = "sha256:"
 TASKS: tuple[tuple[str, str], ...] = (
     ("single_point", "One energy (and its properties) at a geometry given, not changed"),
     ("geometry_optimization", "Relax a geometry to a stationary point"),
+    ("transition_state", "Climb to the saddle point between two minima"),
+    ("reaction_path", "Join two geometries by a path, or walk down both sides of a saddle point"),
     ("frequency", "Second derivatives: normal modes, zero-point and thermal corrections"),
     ("excited_states", "Vertical excitations at a geometry given, not changed"),
     ("conformer_search", "Build or search geometries of one molecule"),
