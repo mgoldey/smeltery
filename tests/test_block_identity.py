@@ -547,3 +547,42 @@ def test_a_blocks_pin_wins_over_the_runs_for_the_engine_it_names(monkeypatch):
     monkeypatch.setattr("smeltery.engines.enforce", lambda pins: seen.update(pins))
     cli._enforce_engine_pins({}, argparse.Namespace(require_engine=[]))
     assert seen == {"xtb": "6.7.1", "vina": "1.2.5"}
+
+
+def test_the_cache_key_reads_the_run_records_own_build_rather_than_a_second_source():
+    """The ownership question the design document leaves open, made harmless whichever way it is settled.
+
+    The cache key and the run record both state a block's engine build, which the component map flags as one fact
+    with two owners. They cannot disagree today, and this says why: `key_identity` is a projection of `identity`,
+    the same function the record writes, not a second reader of the same registry. So a build that reads one way
+    for the record cannot read another way for the key.
+    """
+    from smeltery import engines
+
+    for name in engines.known():
+        ident, key = engines.identity(name), engines.key_identity(name)
+        for field, value in key.items():
+            assert field in ident, (
+                f"key_identity({name!r}) selects {field!r}, which identity() does not return. The key would carry "
+                "None for it and stop telling two builds apart, with nothing failing to say so."
+            )
+            assert value == ident[field], (
+                f"key_identity({name!r})[{field!r}] is {value!r} but the record's identity says {ident[field]!r}: "
+                "the key and the record would disagree about which build ran."
+            )
+
+
+def test_the_part_of_a_build_a_key_carries_never_includes_where_it_sits():
+    """Two machines with the same build must agree, or nothing is ever reused across them.
+
+    `identity` is deliberately machine-specific, since the record should say where a binary was. The key must not
+    be, and the only way to keep that true as fields are added is to check it rather than to remember it.
+    """
+    from smeltery import engines
+
+    for name in engines.known():
+        key = engines.key_identity(name)
+        assert "path" not in key and "binary" not in key, (
+            f"key_identity({name!r}) carries {sorted(key)}, which names where the build sits: two machines with "
+            "the same engine would key apart and reuse nothing from each other."
+        )

@@ -155,15 +155,20 @@ A component owns a fact when it is the only thing that can be wrong about it.
 | fact | owner | holds? |
 | --- | --- | --- |
 | one computation's result | Ferric and the other engines | yes |
-| what a stage is | the method catalog and tier registry | **no**: `quantity` on `gfn2`/`forcefield` contradicts the tiers' own `produces()` (§2.2) |
-| what happened | the run record | yes, once lineage is in it |
-| a computation's identity | the cache | **no**: its key hashes all 239 package files, so a GUI edit invalidates every entry (§7, Operability 1) |
-| liveness | the job table | yes |
-| presentation | Bench, and nothing else | **no**: the pipeline name a run came from is invented in the browser (`openFromRun.ts:9-18`), and comments and proposals live in Bench's sqlite, outside the record and outside a bundle |
+| what a stage is | the method catalog and tier registry | yes, since the quantity split: `gfn2` and `forcefield` measure `E_gfn2` and `E_mmff`, neither contradicts its tier, and a conformance test keeps a declaration from drifting from the thing it describes |
+| what happened | the run record | yes: the lineage is in it, and so is whether its config was copied or rebuilt |
+| a computation's identity | the cache | yes, since the key became (engine, build, task, parameters) rather than a hash of all 239 package files. `key_identity` is a projection of the `identity` the record writes, not a second reader, and a test pins that, so the key and the record cannot disagree about which build ran |
+| liveness | the job table | yes: a supervisor that dies is reconciled to `failed` with the reason, and a silent run reads as `stalled`, derived on read so it cannot go stale |
+| presentation | Bench, and nothing else | **no**: comments and proposals live in Bench's sqlite, outside the record and outside a bundle, so a run that is exported or moved loses the discussion about it and nothing in the record says there was any |
 | delivery | the Tauri wrapper | **no**: it bakes the build machine's `.venv` path into the shipped binary (§7, Operability 5) |
 | the third-party boundary | the provider registry | yes |
 
-Four of eight do not hold. Each has a fix in §7.
+Six of eight hold. The pipeline name a run came from was listed here as invented in the browser; it is derived
+there from the run's own campaign and digest so that reopening finds the same pipeline, which is presentation
+deciding what to call something rather than inventing a fact, so it is not counted as a second owner.
+
+Two remain, each with its fix in §7. Delivery is the packaging work's. Comments and proposals are a question of
+what a bundle is for, which is open to him in §9.
 
 ---
 
@@ -174,9 +179,13 @@ Thirteen findings, grouped by the line of attack that found them and ranked with
 ### Local-first and data ownership
 
 **Ownership 1. The Reader role is refused by the server it rests on.** `--read-only` refuses every unsafe method with no safelist (`bench/security.py:10-12,100`), and commenting, proposing, *and the editor's own step and impact POSTs* are all unsafe methods (`api/pipelines.py:598,632`; `api/runs.py:742,784`). I ran it: all four return 403. So a read-only Bench cannot draw the palette at all, and `ui/e2e/read_only_proposals.spec.ts` exists because this defect already shipped once.
+
+Still open, and now the one place where this document asks for something the code argues against. The fix here is route intents, so that a reader can comment and the editor can still compute a preview. But `security.py` states the opposite as a decision, with a reason: "There is no safelist: a POST that only computes (an edit preview, a structure lookup) is refused too, so a public demo cannot write, and cannot be made to fetch or compute on a visitor's say-so." Loosening that is a judgement about what a public demo exposes, not a refactor, so it is open to him in §9 rather than taken here.
 *Fix.* Declare an intent per route — `read`, `annotate`, `mutate`, defaulting to `mutate` so nothing silently opens — and have `read_only` refuse `mutate` only. Add `--no-annotate` for the public demo case the blanket rule was protecting. `WhoAmI` returns `{can_read, can_annotate, can_mutate}` and the frontend gate takes which one it needs.
 
-**Ownership 2. "A run directory is re-runnable on its own" is false for `[structure]`, and forking degrades silently.** `stage_inputs` stages only what is a file on disk now (`run_inputs.py:76`), and `structure.spec` may be a PDB id, so re-running re-fetches from RCSB, whose revision is deliberately outside the input digest (`providers/structure.py:68-73`). Worse, `next_round.from_run` falls back to `rebuild(load())` when no staged config exists (`next_round.py:105-108`), and `rebuild` restores only a minimal pipeline — the measurement basis, the remedy ladder, `[structure]`, `[docking]` and the pocket sites are all lost, as its own comment says.
+**Ownership 2 (fixed). "A run directory is re-runnable on its own" was false for `[structure]`, and forking degraded silently.** A fetched structure is now staged under `inputs/<sha256>/` and read back from there, so a run whose structure was a PDB id re-runs from its own directory with no network; the source it presents is the one the first run recorded, because that source is inside the input digest. A fork of a run whose config was not kept is refused with a reason, and where a rebuild happens (the run page's "open the pipeline that made this", and the next round, neither of which has another run to offer) it is recorded as a rebuild, through to `/api/compare/config`. The finding as first written follows.
+
+~~"A run directory is re-runnable on its own" is false for `[structure]`, and forking degrades silently.~~ `stage_inputs` stages only what is a file on disk now (`run_inputs.py:76`), and `structure.spec` may be a PDB id, so re-running re-fetches from RCSB, whose revision is deliberately outside the input digest (`providers/structure.py:68-73`). Worse, `next_round.from_run` falls back to `rebuild(load())` when no staged config exists (`next_round.py:105-108`), and `rebuild` restores only a minimal pipeline — the measurement basis, the remedy ladder, `[structure]`, `[docking]` and the pocket sites are all lost, as its own comment says.
 *Fix.* Stage the resolved structure, not the spec: write the fetched text to `OUT/inputs/<sha256>/<spec>.pdb` and rewrite `structure.spec` to that path, with the original id in the manifest. The input digest is unchanged because it already hashes the text. Then make the lossy path impossible: `from_run` refuses with a reason instead of rebuilding, and any run Bench can open is launched with `--out` so it always stages a config. For runs that already exist, carry `lineage.reconstructed = [sections]` and refuse to call a reconstruction a difference.
 
 **Ownership 3. A bundle ships the whole cache, including other campaigns'.** `run_bundle` does `out.rglob("*")` with no exclusions (`api/runs.py:631-637`), and `al.py:939` puts a stage store inside `OUT` when `--stage-cache` is absent. Under a widened cache, "download the bundle" hands over every computation in the workspace.
@@ -238,3 +247,5 @@ Three claims in `2026-12-24-plan.md` were wrong and are withdrawn.
 2. Do MMFF and GFN2-xTB become rankers? Operability 3 closes the hole that lets them rank by accident. Making them real rankers needs a paired two-leg measurement and a floor measured on ΔΔ, which is a measurement campaign, not wiring.
 3. Where does the workspace live on macOS and Windows? Today it is XDG everywhere.
 4. Is the ELN boundary "Smeltery owns the run, not the lab"?
+5. Should `--read-only` keep refusing every unsafe method, or gain route intents so a reader can comment and the editor can still compute a preview? `security.py` argues for the first, in so many words: no safelist, so a public demo cannot be made to fetch or compute on a visitor's say-so. The second is what makes the Reader role work at all, and what the comment and proposal system was built for. This is a judgement about what a public demo exposes, which is why it is here rather than done.
+6. Should a stage's position become a value a config can set, so the funnel can be reordered in the editor? The declared needs-and-provides graph already refuses an order that consumes what nothing has produced (the cut first is refused), but it is silent about cost, and it allows two orders that are wrong in practice: PoseBusters after the SCFs, which measures expensively and then discards the pose, and MMFF strain before PoseBusters, which yields a strain number for a pose about to be rejected, because the strain tier only refuses a pose when a PoseBusters report already exists. So the order would need a third kind of declaration before the editor could stop either. More to the point, making the order editable reshapes the funnel's flow, which is his to settle.
