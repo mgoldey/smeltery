@@ -90,6 +90,11 @@ per-SCF log.
 smeltery bench my-acids --open
 ```
 
+**Dyes and quenchers.** A pipeline with an `[excited_states]` table instead of a pocket ranks molecules by how close they
+absorb to a wavelength you choose, calibrated on dyes you have measured. `smeltery bench --demo --open` includes a
+finished one, `azo-dyes`. Recomputing it is an estimated 14 to 26 hours, so read
+[docs/pipelines.md](docs/pipelines.md) before you start one.
+
 From here: `smeltery new --list` shows every example and what it needs; `--set` changes any setting by its dotted name
 (`excited_states.preset=tda-camb3lyp-svp`); and `--candidates-from RUN --top N` takes the best N of a finished run or
 active-learning loop. To start from nothing, `smeltery golden init --out myrun.toml`;
@@ -178,6 +183,7 @@ smeltery and [attestation](https://github.com/mgoldey/attestation) together, so 
 | Walk one pipeline from its config to its numbers | [docs/worked-example.md](docs/worked-example.md) |
 | Go from a target to a shareable result | [docs/golden-path.md](docs/golden-path.md) |
 | Start a pipeline from another, change it, calibrate it, chain it into active learning and a rescore | [docs/pipelines.md](docs/pipelines.md) |
+| Rank dyes or quenchers by where they absorb, and choose the settings | [docs/excited-state-campaign.md](docs/excited-state-campaign.md), [docs/tiers/excited_states.md](docs/tiers/excited_states.md) |
 | See what each tier computes, costs and may claim | [docs/tiers/index.md](docs/tiers/index.md) |
 | Use the Bench web app | [docs/bench.md](docs/bench.md) |
 | See how Bench is built (ports and adapters, the task supervisor) | [docs/architecture.md](docs/architecture.md) |

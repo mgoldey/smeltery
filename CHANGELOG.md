@@ -7,6 +7,11 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+- **The dye docs say what a first run costs and needs.** The `azo-dyes` example counted eight geometry optimizations;
+  it does 35, because its 27 reference dyes are computed too, and its run time is now given as an estimate (14 to 26
+  hours) and called one. The pages say that a dye run started from a terminal keeps finished molecules only with
+  `--stage-cache`. The campaign guide recommended unoptimized geometries, which the calibration found 111 nm off with no
+  ranking; it now starts from the calibrated settings. The README names the dye pipeline.
 - **The pinned stack moves to mcp 2.4.1** (was 2.3.0) in both environments. The stack's attestation moves from the
   0.5.1 release commit to 8c2cddf, the main commit that carries the matching pin; PyPI's attestation 0.5.1 still pins
   mcp 2.3.0. smeltery's own requirement is unchanged (`mcp>=2.3`).
