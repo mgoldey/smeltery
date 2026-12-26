@@ -60,6 +60,13 @@ on average. PBE-D3BJ/def2-tzvp is the better of the two on this set.
 
 Below that it prints every entry's error, the mean absolute and signed errors, the RMSD and the worst case.
 
+The geometries and reference values are the ACONF subset of
+[GMTKN55](https://github.com/grimme-lab/GMTKN55), (c) 2017 L. Goerigk, A. Hansen, C. Bauer, S. Ehrlich, A. Najibi,
+S. Grimme and co-authors, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): free to use and share,
+commercially too, with credit. If you publish with them, cite Phys. Chem. Chem. Phys. 19, 32184 (2017) and, for the
+reference values, D. Gruzman, A. Karton, J. M. L. Martin, J. Phys. Chem. A 113, 11974 (2009). `aconf.toml` carries the
+notice; keep it with any copy.
+
 * **Each structure is computed at the geometry in the set.** Nothing is optimized, because the reference values belong
   to those geometries.
 * **"Better" has to be earned.** Two levels are compared entry by entry, and one is called better only when the mean
