@@ -20,6 +20,12 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   took nothing looked exactly like one whose store took everything. Each cacheable stage in `results.reuse` now
   carries `published`: `written`, `already_present`, or `failed: <reason>`. A stage nothing can store carries none,
   rather than claiming a write that never happened.
+- **The cache key and the run record cannot disagree about which build ran, and a test says so.** They were listed
+  as one fact with two owners. They are not: `engines.key_identity` is a projection of the `identity` the record
+  writes, not a second reader of the same registry. The test pins both halves of that -- every field the key
+  selects exists in the record's identity and carries the same value, and the key never carries where a build sits,
+  since two machines with the same engine must agree or nothing is reused across them. Without it, renaming a field
+  in `identity` would silently leave the key carrying None for it and no longer telling two builds apart.
 - **A run whose structure was a PDB id can be re-run from its own directory with no network.** The fetched
   structure is now kept under `inputs/<sha256>/` like any other input and read back from there. Staging could not
   do it before, because at staging time a PDB id names nothing on disk; the bytes arrive later, when the structure
