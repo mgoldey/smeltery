@@ -168,8 +168,13 @@ def main() -> int:
     from fastapi.testclient import TestClient
 
     add_e2e_task_route(app)
+    # The fixture run is built in code and records no config file, so forking it is refused unless the rebuild is
+    # asked for -- which is the honest thing to ask here, because a rebuild is what this is. Writing a config.toml
+    # beside the fixture run to make the fork an ordinary copy would mean inventing a config that never ran, which
+    # is what the refusal exists to prevent.
     made = TestClient(app, base_url=f"http://127.0.0.1:{port}").post(  # e2e/bench.ts PIPELINE
-        "/api/pipelines", json={"name": "e2e", "from_run": runs[0]["id"]}
+        "/api/pipelines",
+        json={"name": "e2e", "from_run": runs[0]["id"], "rebuild_from_record": True},
     )
     assert made.status_code == 201, made.text
     if os.environ.get("BENCH_E2E_BROKEN_QUEUE"):
