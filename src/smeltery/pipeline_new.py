@@ -7,9 +7,9 @@
     smeltery new next --from my-dyes/ --candidates-from LOOP_DIR --top 6   # an active-learning loop's best 6
     smeltery new --list                                                    # the prebuilts, with what each needs
 
-`--from` is a prebuilt's name, a pipeline folder or a `.toml`. The new folder gets its `pipeline.toml` (comments and
-layout kept: every edit is made in the text, `smeltery.config_text`) and the input files it reads (a reference
-table, a pocket), never an old run. Then:
+`--from` is an example's name (a prebuilt, or a workflow's: docs/workflows.md), a pipeline folder or a `.toml`. The new
+folder gets its `pipeline.toml` (comments and layout kept: every edit is made in the text, `smeltery.config_text`) and
+the input files it reads (a reference table, a pocket), never an old run. Then:
 
 * `--set KEY=VALUE` (repeatable) sets one dotted key; VALUE is read as TOML (`600`, `true`, `"x"`), else as a string.
 * `--candidates-from` replaces the analogues by those of a finished `smeltery run` (its folder or run record) or of an
@@ -29,8 +29,10 @@ import sys
 import tomllib
 from pathlib import Path
 
+from . import workflows
 from .config import ConfigError, load_config
 from .config_text import set_value
+from .workflows import kind_of as workflow_kind
 
 #: Files of a source folder that are not inputs of the pipeline: its runs and its gallery entry.
 NOT_INPUTS = {"run", "imported", "about.md", "gallery.toml", "config.toml", "inputs", "__pycache__"}
@@ -44,6 +46,14 @@ def _prebuilt_names() -> list[str]:
     from .bench.adapters import prebuilt_source
 
     return prebuilt_source.ordered_names()
+
+
+def _workflow_examples() -> dict:
+    """{name: folder} of the workflow examples smeltery ships (smeltery.workflows, docs/workflows.md)."""
+    from importlib import resources
+
+    root = resources.files("smeltery.workflows").joinpath("examples")
+    return {d.name: d for d in sorted(root.iterdir(), key=lambda d: d.name) if d.joinpath("pipeline.toml").is_file()}
 
 
 def _source(src: str) -> tuple[str, dict[str, bytes]]:
@@ -63,10 +73,14 @@ def _source(src: str) -> tuple[str, dict[str, bytes]]:
     else:
         from .bench.adapters import prebuilt_source
 
+        examples = _workflow_examples()
+        if src in examples:
+            files = {f.name: f.read_bytes() for f in examples[src].iterdir() if f.is_file()}
+            text = files.pop("pipeline.toml").decode("utf-8")
+            return text, {n: b for n, b in files.items() if n not in NOT_INPUTS}
         if src not in prebuilt_source.names():
-            raise NewRefused(
-                f"--from {src!r} is not a pipeline folder, a .toml or a prebuilt ({', '.join(_prebuilt_names())})"
-            )
+            known = ", ".join([*_prebuilt_names(), *examples])
+            raise NewRefused(f"--from {src!r} is not a pipeline folder, a .toml or an example ({known})")
         files = {
             rel: node.read_bytes() for rel, node in prebuilt_source.copy_plan(src).items() if not rel.startswith("run/")
         }
@@ -182,6 +196,8 @@ def make(
     path.write_text(text, encoding="utf-8")
     try:
         cfg = load_config(path)
+        if (kind := workflow_kind(cfg)) is not None:  # its input files too, as `smeltery run --plan` reads them
+            workflows.module(kind).build(cfg)
         if "excited_states" in cfg:  # what `smeltery run --plan` checks too: the reference file, no circularity
             from .excited_run import build
 
@@ -202,6 +218,9 @@ def _list() -> str:
         rec = prebuilt_source.example_record(name)
         state = verdict_of(rec).state if rec else "no example run"
         lines.append(f"{name:22s} {state:10s} {about[1] if len(about) > 1 else ''}")
+    for name, folder in _workflow_examples().items():
+        first = folder.joinpath("about.md").read_text(encoding="utf-8").splitlines()[0]
+        lines.append(f"{name:22s} {'workflow':10s} {first}")
     return "\n".join(lines)
 
 

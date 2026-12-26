@@ -386,6 +386,8 @@ def metrics(results: dict) -> list[dict]:
     non-finite value (a one-pose analogue's sem is NaN) is written as such: computed and undefined, not missing. Values
     are JSON (`attestation_schema.spell_value`): NaN is the string "NaN"."""
     out: list[dict] = []
+    for m in results.get("metrics") or []:  # a workflow (smeltery.workflows) names its own final numbers
+        out.append(_metric(m["name"], m["value"], m["direction"], m["unit"], m["labels"]))
     for row in results.get("funnel") or []:
         stage = {"stage": str(row.get("stage"))}
         for key, name in (("candidates_in", "candidates_in"), ("candidates_out", "survivors")):
@@ -519,6 +521,11 @@ def data(legacy: dict, legacy_name: str, legacy_sha256: str) -> list[dict]:
     return out
 
 
+def _partial(results: dict) -> bool:
+    """Whether these are one candidate's partial results. A workflow (`results.workflow`) has no cut and is whole."""
+    return "funnel" not in results or ("cut" not in results and "workflow" not in results)
+
+
 def core_fields(
     legacy: dict,
     *,
@@ -556,7 +563,7 @@ def core_fields(
     own `ext` namespaces (`JobSpec.ext`, e.g. `smeltery.al`), merged beside `ext.smeltery`, which is never rewritten.
     """
     results = legacy.get("results") or {}
-    if "cut" not in results or "funnel" not in results:
+    if _partial(results):
         raise ValueError("a partial record (--only-candidate) is not a finished run: combine the partials first")
     input_digest = legacy.get("input_digest")
     if not isinstance(input_digest, str) or len(input_digest) < 12:
@@ -691,7 +698,7 @@ def write_core(
     if target.exists() and not overwrite:
         raise FileExistsError(f"{target} exists; pass overwrite (--force) to replace it")
     results = legacy.get("results") or {}
-    if "cut" not in results or "funnel" not in results:  # before touching anything
+    if _partial(results):  # before touching anything
         raise ValueError("a partial record (--only-candidate) is not a finished run: combine the partials first")
     target.unlink(missing_ok=True)  # the manifest is refused while a record exists
     shutil.rmtree(run_dir / _layout.STEPS_DIR, ignore_errors=True)  # steps/ is this module's alone in OUT

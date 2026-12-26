@@ -1,0 +1,7 @@
+# Does adding dispersion to a density functional fix its alkane conformer energies?
+# Every pairwise contact between the ends of a kinked chain is dispersion, which PBE alone does not have.
+campaign = "alkane-benchmark"
+
+[benchmark]
+set = "aconf.toml"                                   # geometries and reference values, in one file
+levels = ["pbe/def2-tzvp", "pbe-d3bj/def2-tzvp"]     # any "METHOD/BASIS", "gfn2", or your own list

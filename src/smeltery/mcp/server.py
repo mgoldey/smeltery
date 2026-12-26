@@ -1,7 +1,7 @@
-"""`smeltery mcp`: four coarse tools over the campaign funnel, for an agent with no quantum chemistry.
+"""`smeltery mcp`: coarse tools over the campaign funnel and the workflows, for an agent.
 
-The surface is INTENT-shaped, not config-shaped. A caller says which target, which ligands and which target class;
-it never picks a basis set, a functional, a convergence threshold or a pose count. Those come from the
+The screening surface is INTENT-shaped, not config-shaped. A caller says which target, which ligands and which target
+class; it never picks a basis set, a functional, a convergence threshold or a pose count. Those come from the
 target-class table (`src/smeltery/data/target_classes.toml`), which states a source for every default.
 
     screen_candidates(target, ligand_set, ...)   plan + submit, returns a handle at once (dry_run=True: plan only)
@@ -9,8 +9,15 @@ target-class table (`src/smeltery/data/target_classes.toml`), which states a sou
     explain_drop(candidate, handle)              why one molecule is not in the survivors
     estimate_cost(target, ligand_set, ...)       CPU-hours, candidates and memory, submitting nothing
 
-There is deliberately no fifth, catch-all tool: a question none of these four answers should come back as a
-refusal naming what IS answerable, not land in a bucket that answers everything badly.
+Three patterns people otherwise script by hand are workflows (`smeltery.workflows`), one tool each, followed by the
+same run_status and read by run_result. Here the caller DOES name levels of theory, because which method is good
+enough is the question being asked:
+
+    benchmark_method(levels, reference_set, ...)   how far off each level is over a set of known values
+    run_result(handle)                             a finished workflow's answer, numbers and files
+
+There is deliberately no catch-all tool: a question none of these answers should come back as a refusal naming what
+IS answerable, not land in a bucket that answers everything badly.
 
 Errors. An expected refusal -- an unknown target class, a ligand set of one, a screen over the configured ceiling
 -- is raised as `ToolError` carrying the refusal text, so the caller reads exactly what smeltery decided. Anything
@@ -35,8 +42,9 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from ..settings import SettingsError, resolve
-from . import screening, targets
+from . import screening, targets, workflows
 from .screening import Cost, Drop, Plan, Refusal, Screen, Status
+from .workflows import Result, Submitted
 
 log = logging.getLogger(__name__)
 
@@ -82,7 +90,7 @@ def _class_list() -> str:
 
 
 def build_server(ctx: ToolContext | None = None) -> MCPServer:
-    """The server, with its four tools registered. `ctx` is for tests: it pins the settings and the workspace."""
+    """The server, with its tools registered. `ctx` is for tests: it pins the settings and the workspace."""
     ctx = ctx if ctx is not None else ToolContext(resolve(os.environ))
     server = MCPServer(SERVER_NAME, instructions=INSTRUCTIONS)
     classes = _class_list()
@@ -209,7 +217,72 @@ def build_server(ctx: ToolContext | None = None) -> MCPServer:
             max_candidates=ceiling.max_candidates,
         )
 
+    def submit(cfg: dict, given: dict[tuple[str, str], str], out_dir, dry_run: bool, confirm: bool) -> Submitted:
+        return workflows.submit(
+            cfg,
+            settings=ctx.settings,
+            given=given,
+            out_dir=out_dir,
+            root=ctx.root,
+            dry_run=dry_run,
+            confirm=confirm,
+            backend=ctx.backend,
+        )
+
+    @server.tool(
+        name="benchmark_method",
+        description=(
+            "Measure how accurate one or more calculation methods are, by running each over a set of molecules whose "
+            "answers are already known, and return a handle immediately. " + LEVEL_HELP + " `reference_set` is a set "
+            f"smeltery ships ({', '.join(sorted(workflows.REFERENCE_SETS))}) or a file in the format docs/workflows.md "
+            "gives. Every molecule is calculated at the geometry in the set. Once run_status says complete, "
+            "run_result gives each method's average, largest and signed errors, every entry's own error, and, for "
+            "two or more methods, whether the set is able to tell which is better. " + SUBMIT_HELP
+        ),
+    )
+    @_guard
+    def benchmark_method(
+        levels: list[str],
+        reference_set: str = "alkane-conformers",
+        campaign: str | None = None,
+        out_dir: str | None = None,
+        dry_run: bool = False,
+        confirm: bool = False,
+    ) -> Submitted:
+        cfg = {"campaign": campaign or "benchmark", "benchmark": {"levels": levels}}
+        given = {("benchmark", "set"): workflows.reference_set(reference_set)}
+        return submit(cfg, given, out_dir, dry_run, confirm)
+
+    @server.tool(
+        name="run_result",
+        description=(
+            "The answer of a finished benchmark_method run, read from that run's own record: a sentence or two in "
+            "plain words, the final numbers with their units, the full detail behind them (every entry), the files "
+            "the run wrote, and how many calculations it did, reused from an earlier identical one, or lost. "
+            "`handle` is what the tool that started the run returned. A run that is still going, or that failed, is "
+            "refused with its state; a screen is refused, because explain_drop answers for those."
+        ),
+    )
+    @_guard
+    def run_result(handle: str) -> Result:
+        return workflows.result(handle, settings=ctx.settings, root=ctx.root, backend=ctx.backend)
+
     return server
+
+
+#: How a caller names a level of theory, for a reader with no chemistry.
+LEVEL_HELP = (
+    "A method is written as its name, a slash and a basis set: 'hf/def2-svp' (Hartree-Fock), 'pbe/def2-tzvp' or "
+    "'b3lyp/def2-svp' (density functionals), with '-d3bj' after a functional to add dispersion "
+    "('pbe-d3bj/def2-tzvp'), 'rimp2/cc-pvdz' (second-order perturbation theory), or just 'gfn2' (GFN2-xTB, fast and "
+    "approximate; needs the xtb program). A method this installation cannot run is refused before anything is "
+    "submitted."
+)
+SUBMIT_HELP = (
+    "This call never waits for the calculations: poll run_status(handle). dry_run=True only checks the request and "
+    "says how many calculations it is. smeltery has no cost model for these, so under a configured CPU-hour ceiling "
+    "they are refused unless confirm=True."
+)
 
 
 #: The one class default a caller may replace, explained for a reader with no chemistry.
@@ -240,12 +313,13 @@ INSTRUCTIONS = (
     "interaction with the pocket's electric field, and comparing that against a reference molecule. Start with "
     "estimate_cost or screen_candidates(dry_run=True) to see what a screen would cost, then screen_candidates to "
     "submit it, run_status to poll, and explain_drop to ask why a molecule did not survive. Nothing here waits "
-    "for a calculation, and no tool invents a number it could not compute."
+    "for a calculation, and no tool invents a number it could not compute. A second family answers questions about "
+    "methods and molecules on their own, with no pocket: benchmark_method, then run_status, then run_result."
 )
 
 
 def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) -> int:
-    """`smeltery mcp`: serve the four tools over stdio. 2 for a bad setting."""
+    """`smeltery mcp`: serve the tools over stdio. 2 for a bad setting."""
     env = os.environ if env is None else env
     ap = argparse.ArgumentParser(
         prog="smeltery mcp",

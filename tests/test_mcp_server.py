@@ -33,7 +33,15 @@ from smeltery.mcp.server import ToolContext, build_server  # noqa: E402
 from smeltery.settings import resolve  # noqa: E402
 
 FAKE_RUNNER = [sys.executable, str(Path(fake_ferric.__file__).resolve()), "_job"]
-TOOLS = {"screen_candidates", "run_status", "explain_drop", "estimate_cost"}
+TOOLS = {
+    "screen_candidates",
+    "run_status",
+    "explain_drop",
+    "estimate_cost",
+    # the workflows' (tests/test_mcp_workflows.py drives them on the real engine)
+    "benchmark_method",
+    "run_result",
+}
 #: The reference, one analogue the cut resolves and drops, and the one it keeps (the fake engine's field term
 #: grows with atom count, so octanol separates from propanol by more than 2 x their combined standard error).
 LIGANDS = {"ethanol": "CCO", "propanol": "CCCO", "octanol": "CCCCCCCCO"}
@@ -138,7 +146,7 @@ def kept_poses(finished):
 # ---- the surface -------------------------------------------------------------------------------------------
 
 
-def test_the_surface_is_four_intent_tools_each_with_an_output_schema(server):
+def test_the_surface_is_intent_tools_each_with_an_output_schema(server):
     tools = server.tools()
     assert {t.name for t in tools} == TOOLS
     for t in tools:

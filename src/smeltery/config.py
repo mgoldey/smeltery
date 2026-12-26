@@ -151,6 +151,10 @@ def validate_config(cfg: dict) -> dict:
 
     The top-level keys and every method section's rules come from the method registry: each registration's
     `validate`, or the generic section check (`_validate_section`) for one that declares only its knobs."""
+    from . import workflows  # late: a workflow module raises this module's ConfigError
+
+    if workflows.kind_of(cfg) is not None:  # a benchmark, a path, a refinement: no parent, pocket or cut to check
+        return workflows.validate(cfg)
     _check_keys("the top level", cfg, top_keys())
     for key in ("campaign", "parent", "candidates"):
         if key not in cfg:

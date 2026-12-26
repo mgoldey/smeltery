@@ -102,6 +102,16 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   says what it means for this cut: a difference floor is the kind the paired cut compares, an absolute one bounds a
   single value and is conservative here by roughly sqrt(n). An absolute floor is allowed and labelled rather than
   refused, because a deliberately conservative floor is a choice someone may want to make on purpose.
+- **A method can be benchmarked with one config.** Running a method over a reference set and working out its errors was
+  a script everybody wrote. `[benchmark]` is the first of the workflows (`smeltery.workflows`, docs/workflows.md):
+  configs `smeltery run` takes that ask something other than which analogue wins, so they have no parent, pocket or
+  cut. It runs each level of theory over a reference set, reports every entry's error and the averages, names what
+  failed, and calls one level better than another only when the set can tell. Every calculation goes through the stage
+  store like a screen's. The example, `smeltery new --from alkane-benchmark`, shows PBE 0.59 kcal/mol off on 15 alkane
+  conformer energies and PBE-D3(BJ) 0.07, in 99 s on 4 cores. `smeltery mcp` gains `benchmark_method`, and `run_result`,
+  which reads a finished workflow's answer. Density functionals run on `defgrid3` here: ferric 0.1.0rc15's default grid
+  puts butane's two conformers in the wrong order. Bench leaves these runs out of its list instead of showing a
+  finished run as a dead screen; it has no page for them yet.
 - **The API serves what a run reused.** `results.reuse` was written and no route served it, so the one question the
   stage ladder exists to answer -- computed here, or served from the store -- could not be asked of the API at all.
   `GET /api/runs/{id}/reuse` serves the block unchanged, its per-stage provenance and its `scf` sub-block included.

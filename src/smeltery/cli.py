@@ -231,6 +231,7 @@ from .run_outputs import (  # noqa: F401 -- moved to `smeltery.run_outputs`; re-
     write_pose_sdfs,
 )
 from .run_view import QUANTITY  # noqa: F401 -- re-exported: the measured quantity
+from .workflows import kind_of as workflow_kind
 
 
 def __getattr__(name: str):
@@ -514,6 +515,46 @@ def _run_excited(cfg: dict, args, explicit_out: bool, config_info: dict | None) 
     print(excited_run.format_table(plan, rec, res))
     print(f"\nrun record: {path}\ninput_digest {rec.input_digest}")
     return 4 if args.fail_on_unranked and res.unranked_at_boundary else 0
+
+
+def _run_workflow(cfg: dict, args, config_info: dict | None, started_at, given: dict, extra_ext) -> int:
+    """`smeltery run` on a workflow config (smeltery.workflows): a benchmark, not a screen, so it has no cut."""
+    from . import workflows
+    from .core_record import emit_core_record
+
+    if args.only_candidate is not None or args.combine or args.temporal:
+        raise ConfigError(
+            f"a [{workflows.kind_of(cfg)}] workflow runs whole: no --only-candidate, --combine or --temporal"
+        )
+    if args.plan:
+        print(workflows.describe(cfg))
+        return 0
+    stages = None
+    if config_info is not None:
+        from .reuse import RunStages, store_for
+
+        stages = RunStages(args.out, store_for(args.stage_cache), recompute=args.recompute or ())
+        if stages.why_not:
+            print(f"stage reuse off: {stages.why_not}")
+    lineage = lineage_block(args.from_pipeline, args.from_run, args.forked_at)
+    path, rec = workflows.run(cfg, args.out, stages=stages, config_info=config_info, lineage=lineage)
+    if stages is not None:
+        from .reuse import discard_progress
+
+        discard_progress(args.out)
+    core = emit_core_record(
+        path,
+        started_at,
+        run_id=args.run_id,
+        config=None if config_info is not None else given,
+        arm=args.arm,
+        extra_ext=extra_ext,
+    )
+    print(workflows.format_results(rec.results))
+    print(f"\nrun record: {path}\ninput_digest {rec.input_digest}")
+    if core is not None:
+        print(f"core record: {core}")
+    return 0
 
 
 def _enforce_engine_pins(cfg: dict, args) -> None:
@@ -821,6 +862,8 @@ def main(argv: list[str] | None = None) -> int:
                     f"[{again[0].section}] re-measures every pose under other fields, which a partial "
                     "(--only-candidate) run does not do and a combine cannot; run the whole config, or use --temporal"
                 )
+        if workflow_kind(cfg) is not None:  # no parent, pocket or cut: its own path (smeltery.workflows)
+            return _run_workflow(cfg, args, config_info, started_at, given, extra_ext)
         if "excited_states" in cfg:  # no pocket, poses or field: its own short path (smeltery.excited_run)
             return _run_excited(cfg, args, explicit_out, config_info)
         if args.temporal and not args.plan:

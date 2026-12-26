@@ -1,8 +1,8 @@
-"""smeltery's MCP surface: four coarse screening tools (`smeltery mcp`, docs/mcp.md).
+"""smeltery's MCP surface: coarse tools for screens and workflows (`smeltery mcp`, docs/mcp.md).
 
-Importing this package pulls in nothing from the `mcp` extra: `smeltery.mcp.screening` and
-`smeltery.mcp.targets` are plain smeltery, and only `smeltery.mcp.server` imports the SDK. `main` says so
-with one line instead of a traceback when the extra is missing.
+Importing this package pulls in nothing from the `mcp` extra: `smeltery.mcp.screening`,
+`smeltery.mcp.workflows` and `smeltery.mcp.targets` are plain smeltery, and only `smeltery.mcp.server` imports the
+SDK. `main` says so with one line instead of a traceback when the extra is missing.
 """
 
 from __future__ import annotations
