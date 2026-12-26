@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import re
 import subprocess
+import tomllib
 import sys
 from pathlib import Path
 
@@ -16,6 +18,10 @@ from smeltery.pocket import pdb2pqr_version
 
 PREBUILT = Path(__file__).resolve().parent.parent / "src" / "smeltery" / "prebuilt"
 NAMES = ["benzoic-rhf", "benzoic-pbe", "docking", "structure", "danuglipron-halogen", "azo-dyes"]
+#: The other package that ships examples. These answer a question about a method rather than ranking
+#: candidates, so `verdict_of` has nothing to say about them and the checks below are their own.
+WORKFLOW_EXAMPLES = Path(__file__).resolve().parent.parent / "src" / "smeltery" / "workflows" / "examples"
+WORKFLOW_NAMES = ["alkane-benchmark", "conformer-ladder", "proton-relay"]
 
 
 #: Folders whose full plan embeds every analogue (a 74-atom parent: minutes of MCS), so the config test plans
@@ -153,3 +159,41 @@ def test_each_prebuilt_run_is_its_configs_run(name):
     digest = _plan_digest(folder)
     assert records[0].name == f"run-{digest[:12]}.json", "run/ has no record for the current config digest"
     assert record["input_digest"] == digest
+
+
+@pytest.mark.parametrize("name", WORKFLOW_NAMES)
+def test_each_method_examples_run_is_its_configs_run(name):
+    """The committed run of an example that asks about a method: one record, this config's, with an answer.
+
+    Its config's own run is established by bytes rather than by a digest: re-planning a workflow means running
+    it, minutes of SCFs, which is what `scripts/build_prebuilt.py` is for. What this asserts is what a reader
+    relies on -- that the record in `run/` was produced by the `pipeline.toml` shipped beside it, and that it
+    says in a sentence what it found, since that sentence is what the landing page shows."""
+    from smeltery import workflows
+
+    folder = WORKFLOW_EXAMPLES / name
+    assert (folder / "pipeline.toml").is_file()
+    if not (folder / "run").exists():
+        pytest.skip(f"{name} has no run/ yet: generate it with scripts/build_prebuilt.py {name}")
+    records = sorted((folder / "run").glob("run-*.json"))
+    assert len(records) == 1, f"run/ should hold exactly one record, found {[r.name for r in records]}"
+    record = json.loads(records[0].read_text(encoding="utf-8"))
+    results = record["results"]
+    # The staged config is the shipped one with every input path rewritten to its content-addressed copy, so put
+    # the sources back and the two must agree to the byte: a difference anywhere else means the shipped config
+    # has moved on from the shipped record and the two no longer describe one run. Checking the digests at the
+    # same time is what makes that a claim about the data as well as the text -- the record was produced from
+    # these exact input files, not from files that once had these names.
+    staged = (folder / "run" / "config.toml").read_text(encoding="utf-8")
+    for key, inp in sorted(results["config"]["inputs"].items()):
+        source = folder / inp["source"]
+        assert source.is_file(), f"{name}: {key} names {inp['source']}, which is not shipped"
+        assert hashlib.sha256(source.read_bytes()).hexdigest() == inp["sha256"], f"{name}: {key} has changed"
+        assert (folder / "run" / inp["copy"]).is_file(), f"{name}: {key} was not staged into run/"
+        staged = staged.replace(inp["copy"], inp["source"])
+    assert staged == (folder / "pipeline.toml").read_text(encoding="utf-8")
+    # `results.workflow` is the one key that tells the run store, the Runs table and the landing page that this
+    # ranks nothing. If it ever disagreed with the config, a finished run would be listed as a broken ranking.
+    assert results["workflow"] == workflows.kind_of(tomllib.loads((folder / "pipeline.toml").read_text()))
+    assert results["answer"].strip()
+    assert results["calculations"]["failed"] == 0, results["calculations"]

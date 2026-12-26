@@ -215,6 +215,15 @@ export function BenchHome() {
                           {copy ? <p className="lede prebuilt-why">{copy.lede}</p> : null}
                           <div className="prebuilt-name mono">{card.name}</div>
                           <div className="prebuilt-about">{card.about}</div>
+                          {/* A method example ranks nothing, so it has no verdict to show. What it has is the
+                              sentence its shipped run answered, and that is the reason to read one at all, so it
+                              sits outside the fold: the answer is here before anyone spends the minutes to
+                              reproduce it. */}
+                          {card.answer ? (
+                            <div className="prebuilt-teaches">
+                              <strong>It answered:</strong> {card.answer}
+                            </div>
+                          ) : null}
                           <details className="prebuilt-more">
                             <summary>What it shows, and what it needs</summary>
                             <div className="prebuilt-teaches">{card.teaches}</div>

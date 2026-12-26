@@ -224,12 +224,18 @@ def test_demo_seeds_every_prebuilt_and_lists_their_runs_without_scf(tmp_path):
         "proton-relay",
         "structure",
     ]
-    #: Of those, the ones that ship a finished run to read. A method question ships none: its answer is a
-    #: sentence in its own about.md, and seeding it gives a pipeline to run rather than a run to read.
-    with_a_run = [n for n in added if n not in ("alkane-benchmark", "conformer-ladder", "proton-relay")]
+    #: Every example ships a finished run, but the two kinds are listed apart, because the run store files a
+    #: record with `results.workflow` as a method run. So a method question seeded here gives an answer to read
+    #: and not only a pipeline to run, and it gives it in the method table.
+    method_questions = ["alkane-benchmark", "conformer-ladder", "proton-relay"]
+    ranking = [n for n in added if n not in method_questions]
     c = TestClient(build_app(root, web_dir=tmp_path / "no-web"), base_url="http://localhost")
     runs = c.get("/api/runs").json()
-    assert len(runs) >= len(with_a_run)  # one finished run ships with each of those
+    assert len(runs) >= len(ranking)  # one finished run ships with each of those
+    method_runs = c.get("/api/workflow-runs").json()
+    assert sorted(r["campaign"] for r in method_runs) == method_questions
+    # The point of shipping their runs: the answer is readable before anyone spends the minutes to reproduce it.
+    assert all(r["answer"].strip() for r in method_runs), method_runs
     assert sorted(c.get("/api/pipelines").json()) == added
     assert c.get("/api/tasks").json() == []  # nothing was submitted: finished runs only
 
