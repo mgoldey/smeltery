@@ -95,9 +95,14 @@ def read_workflow_run(request: Request, run_id: str) -> Any:
         # a 500, and the reason says which it was.
         table_error = f"this build cannot lay out a {kind!r} run's table: {type(e).__name__}: {e}"
 
-    section = results.get(kind) if isinstance(results.get(kind), dict) else {}
-    files = [str(x) for x in results.get("files", []) if isinstance(x, str)]
-    calcs = results.get("calculations") if isinstance(results.get("calculations"), dict) else {}
+    # Bound once and then narrowed: two `get` calls of the same key cannot be narrowed together, so the type
+    # stays `Any | None | dict` and the model's `Mapping[str, Any]` rejects it.
+    raw_section = results.get(kind)
+    section: dict[str, Any] = raw_section if isinstance(raw_section, dict) else {}
+    raw_calcs = results.get("calculations")
+    calcs: dict[str, Any] = raw_calcs if isinstance(raw_calcs, dict) else {}
+    raw_files = results.get("files")
+    files = [x for x in raw_files if isinstance(x, str)] if isinstance(raw_files, list) else []
     return WorkflowRunDoc(
         id=r["id"],
         workflow=kind,
