@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useCanWrite } from "../api/capabilities";
 import { api, unwrap, type Schemas } from "../api/client";
 import { outName, runOfTask, taskOut } from "./runIdentity";
-import { runsQuery, tasksQuery } from "../api/queries";
+import { runsQuery, taskCalcsQuery, tasksQuery } from "../api/queries";
 
 type Task = Schemas["Task"];
 const LIVE = new Set(["queued", "running"]);
@@ -37,7 +37,7 @@ function fmt(s: number | null): string {
 }
 
 /** "n of N SCFs" with a bar, for a run that checkpoints; nothing at all when the task has no progress to report. */
-export function RunProgress({ progress }: { progress: Task["progress"] }) {
+export function RunProgress({ progress, taskId }: { progress: Task["progress"]; taskId?: string }) {
   if (!progress) return null;
   const { done, total, reused } = progress;
   const resumed =
@@ -52,7 +52,33 @@ export function RunProgress({ progress }: { progress: Task["progress"] }) {
       <span className="run-progress-text">
         {done} of {total} SCFs{resumed}
       </span>
+      {taskId ? <Measuring taskId={taskId} /> : null}
     </div>
+  );
+}
+
+/**
+ * Which candidate and pose the run is on now, from the last line of its own checkpoint.
+ *
+ * The bar above counts SCFs, which cannot answer this: a run whose first candidate has six poses and whose second
+ * has two is not half way through its candidates when it is half way through its SCFs. `GET /tasks/{id}/calcs`
+ * serves the lines themselves, so this is read off the run rather than worked out from its totals.
+ *
+ * Nothing is drawn where there is nothing to say -- a task that is not a run, one that has written no line yet,
+ * one that finished and deleted its checkpoint -- because an empty line under the bar would read as a stall.
+ */
+function Measuring({ taskId }: { taskId: string }) {
+  const calcs = useQuery(taskCalcsQuery(taskId, 1));
+  const last = calcs.data?.present ? calcs.data.calcs.at(-1) : undefined;
+  if (!last?.candidate) return null;
+  const pose = last.pose === null || last.pose === undefined ? "" : `, pose ${last.pose}`;
+  const leg = last.leg ? ` (${last.leg})` : "";
+  return (
+    <span className="run-progress-text" data-testid="run-measuring">
+      {last.served ? "Served" : "Measuring"} {last.candidate}
+      {pose}
+      {leg}
+    </span>
   );
 }
 
@@ -226,7 +252,7 @@ export function WorkPanel({
                       OOM
                     </span>
                   ) : null}
-                  <RunProgress progress={t.progress} />
+                  <RunProgress progress={t.progress} taskId={t.id} />
                 </td>
                 <td className="num" data-testid="elapsed">
                   {fmt(

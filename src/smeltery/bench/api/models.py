@@ -380,6 +380,46 @@ class RunConfig(BaseModel):
     changed: bool = False
 
 
+class TaskCalc(BaseModel):
+    """One finished SCF of a live run, as its checkpoint line holds it.
+
+    The fields a progress panel needs and no more: which candidate and pose, which leg (vacuum or field), the rung,
+    how long it took, whether it converged, and whether the line was served from the store rather than computed
+    here. The line carries the measurement itself too; this route is about progress, so the energy stays in the
+    record.
+
+    `served` reads the line's own `reused_from`, which only a served leg carries, so it is a fact about the line
+    rather than a guess: a served leg has no `seconds` of its own, because nothing ran for it in this run.
+    `converged` is absent on a served line for the same reason, and on any line written before it was recorded.
+    """
+
+    candidate: str | None = None
+    pose: int | None = None
+    leg: str | None = None
+    rung: int | None = None
+    seconds: float | None = None
+    converged: bool | None = None
+    served: bool = False
+
+
+class TaskCalcs(BaseModel):
+    """What a live run has finished so far, line by line, from its own checkpoint.
+
+    `present` is False with a `reason` when there is no checkpoint to read: the task is not a run, it has not
+    written its first line, or it finished and deleted the file. A finished run's lines are in its record, not
+    here, so an empty list and a missing file are different facts and this says which.
+
+    `calcs` is the tail, oldest first, bounded by `lines`. `torn` counts lines that would not parse: a write cut
+    short by a kill is skipped rather than reported as a crash, and saying how many were skipped is better than
+    quietly showing fewer.
+    """
+
+    present: bool
+    calcs: list[TaskCalc] = []
+    torn: int = 0
+    reason: str | None = None
+
+
 class RunRecheck(BaseModel):
     """A stage recheck that was submitted: the task running it, and where it will land.
 

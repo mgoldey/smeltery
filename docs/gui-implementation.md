@@ -285,9 +285,16 @@ Not owned by a component above, and each a few lines:
     definition) belongs to a quantity the catalog types as a gate and not a ranker. Giving `systematic_floor` a
     kind means deciding what each measured floor actually bounds, which is a measurement question and not a
     refactor.
-15. `GET /api/tasks/{id}/calcs`, the live checkpoint's own lines. `GET /api/tasks` gives `done`, `total` and
-    `reused`, so per-candidate and per-pose progress and any expected finish are derived in the browser with
-    nothing behind them.
+15. ~~`GET /api/tasks/{id}/calcs`, the live checkpoint's own lines.~~ Done: the tail of `OUT/calcs.partial.jsonl`,
+    oldest first and bounded, with the fields a progress panel needs -- candidate, pose, leg, rung, seconds,
+    whether it converged, and whether the line was served from the store, which reads the line's own `reused_from`
+    rather than guessing. A line that will not parse is skipped and counted in `torn`, since a write cut short by a
+    kill is a torn line rather than a crash, and showing fewer lines silently would hide it. `present` is false
+    with a reason for each of the three ways there is nothing to read: the task is not a run, it has written no
+    line yet, or it finished and deleted the checkpoint, its lines now being in its record. The work panel reads
+    the last line and says which candidate and pose the run is on, which the SCF bar above it cannot answer: a
+    candidate with six poses and one with two are not half the run each. An expected finish is still not offered,
+    because a mean SCF time over a mixed ladder would be a guess dressed as an estimate.
 16. A read state for comments. `CommentOut` carries none and the store is keyed by the run's input digest rather
     than by a reader, so "unread" cannot honestly be shown to anyone.
 
