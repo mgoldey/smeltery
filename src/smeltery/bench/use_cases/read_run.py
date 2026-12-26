@@ -120,9 +120,21 @@ def recorded_config(run) -> dict[str, Any]:
     the documentation. A run whose config was not kept beside it gets `text` None and a `reason` instead of a
     reconstruction, because a plausible-looking config that is not the one that ran is worse than none. A file that
     changed since the run read it is still shown -- it is what is on disk -- but never silently (`changed`)."""
+    # Whether this run's config was rebuilt from another run's record rather than copied from it. Recorded at the
+    # fork and read back here, because the rebuilt file is an ordinary config and its text cannot say.
+    parent = run.record.get("results", {}).get("lineage", {})
+    parent = parent.get("parent_run", {}) if isinstance(parent, dict) else {}
+    rebuilt = parent.get("rebuilt_from_record", "") if isinstance(parent, dict) else ""
+    rebuilt = rebuilt if isinstance(rebuilt, str) else ""
     cfg = run.record.get("results", {}).get("config")
     if not isinstance(cfg, dict) or not cfg.get("file"):
-        return {"file": None, "sha256": None, "text": None, "reason": "this run's record does not name a config file"}
+        return {
+            "file": None,
+            "sha256": None,
+            "text": None,
+            "reason": "this run's record does not name a config file",
+            "rebuilt_from_record": rebuilt,
+        }
     out = Path(run.out_dir).resolve()
     path = (out / cfg["file"]).resolve()
     if not inside(out, path):
@@ -131,6 +143,7 @@ def recorded_config(run) -> dict[str, Any]:
             "sha256": cfg.get("sha256"),
             "text": None,
             "reason": f"the record names {cfg['file']}, which is outside the run directory",
+            "rebuilt_from_record": rebuilt,
         }
     if not path.is_file():
         return {
@@ -138,6 +151,7 @@ def recorded_config(run) -> dict[str, Any]:
             "sha256": cfg.get("sha256"),
             "text": None,
             "reason": f"the record names {cfg['file']}, but it is no longer beside the run",
+            "rebuilt_from_record": rebuilt,
         }
     text = path.read_text(encoding="utf-8")
     digest = hashlib.sha256(text.encode()).hexdigest()
@@ -149,6 +163,7 @@ def recorded_config(run) -> dict[str, Any]:
         "text": text,
         "reason": "this file has changed since the run read it" if changed else None,
         "changed": changed,
+        "rebuilt_from_record": rebuilt,
     }
 
 

@@ -104,6 +104,9 @@ def _lineage_flags(f: PipelineFile | None) -> list[str]:
         out += ["--from-run", f"{digest}:{stamp}" if stamp else str(digest)]
         if forked_at := parent.get("forked_at"):
             out += ["--forked-at", str(forked_at)]
+        # A rebuild is a property of the fork, not of this run, so it travels with the parent and is recorded once.
+        if rebuilt := parent.get("rebuilt_from_record"):
+            out += ["--rebuilt-from-record", str(rebuilt)]
     return out
 
 

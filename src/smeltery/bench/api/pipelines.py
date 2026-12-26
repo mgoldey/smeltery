@@ -304,14 +304,26 @@ def pipeline_bundle(request: Request, name: str) -> FileResponse:
     )
 
 
-def _from_run(request: Request, run_id: str) -> tuple[str, dict[str, Path], list[str]]:
-    """(config text, {relative path: file to copy}, notes) for a new pipeline built from run `run_id`."""
+def _from_run(
+    request: Request, run_id: str, *, allow_rebuild: bool = False
+) -> tuple[str, dict[str, Path], list[str], str]:
+    """(config text, {relative path: file to copy}, notes, rebuilt_from_record) for a pipeline built from `run_id`.
+
+    The last element is empty for the ordinary case, where the text is the run's own config copied byte for byte,
+    and a sentence when `allow_rebuild` let a reconstruction through instead.
+    """
     r = row(request, run_id)
-    start = next_round.from_run(Path(r["path"]).parent, record(request, run_id), lambda: run(request, run_id))
-    return start.toml, start.files, start.notes
+    start = next_round.from_run(
+        Path(r["path"]).parent,
+        record(request, run_id),
+        lambda: run(request, run_id),
+        allow_rebuild=allow_rebuild,
+    )
+    note = [start.rebuilt_from_record] if start.rebuilt_from_record else []
+    return start.toml, start.files, start.notes + note, start.rebuilt_from_record
 
 
-def _parent_of(request: Request, run_id: str) -> dict | None:
+def _parent_of(request: Request, run_id: str, rebuilt_from_record: str = "") -> dict | None:
     """`{"input_digest": ..., "record_sha256": ...}` for run `run_id`, or None when its record names no digest.
 
     Both halves are content, not places: the digest says which run, and `record_sha256` says which version of that
@@ -331,6 +343,10 @@ def _parent_of(request: Request, run_id: str) -> dict | None:
     # The moment of forking, observed here because this is where it happens: the workspace's own clock, not the
     # launch's, since a pipeline may be forked today and run next week.
     parent["forked_at"] = ports(request).clock.now().isoformat()
+    if rebuilt_from_record:
+        # Recorded here and not worked out later: the rebuilt config is a real file with real settings, so nothing
+        # in the text says it was rebuilt, and a diff against the parent would read every dropped comment as an edit.
+        parent["rebuilt_from_record"] = rebuilt_from_record
     return parent
 
 
@@ -340,7 +356,7 @@ def _next_round(request: Request, spec: M.NextRoundIn, staging: Path) -> tuple[s
     Everything that decides the round lives in `use_cases.next_round`; this only names the run and turns a refusal
     into a 400.
     """
-    text, files, notes = _from_run(request, spec.run)
+    text, files, notes, _ = _from_run(request, spec.run, allow_rebuild=bool(spec.rebuild_from_record))
     r = run(request, spec.run)
     digest = r.record["input_digest"]
     try:
@@ -422,12 +438,18 @@ def create_pipeline(request: Request, body: M.PipelineCreate) -> Any:
     else:
         assert body.from_run is not None
         try:
-            text, files, notes = _from_run(request, body.from_run)
+            text, files, notes, rebuilt = _from_run(
+                request, body.from_run, allow_rebuild=bool(body.rebuild_from_record)
+            )
         except next_round.InputsMissing as e:
+            return JSONResponse(status_code=409, content={"reason": str(e)})
+        except next_round.NextRoundRefused as e:
+            # The run's config cannot be copied. 409, not 400: the request is well formed and it is the run that
+            # cannot answer it, and the reason says what asking for a rebuild would and would not recover.
             return JSONResponse(status_code=409, content={"reason": str(e)})
         # `from_run` was a request parameter and was written down nowhere, so no run pointed at its parent and no
         # parent at its children. The pipeline records it, and a run launched from the pipeline can say so.
-        parent_run = _parent_of(request, body.from_run)
+        parent_run = _parent_of(request, body.from_run, rebuilt)
     try:
         made = store.create(name, text, files, parent_run)
     except ValueError as e:

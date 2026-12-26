@@ -108,3 +108,22 @@ def test_a_run_from_no_parent_adds_nothing_to_the_core_record_inputs():
     legacy = {"results": {"config": {"file": "config.toml", "sha256": "c0ffee", "inputs": {}}}}
     rows = data(legacy, "run-abc.json", "bb" * 32)
     assert [r["name"] for r in rows] == ["config.toml", "run-abc.json"]
+
+
+def test_a_rebuild_is_recorded_on_the_parent_and_dropped_where_there_is_no_parent():
+    """A rebuild is a property of the fork, so it belongs beside the run that was forked from.
+
+    It has to be recorded rather than worked out later: the rebuilt config is a real file with real settings, so
+    nothing in its text says it was rebuilt, and without this a diff against the parent reads every comment the
+    rebuild dropped as an edit somebody made.
+    """
+    from smeltery.lineage import block
+
+    out = block("p:1", "d:2", "2026-01-01T00:00:00", "rebuilt from the record, which drops its comments")
+    assert out is not None
+    assert out["parent_run"]["rebuilt_from_record"] == "rebuilt from the record, which drops its comments"
+    # No parent, no fork: a note about a rebuild with nothing to have been rebuilt from says less than nothing,
+    # exactly as `forked_at` is dropped in the same case.
+    only_template = block("p:1", None, None, "rebuilt from the record")
+    assert only_template == {"template": {"id": "p", "config_sha256": "1"}}
+    assert block(None, None, None, "rebuilt from the record") is None

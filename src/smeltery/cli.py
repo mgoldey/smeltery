@@ -536,7 +536,9 @@ def _run_workflow(cfg: dict, args, config_info: dict | None, started_at, given: 
         stages = RunStages(args.out, store_for(args.stage_cache), recompute=args.recompute or ())
         if stages.why_not:
             print(f"stage reuse off: {stages.why_not}")
-    lineage = lineage_block(args.from_pipeline, args.from_run, args.forked_at)
+    lineage = lineage_block(
+        args.from_pipeline, args.from_run, args.forked_at, getattr(args, "rebuilt_from_record", None)
+    )
     path, rec = workflows.run(cfg, args.out, stages=stages, config_info=config_info, lineage=lineage)
     if stages is not None:
         from .reuse import discard_progress
@@ -694,6 +696,16 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="when the pipeline this run came from was built from its parent run, as the workspace recorded it. "
         "Goes on results.lineage.parent_run; ignored without --from-run, since it would be a time for nothing",
+    )
+    run.add_argument(
+        "--rebuilt-from-record",
+        dest="rebuilt_from_record",
+        metavar="WHAT",
+        default=None,
+        help="that the pipeline this run came from was rebuilt from the parent run's record rather than copied "
+        "from its config, and what the rebuild could not carry. Goes on results.lineage.parent_run; ignored "
+        "without --from-run. A rebuilt config is an ordinary file, so nothing in its text says it was rebuilt, and "
+        "a later diff against the parent would read what the rebuild dropped as edits somebody made",
     )
     run.add_argument(
         "--stage-cache",
@@ -887,6 +899,7 @@ def main(argv: list[str] | None = None) -> int:
                 from_pipeline=args.from_pipeline,  # the finalize writes results.lineage from these two
                 from_run=args.from_run,
                 forked_at=args.forked_at,
+                rebuilt_from_record=getattr(args, "rebuilt_from_record", None),
             )
         if args.only_candidate is not None:
             if args.only_candidate not in cfg["candidates"]:
@@ -1006,7 +1019,11 @@ def main(argv: list[str] | None = None) -> int:
         rec, out = run_plan(plan, checkpoint=scf if scf is not None else checkpoint, stages=stages)
         if config_info is not None:
             rec.results["config"] = config_info
-        if (lineage := lineage_block(args.from_pipeline, args.from_run, args.forked_at)) is not None:
+        if (
+            lineage := lineage_block(
+                args.from_pipeline, args.from_run, args.forked_at, getattr(args, "rebuilt_from_record", None)
+            )
+        ) is not None:
             rec.results[LINEAGE_KEY] = lineage  # where this run came from, as the launcher named it
         reuse = stages.summary() if stages is not None else None
         if reuse is not None:

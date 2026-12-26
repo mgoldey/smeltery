@@ -119,3 +119,39 @@ def test_the_route_answers_which_setting_differs(client_for, run_dir):
     assert body["same"] is True and body["changed"] == []
     assert body["a"]["sha256"] == body["b"]["sha256"] == hashlib.sha256(A.encode()).hexdigest()
     assert any(line["tag"] == " " for line in body["lines"]), "its own text, unchanged throughout"
+
+
+def test_a_rebuilt_config_is_named_as_rebuilt_so_its_differences_do_not_read_as_edits():
+    """The one case where the differences are real and still not edits.
+
+    A config rebuilt from a record is an ordinary file with ordinary settings, so its text cannot say it was
+    rebuilt. Diffed against the run it was forked from it is full of real differences -- every comment the rebuild
+    dropped, every setting the record did not carry -- and a reader asking "what did I change" would take all of
+    them for changes somebody made. The run records the rebuild at the fork, and this route says so.
+    """
+    from smeltery.bench.use_cases.config_diff import diff
+
+    a = {"file": "config.toml", "sha256": "a" * 64, "text": '# why\ncampaign = "x"\n', "rebuilt_from_record": ""}
+    b = {
+        "file": "config.toml",
+        "sha256": "b" * 64,
+        "text": 'campaign = "x"\n',
+        "rebuilt_from_record": "rebuilt from the run's record, which does not carry its comments",
+    }
+    out = diff(a, b)
+    assert out["same"] is False  # the comment really is gone
+    assert "config b was rebuilt" in out["rebuilt"] and "not all edits somebody made" in out["rebuilt"]
+    # Two ordinary configs say nothing, rather than a reassurance nobody asked for.
+    assert diff(a, dict(a))["rebuilt"] == ""
+
+
+def test_a_side_with_no_text_still_reports_a_rebuild_on_the_other():
+    """The two facts are independent: one side unreadable does not stop the other from being a reconstruction, and
+    a reader who sees only "no config text" would otherwise never learn it."""
+    from smeltery.bench.use_cases.config_diff import diff
+
+    a = {"file": None, "sha256": None, "text": None, "reason": "no config", "rebuilt_from_record": ""}
+    b = {"file": "c.toml", "sha256": "b" * 64, "text": "x = 1\n", "rebuilt_from_record": "rebuilt from the record"}
+    out = diff(a, b)
+    assert out["changed"] is None and "no config text for run a" in out["reason"]
+    assert "config b was rebuilt from the record" in out["rebuilt"]

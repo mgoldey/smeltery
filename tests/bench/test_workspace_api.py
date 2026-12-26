@@ -360,7 +360,9 @@ def test_a_rebuilt_run_keeps_its_own_gate_settings_not_the_workspace_defaults(cl
     _gates_record(run_dir, {"forcefield": True, "max_strain_kcal": 7.0})
     c, _ = client_for(run_dir)
     assert c.put("/api/methods/forcefield", json={"defaults": {"max_strain_kcal": 9.5}}).status_code == 200
-    made = c.post("/api/pipelines", json={"name": "next", "from_run": run_id_of(c)}).json()
+    # These two are about the rebuild itself, so they ask for it: a fork of a run with no config beside it is
+    # refused by default, since a reconstruction silently changes more than a fork is meant to.
+    made = c.post("/api/pipelines", json={"name": "next", "from_run": run_id_of(c), "rebuild_from_record": True}).json()
     assert tomllib.loads(made["toml"])["gates"] == {"forcefield": True, "max_strain_kcal": 7.0}
 
 
@@ -368,7 +370,7 @@ def test_a_rebuilt_run_without_a_strain_setting_gets_none_from_the_workspace(cli
     _gates_record(run_dir, {"forcefield": True})
     c, _ = client_for(run_dir)
     assert c.put("/api/methods/forcefield", json={"defaults": {"max_strain_kcal": 9.5}}).status_code == 200
-    made = c.post("/api/pipelines", json={"name": "next", "from_run": run_id_of(c)}).json()
+    made = c.post("/api/pipelines", json={"name": "next", "from_run": run_id_of(c), "rebuild_from_record": True}).json()
     assert tomllib.loads(made["toml"])["gates"] == {"forcefield": True}
 
 

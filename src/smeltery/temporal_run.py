@@ -181,6 +181,7 @@ class RunInput:
     #: `results.lineage` by the finalize. Defaults keep an old history's payload decodable, as every field above.
     from_pipeline: str | None = None
     from_run: str | None = None
+    rebuilt_from_record: str | None = None
     #: `--forked-at`: when the pipeline was built from its parent run, for `results.lineage.parent_run`.
     forked_at: str | None = None
 
@@ -849,7 +850,7 @@ def record_sync(done: _Finishing, inp: RunInput) -> RunSummary:
         rec.results["dropped_poses"] = done.dropped
     if inp.config_info is not None:
         rec.results["config"] = inp.config_info
-    if (lineage := lineage_block(inp.from_pipeline, inp.from_run, inp.forked_at)) is not None:
+    if (lineage := lineage_block(inp.from_pipeline, inp.from_run, inp.forked_at, inp.rebuilt_from_record)) is not None:
         rec.results[LINEAGE_KEY] = lineage  # where this run came from, as the launcher named it
     if done.stages is not None and (reuse := done.stages.summary()) is not None:
         rec.results["reuse"] = reuse  # what this run reused and stored; absent without a store, as before
@@ -1692,6 +1693,7 @@ def run_cli(
     from_pipeline: str | None = None,
     from_run: str | None = None,
     forked_at: str | None = None,
+    rebuilt_from_record: str | None = None,
 ) -> int:
     """`smeltery run --temporal`: 0 done, 2 the server is down (never a silent fallback), 3 the run failed. `arm` /
     `ext` (`--arm`, `--ext-json`) reach the core record at its first write, as in a plain run. `stage_cache`
@@ -1722,6 +1724,7 @@ def run_cli(
             from_pipeline=from_pipeline,
             from_run=from_run,
             forked_at=forked_at,
+            rebuilt_from_record=rebuilt_from_record,
         )
         try:
             s = await start_and_wait(client, inp, task_queue, poll_s)

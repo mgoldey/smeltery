@@ -62,11 +62,18 @@ class InputsMissing(Exception):
 
 @dataclass
 class Start:
-    """A new pipeline's first state: its config text, {relative path: file to copy into its folder}, and notes."""
+    """A new pipeline's first state: its config text, {relative path: file to copy into its folder}, and notes.
+
+    `rebuilt_from_record` is empty for the ordinary case, where the text is the parent's own config file copied
+    byte for byte. It is a sentence when the text was reconstructed from the parent's record instead, saying what
+    the reconstruction could not recover, because the rebuilt file is a real config with real settings and nothing
+    in the text says it was rebuilt.
+    """
 
     toml: str
     files: dict[str, Path] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    rebuilt_from_record: str = ""
 
 
 def rebuild(r: Any) -> Start:
@@ -95,16 +102,48 @@ def rebuild(r: Any) -> Start:
             f"This run's {len(inputs['field'])} pocket charges are recorded as positions, not as the atom sites that "
             "placed them, so they are not carried over: place the sites again by clicking atoms."
         )
-    return Start(toml=dumps(p.to_config()), notes=notes)
+    # What the reconstruction is missing, said once here so every caller reports the same thing. The comments are
+    # the loss that matters: in this project a config carries its documentation in them.
+    lost = ["its comments"]
+    if inputs.get("field"):
+        lost.append("the atom sites behind its pocket charges")
+    if not cut:
+        lost.append("the cut's settings, which its record did not hold")
+    return Start(
+        toml=dumps(p.to_config()),
+        notes=notes,
+        rebuilt_from_record="rebuilt from the run's record, which does not carry " + " or ".join(lost),
+    )
 
 
-def from_run(out_dir: Path, record: dict, load: Callable[[], Any]) -> Start:
+def from_run(out_dir: Path, record: dict, load: Callable[[], Any], *, allow_rebuild: bool = False) -> Start:
     """A new pipeline built from the run in `out_dir` whose record is `record`: its recorded config and the input
-    copies it names. A run that recorded no config file is rebuilt from its record (`rebuild(load())`, where `load`
-    returns the loaded run). Raises `InputsMissing` when a recorded input copy is not there."""
+    copies it names. Raises `InputsMissing` when a recorded input copy is not there.
+
+    A run whose config was not kept beside it is **refused**, not quietly rebuilt. `read_run.recorded_config`
+    already answers this question the strict way, because a plausible-looking config that is not the one that ran
+    is worse than none, and a fork is the place where that matters most: the whole point of a fork is to change one
+    thing and compare, and a reconstruction silently changes many.
+
+    `allow_rebuild` is the caller saying it wants the reconstruction anyway, which is a reasonable thing to want
+    when the alternative is starting from nothing. The Start it gets back says it was rebuilt and what was lost, so
+    the pipeline, the run it launches and the compare view can all say so rather than presenting a rebuild as a copy.
+    """
     cfg = record.get("results", {}).get("config")
     cfg_file = out_dir / cfg["file"] if isinstance(cfg, dict) and cfg.get("file") else None
     if cfg_file is None or not cfg_file.is_file():
+        if not allow_rebuild:
+            named = cfg.get("file") if isinstance(cfg, dict) and cfg.get("file") else None
+            missing = (
+                f"the record names {named}, but it is no longer beside the run"
+                if named
+                else ("this run's record does not name a config file")
+            )
+            raise NextRoundRefused(
+                f"this run's config cannot be copied: {missing}. It can be rebuilt from the record instead, which "
+                "recovers the candidates, the parent, the gates that ran and the cut, but not the comments or the "
+                "atom sites behind the pocket charges; ask for that explicitly if you want it."
+            )
         return rebuild(load())
     files: dict[str, Path] = {}
     for dotted, info in (cfg.get("inputs") or {}).items():
