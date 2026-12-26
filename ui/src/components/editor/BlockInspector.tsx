@@ -42,7 +42,14 @@ export function BlockInspector({
       <h3>What it is</h3>
       <dl className="facts">
         <dt style={muted}>Engine</dt>
-        <dd data-fact="engine">{block.identity.engine}</dd>
+        <dd data-fact="engine">
+          {block.identity.engine}
+          {block.identity.engine_note ? (
+            // A block with no engine to name says why here rather than on the ladder, where the row has no room:
+            // smeltery's own arithmetic, a package the engine registry does not key, or one the provider decides.
+            <span style={muted}> · {block.identity.engine_note}</span>
+          ) : null}
+        </dd>
         <dt style={muted}>Version</dt>
         <dd data-fact="version">
           {block.identity.version ? <span className="mono">{block.identity.version}</span> : "not read here"}

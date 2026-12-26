@@ -1880,6 +1880,12 @@ export interface components {
             /** Engine */
             engine: string;
             /**
+             * Engine Note
+             * @description why no engine is named, where none is: smeltery's own arithmetic, or one the provider decides
+             * @default
+             */
+            engine_note: string;
+            /**
              * Task
              * @description what this block asks the engine for
              */

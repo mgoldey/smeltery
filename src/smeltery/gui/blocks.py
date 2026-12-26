@@ -35,27 +35,6 @@ from .steps import STEP_LABELS
 # None is an external program on PATH, whose version the RUN records and this screen does not claim to know.
 
 #: method key -> (engine, distribution or None, what this block asks the engine for)
-ENGINES: dict[str, tuple[str, str | None, str]] = {
-    "structure": ("pdb2pqr30", None, "prepare a receptor and type the pocket's charges"),
-    "pocket": ("pdb2pqr30", None, "read the pocket's point charges"),
-    "docking": ("AutoDock Vina", "vina", "search the parent's poses"),
-    "bound_pose": ("RDKit", "rdkit", "jitter a bound conformer into the parent's poses"),
-    "given_poses": ("RDKit", "rdkit", "move every candidate's own conformer as one rigid set"),
-    "paired_poses": ("RDKit", "rdkit", "copy the parent pose's common core into each analogue"),
-    "parity": ("smeltery", "smeltery", "count the electrons of every pose"),
-    "pocket_relax": ("RDKit (MMFF94)", "rdkit", "minimise each substituent against a wall at the pocket charges"),
-    "field_clash": ("smeltery", "smeltery", "measure every pose atom against every pocket charge"),
-    "posebusters": ("PoseBusters", "posebusters", "check every pose for validity"),
-    "forcefield": ("RDKit (MMFF94)", "rdkit", "energy and strain of every pose"),
-    "gfn2": ("xtb", None, "a GFN2 single point in the field and in vacuum"),
-    "field_interaction": ("ferric", "ferric", "an RHF single point in the field and in vacuum"),
-    "field_dft_interaction": ("ferric", "ferric", "a PBE + D3 single point in the field and in vacuum"),
-    "excited_states": ("ferric", "ferric", "singlet excitations per conformer"),
-    "calibration": ("ferric", "ferric", "the reference dyes, for the shift against their lab bands"),
-    "charge_sensitivity": ("ferric with pdb2pqr30", "ferric", "the measurement repeated under a second charge model"),
-    "baseline": ("RDKit", "rdkit", "logP, and MM/GBSA when a file gives it"),
-    "cut": ("smeltery", "smeltery", "rank the paired ddE against the parent"),
-}
 
 # ------------------------------------------------------------------------------------------------ in words
 #
@@ -115,22 +94,36 @@ class Identity:
     version: str | None
     version_basis: str
     task: str
+    engine_note: str = ""
 
 
 def identity(key: str) -> Identity:
-    """Block `key`'s identity. The version is read from the installed distribution, through the same ladder the run
-    record uses (`smeltery.record.package_identity`), so the screen and the record cannot disagree."""
-    engine, dist, task = ENGINES.get(key, ("smeltery", "smeltery", method(key).summary or method(key).label))
-    if dist is None:
-        on_path = f"{engine} is a program on PATH; the run records its version, this screen does not"
-        return Identity(engine, None, on_path, task)
-    from smeltery.record import package_identity
+    """Block `key`'s identity, read from the catalog and the engine registry.
 
-    ident = package_identity(dist)
+    The engines and the task come from the block itself (`Method.engines`, `Method.asks_for`), and the build from
+    `smeltery.engines.identity`, which is what the run record reads, so the screen and the record cannot disagree.
+    This screen used to carry its own table of engine names, which was a second answer and wrong in two places: it
+    named Vina for `docking`, whose engine follows the provider a run was built with, and smeltery for every block
+    whose tier states nothing. A block that declares no engine says so, and its `engine_note` says why.
+    """
+    m = method(key)
+    asks = m.asks_for or m.summary or m.label
+    names = m.engines
+    if not names:
+        why = m.engine_note or "this block declares no engine"
+        return Identity("none declared", None, "no engine is declared, so there is no build to read", asks, why)
+    from smeltery import engines as engine_module
+
+    shown = ", ".join(names)
+    if len(names) > 1:
+        several = "the run records a build for each of them; this screen names one build only"
+        return Identity(shown, None, several, asks, m.engine_note)
+    ident = engine_module.identity(names[0])
     version = ident.get("version")
+    basis = str(ident.get("provenance") or "UNKNOWN")
     if version is None:
-        return Identity(engine, None, f"{dist} is not installed here, so no run can use this block yet", task)
-    return Identity(engine, str(version), str(ident.get("provenance") or "UNKNOWN"), task)
+        return Identity(shown, None, basis, asks, m.engine_note)
+    return Identity(shown, str(version), basis, asks, m.engine_note)
 
 
 def takes(m: Method) -> list[str]:

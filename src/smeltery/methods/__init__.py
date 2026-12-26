@@ -132,6 +132,10 @@ class MethodSpec:
     params: tuple = ()
     extras: tuple[str, ...] = ()
     order: int | None = None
+    declares_engines: tuple[str, ...] = ()
+    declares_task: str | None = None
+    engine_note: str = ""
+    asks_for: str = ""
     measures: str | None = None
     ranks_on: str | None = None
     rank_evidence: str = ""
@@ -140,6 +144,17 @@ class MethodSpec:
     memory_model: Callable[[], str] | None = None
 
     def __post_init__(self) -> None:
+        # A block with no tier -- a hook or a gate -- has nothing for the catalog to read an engine from, so it
+        # declares them here instead. A tier's own declaration still wins (`Method.engines`), because that is what
+        # the stage cache keys on; these are checked the same way, so a typo cannot become a second answer.
+        from ..engines import ENGINES as _ENGINES
+        from ..engines import check_task as _check_task
+        from ..engines import known as _known
+
+        unknown = [n for n in self.declares_engines if n not in _ENGINES]
+        if unknown:
+            raise ValueError(f"method {self.key!r}: unknown engine(s) {unknown}; one of {list(_known())}")
+        _check_task(self.declares_task, f"method {self.key!r}")
         if self.slot is not None and self.slot not in SLOTS:
             raise ValueError(f"method {self.key!r}: unknown slot {self.slot!r}; slots: {SLOTS}")
         if self.step is not None and self.step not in STEP_KEYS:

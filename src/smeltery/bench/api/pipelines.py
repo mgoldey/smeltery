@@ -798,6 +798,10 @@ class BlockIdentity(BaseModel):
     version: str | None = Field(description="the installed build; null when this machine cannot be asked")
     version_basis: str = Field(description="how that version was read, or why there is none")
     task: str = Field(description="what this block asks the engine for")
+    engine_note: str = Field(
+        default="",
+        description="why no engine is named, where none is: smeltery's own arithmetic, or one the provider decides",
+    )
 
 
 class BlockFlow(BaseModel):
@@ -987,7 +991,11 @@ def pipeline_ladder(body: LadderRequest) -> LadderOut:
                 role=m.role,
                 implicit=m.implicit,
                 identity=BlockIdentity(
-                    engine=ident.engine, version=ident.version, version_basis=ident.version_basis, task=ident.task
+                    engine=ident.engine,
+                    version=ident.version,
+                    version_basis=ident.version_basis,
+                    task=ident.task,
+                    engine_note=ident.engine_note,
                 ),
                 reads=[_flow(f) for f in block_model.reads(p, key)],
                 read_by=[_flow(f) for f in block_model.read_by(p, key)],

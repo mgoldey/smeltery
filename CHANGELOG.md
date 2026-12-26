@@ -23,6 +23,26 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   first one's entry. Per-SCF reuse is not wired on that path yet; its legs run in their own activities. The store
   survives the stage checkpoints, which is what lets the measurement see it, and a payload from an execution
   started before the field decodes with it unset, as that run behaved.
+- **The report's control sweep no longer depends on the order it clicks in.** The browser test that checks nothing
+  on the report edits the method or starts work clicks every button on the page, from a list taken before the first
+  click. Clicking one can remove it -- a submitted comment form, or a mark-read button with nothing left to mark --
+  which renumbers every button after it, and an index-bound locator then waits for an element that will never
+  attach. The loop holds each button's own node instead, so a node that has gone fails at once and cannot be
+  renumbered underneath the loop; a click that fails for any other reason now names the button it was on.
+- **The mark-read button shows once a page, not once a thread.** The mark covers a whole run, but the button sat on
+  every comment thread, and the report page renders one per candidate and one per pose: the same count, repeated,
+  each press doing the same run-wide thing. It is on the run's own thread now, where the discussion is.
+- **Every block declares its engine, its task and what it asks that engine to do.** The pipeline editor carried a
+  table of its own from method key to engine name, which was a second answer and wrong in two places: it named
+  AutoDock Vina for `docking`, whose engine follows from the provider a run was built with, and smeltery for every
+  block whose tier declares nothing. Eleven of the nineteen blocks it named have no tier at all, so the catalog
+  reported no engine for any of them. `MethodSpec` gains `declares_engines`, `declares_task`, `engine_note` and
+  `asks_for`; `Method.engines` and `Method.task` fall back to the first two, the tier's own declaration still
+  winning wherever there is one, because that is what the stage cache keys on. A block that can name no engine says
+  why: the cut, parity and the field-clash gate are smeltery's own arithmetic, PoseBusters is a package the engine
+  registry does not key, and docking and rescoring follow the provider. The editor reads the engine's build through
+  `smeltery.engines.identity`, the ladder the run record uses, so a binary on PATH now shows the version the record
+  would carry. No cache key moved: `CACHEABLE_TIERS` is the two ferric tiers and both declare `ferric` on the tier.
 - **A finished run record cannot be overwritten, on either backend.** A record is named for its config's input
   digest and the write that ends a run replaces whatever sits at that path, so launching into a directory that
   already holds one destroys it. The in-process path refused that; the durable path did not, and a durable run
