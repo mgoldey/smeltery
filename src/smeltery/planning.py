@@ -112,6 +112,12 @@ class Plan:
             inputs["floor"]["applies_to"] = self.floor_applies_to
         if "max_strain_kcal" in gates:  # only when set, so configs from before this knob keep their digests
             inputs["gates"]["max_strain_kcal"] = float(gates["max_strain_kcal"])
+        # Only when the order actually differs from the registered one, so a config that spells the default out
+        # keeps its digest while a reordered run gets an identity of its own. It is an input, not a preference:
+        # a pose PoseBusters would reject is strained when the force field runs first and is not when it does
+        # not, so two runs of one config in two orders are not the same measurement.
+        if (resolved := gate_order(self.cfg)) != default_gate_order():
+            inputs["gates"]["order"] = list(resolved)
         if "field_clash" in self.cfg:  # only when set, so configs from before this gate keep their digests
             fc = self.cfg["field_clash"]
             inputs["field_clash"] = {
@@ -529,21 +535,53 @@ def cfg_poses_relax(cfg: dict) -> bool:
     return bool(cfg.get("poses", {}).get("relax_unmapped", False))
 
 
+def default_gate_order() -> tuple[str, ...]:
+    """The gate switches of `[gates]` in the order the method registry puts their stages in.
+
+    Derived, not written out, so a gate registered later takes its place here without this file changing.
+    """
+    from .methods import execution_order, registry
+
+    reg = registry()
+    by_key = {s.key: s.gate_key for s in reg.values() if s.gate_key is not None}
+    return tuple(by_key[k] for k in execution_order() if k in by_key)
+
+
+def gate_order(cfg: dict) -> tuple[str, ...]:
+    """The order this config runs its gates in: what `[gates] order` lists, then every other gate.
+
+    A config that lists only some of its gates is not an error. The listed ones run in the order given and the
+    rest keep their registered places after them, so switching a gate on does not silently reorder the run or
+    force the list to be rewritten.
+    """
+    default = default_gate_order()
+    given = cfg.get("gates", {}).get("order")
+    if not given:
+        return default
+    listed = [str(k) for k in given]
+    return tuple(listed + [k for k in default if k not in listed])
+
+
 def _run_gates(
     plan_cfg: dict, cands: list[Candidate], field, pocket_path: Path | None, log: list, results: dict
 ) -> list:
-    """The recorded stages between pairing and the SCFs. Returns the tiers to put in the record.
+    """The recorded stages between pairing and the SCFs, run in this config's gate order. Returns the tiers to
+    put in the record.
 
     Every gate is evaluated on every pose of every candidate and its per-pose result goes into `results`
     (`posebusters`: {candidate: PoseReport.to_dict()}, `strain_kcal`: {candidate: [kcal/mol]}) whether or not a
     gate then rejects. Rejections are collected: one StageError names every failing candidate and pose, with
-    `results` attached. Once PoseBusters has rejected, the later gates do not run: their tiers refuse poses that
-    failed it, so those gates are simply absent from `results`.
+    `results` attached. Once a gate has rejected, the later gates do not run: their tiers refuse poses that
+    failed an earlier one, so those gates are simply absent from `results`. That rule is what makes the order
+    matter rather than being a matter of taste, and why `[gates] order` is the user's to set: with PoseBusters
+    first, a pose it rejects is never strained; with the force field first, that pose's strain is measured and
+    recorded before PoseBusters is asked about it.
     """
     gates = plan_cfg.get("gates", {})
     recorded = []
     failures: list[str] = []
-    if gates.get("posebusters"):
+
+    def run_posebusters() -> None:
         receptor = str(pocket_path) if pocket_path is not None and pocket_path.suffix.lower() == ".pdb" else None
 
         def posebusters():
@@ -579,7 +617,8 @@ def _run_gates(
                 "gate",
                 posebusters_version=getattr(report, "posebusters_version", None),
             )
-    if gates.get("forcefield") and not failures:  # the tier itself refuses poses that failed PoseBusters
+
+    def run_forcefield() -> None:
         ff = ForceField()
         _stage("forcefield", lambda: ff.run(cands, {}))
         strain = {
@@ -612,11 +651,8 @@ def _run_gates(
                 strain=strain,
             )
         recorded.append(ff)
-    if failures:
-        err = StageError("\n".join(failures), stage="gates")
-        err.gates = results
-        raise err
-    if gates.get("xtb"):
+
+    def run_xtb() -> None:
         xtb = Gfn2()
         _stage("xtb", lambda: xtb.run(cands, {"field": field}))
         _log(
@@ -629,6 +665,17 @@ def _run_gates(
             E_gfn2={c.name: [float(x) for x in c.per_pose["E_gfn2"]] for c in cands},
         )
         recorded.append(xtb)
+
+    runners = {"posebusters": run_posebusters, "forcefield": run_forcefield, "xtb": run_xtb}
+    for key in gate_order(plan_cfg):
+        if failures:
+            break  # a rejected pose is not strained, measured or reported on by whatever came after
+        if gates.get(key):
+            runners[key]()
+    if failures:
+        err = StageError("\n".join(failures), stage="gates")
+        err.gates = results
+        raise err
     return recorded
 
 

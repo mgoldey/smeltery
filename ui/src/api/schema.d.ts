@@ -4222,7 +4222,7 @@ export interface components {
              * Op
              * @enum {string}
              */
-            op: "add" | "remove" | "set" | "choose" | "site" | "revert";
+            op: "add" | "remove" | "set" | "choose" | "site" | "revert" | "move";
             /** Params */
             params?: {
                 [key: string]: unknown;

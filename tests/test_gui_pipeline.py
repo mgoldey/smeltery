@@ -198,12 +198,49 @@ def test_dataflow_refuses_a_stage_before_what_it_needs():
 
 
 def test_order_that_moves_no_data_is_a_note_with_the_real_order():
+    """Two stages that read the same artefacts and provide none can be drawn either way round, and the registry
+    still decides which runs first. The note says so rather than letting the drawing claim otherwise."""
+    p = runnable()
+    p.add("pocket_relax")
+    p.add("field_clash", at=p.keys().index("pocket_relax"))
+    assert errors(p) == []
+    notes = [i.message for i in p.check() if i.level == "note" and i.stage is None]
+    assert notes and "pocket_relax -> field_clash" in notes[0]
+
+
+def test_a_reordered_gate_runs_where_it_is_drawn_and_gets_no_note():
+    """Gate order is the user's (`[gates] order`), so the drawing is what runs and there is nothing to warn of.
+
+    This used to be the case above: the editor drew the force field first and the note said the run would do
+    the opposite, because the runner's gate sequence was written into `planning._run_gates`.
+    """
     p = runnable()
     p.add("forcefield")
     p.add("posebusters", at=p.keys().index("forcefield") + 1)
     assert errors(p) == []
-    notes = [i.message for i in p.check() if i.level == "note" and i.stage is None]
-    assert notes and "posebusters -> forcefield" in notes[0]
+    assert [i.message for i in p.check() if i.level == "note" and i.stage is None] == []
+    assert p.to_config()["gates"]["order"] == ["forcefield", "posebusters"]
+    assert [k for k in Pipeline.from_config(p.to_config()).keys() if k in ("forcefield", "posebusters")] == [
+        "forcefield",
+        "posebusters",
+    ]
+
+
+def test_the_shipped_gate_order_writes_no_order_key():
+    """So a config that never reordered anything keeps the text it had, and its digest with it."""
+    p = runnable()
+    p.add("posebusters")
+    p.add("forcefield")
+    assert "order" not in p.to_config()["gates"]
+
+
+def test_the_force_field_before_posebusters_is_warned_about():
+    """It runs, so it is not an error; but a rejected pose is strained, and the record then carries that."""
+    p = runnable()
+    p.add("forcefield")
+    p.add("posebusters", at=p.keys().index("forcefield") + 1)
+    warnings = [i.message for i in p.check() if i.level == "warning" and i.stage == "forcefield"]
+    assert warnings and "before PoseBusters" in warnings[0]
 
 
 def test_unwired_tiers_are_shown_but_not_runnable():

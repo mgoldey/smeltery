@@ -181,10 +181,35 @@ export function StepPanel({
           {step.placed.map((k) => {
             const m = info(k);
             const params = step.params.filter((p) => p.method === k);
+            // Which gate runs first decides which one meets a bad pose, so it is the user's to set. Only the
+            // gates can be reordered: every other stage's place is fixed by the artefacts it needs. The server
+            // checks `at` against its own gate list, so this index need not be the whole truth.
+            const gates = step.placed.filter((g) => info(g)?.gate_key);
+            const at = gates.indexOf(k);
             return (
               <div key={k} className="method-block" data-method={k}>
                 <h4>
                   {label(k)}
+                  {at > 0 ? (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => void onEdit("move", k, { params: { at: at - 1 } })}
+                      aria-label={`Run ${label(k)} earlier`}
+                    >
+                      Run earlier
+                    </button>
+                  ) : null}
+                  {at >= 0 && at < gates.length - 1 ? (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => void onEdit("move", k, { params: { at: at + 1 } })}
+                      aria-label={`Run ${label(k)} later`}
+                    >
+                      Run later
+                    </button>
+                  ) : null}
                   {m && !m.required ? (
                     <button type="button" disabled={disabled} onClick={() => void onEdit("remove", k)} aria-label={`Remove ${label(k)}`}>
                       Remove

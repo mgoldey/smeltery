@@ -31,6 +31,17 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   funnel parse *failing* rather than by its own marker, so the day `load_run` learns to read one every benchmark
   would have appeared as a screen with no candidates; and the benchmark table's summary rows were misaligned,
   because a column wide enough for the entry names was not wide enough for "mean |error|".
+- **The gate order is the user's, in the config and in the editor.** `planning._run_gates` ran PoseBusters, then the
+  force field, then xtb, in a sequence written into that function, and the editor's own note said so: drawn the other
+  way round, it told the user the run would undo the arrangement. `[gates] order` now carries it, the editor has Run
+  earlier and Run later on each gate, and it draws the order that will run. The order names only some gates if you
+  like; the rest keep their registered places after them. This is not a preference: a pose one gate rejects is not
+  measured by whatever runs after it, so with the force field first a bad pose is reported by the force field instead
+  of by PoseBusters, which is the gate that names the unrelaxed junction and the knob that fixes it, and poses
+  PoseBusters would reject are strained and recorded first. The editor warns about exactly that arrangement, and a
+  reordered run gets its own `input_digest`, while a config that only writes the shipped order down keeps the digest
+  it had. Stages other than the gates cannot be reordered, because each one's place is fixed by the artefacts it
+  needs, and a move of one is refused with that reason.
 - **A benchmark, a ladder or a reaction path can be started and run from Bench.** The landing page offered eight
   examples; `smeltery new --from <name>` has always resolved a name against the prebuilts *and* the workflow
   examples, so the three that ask a question about a method could be copied by somebody who knew a name and by

@@ -126,7 +126,10 @@ class StepOut(BaseModel):
     inputs: list[StepLink]
     gives: list[StepLink]
     methods: list[str]
-    placed: list[str]  # the offered methods this draft places, in the step's order
+    #: The offered methods this draft places, in the order the draft places them. The step's own order for
+    #: everything whose place is fixed; for the gates, the order the config gives them (`[gates] order`), so the
+    #: screen draws the sequence that will run rather than the one the step happens to list.
+    placed: list[str]
     chosen: str | None
     params: list[StepParam]
     issues: list[M.Issue]
@@ -159,9 +162,10 @@ class SiteSpec(BaseModel):
 
 class StepEdit(BaseModel):
     toml: str
-    op: Literal["add", "remove", "set", "choose", "site", "revert"]
+    op: Literal["add", "remove", "set", "choose", "site", "revert", "move"]
     key: str  # a catalog method key; for `revert`, a step key
-    params: dict[str, Any] | None = None  # `set`: knob -> value, null unsets; `add`/`choose`: initial knobs
+    params: dict[str, Any] | None = None  # `set`: knob -> value, null unsets; `add`/`choose`: initial knobs;
+    #                                       `move`: {"at": which gate place to take, counted among the gates}
     site: SiteSpec | None = None  # `site`: the charge to place
     baseline_toml: str | None = None  # `revert`: the kept text the step goes back to
 
@@ -186,6 +190,20 @@ def _unique_name(taken: Any, base: str) -> str:
         return new_pipeline.unique_name(taken, base)
     except new_pipeline.NoFreeName as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
+
+
+def _placed_in_order(offered: list[str], p: Any) -> list[str]:
+    """`offered`, kept to what `p` places, with the gates in the order `p` runs them.
+
+    The gates are the one group whose order the config carries, so a step that lists them in the registry's
+    order would draw the wrong sequence for a pipeline that moved one.
+    """
+    placed = [m for m in offered if m in p.keys()]
+    slots = [i for i, m in enumerate(placed) if method(m).gate_key]
+    gates = [k for k in p.keys() if method(k).gate_key and k in placed]
+    for slot, key in zip(slots, gates, strict=True):
+        placed[slot] = key
+    return placed
 
 
 def _issues(text: str) -> list[M.Issue]:
@@ -739,7 +757,7 @@ def pipeline_steps(request: Request, body: StepsRequest) -> StepsOut:
             inputs=[StepLink(step=d["from"], text=d["text"]) for d in v.inputs],
             gives=[StepLink(step=d["to"], text=d["text"]) for d in v.gives],
             methods=v.methods,
-            placed=[m for m in v.methods if m in p.keys()],
+            placed=_placed_in_order(v.methods, p),
             chosen=v.chosen,
             params=[
                 StepParam(
