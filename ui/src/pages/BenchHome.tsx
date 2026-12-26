@@ -83,12 +83,20 @@ export function BenchHome() {
   const [pipeName, setPipeName] = useState("");
   const [fromRun, setFromRun] = useState("");
   const newPipeline = useMutation({
-    mutationFn: () => unwrap(api.POST("/api/pipelines", { body: { name: pipeName.trim(), from_run: fromRun } })),
+    mutationFn: (rebuild?: boolean) =>
+      unwrap(
+        api.POST("/api/pipelines", {
+          body: { name: pipeName.trim(), from_run: fromRun, ...(rebuild ? { rebuild_from_record: true } : {}) },
+        }),
+      ),
     onSuccess: (d) => {
       void qc.invalidateQueries({ queryKey: ["pipelines"] });
       navigate(pipelineUrl(d.name, { run: fromRun }));
     },
   });
+  // A run whose config was not kept beside it cannot be copied. The server says so and says a rebuild is possible,
+  // which would be a dead end without somewhere to ask: this is that somewhere.
+  const canRebuild = newPipeline.isError && /rebuilt from the record instead/.test(newPipeline.error.message);
   const prebuilt = useQuery({ queryKey: ["prebuilt"], queryFn: () => unwrap(api.GET("/api/prebuilt")) });
   const [prebuiltName, setPrebuiltName] = useState<Record<string, string>>({});
   const startPrebuilt = useMutation({
@@ -307,7 +315,7 @@ export function BenchHome() {
                   aria-label="New pipeline"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (pipeName.trim() && fromRun !== "") newPipeline.mutate();
+                    if (pipeName.trim() && fromRun !== "") newPipeline.mutate(undefined);
                   }}
                 >
                   <div>
@@ -332,6 +340,13 @@ export function BenchHome() {
                   </button>
                 </form>
                 {newPipeline.isError ? <p className="field-error">{newPipeline.error.message}</p> : null}
+                {canRebuild ? (
+                  <p className="controls">
+                    <button type="button" onClick={() => newPipeline.mutate(true)} disabled={newPipeline.isPending}>
+                      Rebuild it from the record
+                    </button>
+                  </p>
+                ) : null}
                 {runs.data && runs.data.length === 0 ? <p className="empty-state">No runs yet to start from.</p> : null}
               </div>
             </div>

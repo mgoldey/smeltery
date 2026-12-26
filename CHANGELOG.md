@@ -28,6 +28,16 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   bytes still hash to what the manifest recorded, and the source it presents is the one the first run recorded,
   not the path of the copy, since `inputs.structure.source` is inside the input digest and a re-run must hash to
   the same inputs as the run it reproduces.
+- **A fork refuses rather than quietly rebuilding the config it could not copy.** Forking a run whose config was
+  not kept beside it used to hand back a pipeline rebuilt from the record, which looks like a copy and is not: it
+  drops the comments, and in this project a config carries its documentation in them. A fork exists to change one
+  thing and compare, so a reconstruction that silently changes many is the wrong default. The refusal says what a
+  rebuild would recover and what it would not, and `rebuild_from_record` asks for one deliberately. A rebuild is
+  then recorded as one, from the pipeline's parent through `--rebuilt-from-record` into
+  `results.lineage.parent_run`, and `/api/compare/config` says which side was rebuilt: the rebuilt file is an
+  ordinary config with ordinary settings, so without the mark a diff against the parent reads every dropped comment
+  as an edit somebody made. The home screen offers the rebuild on the refusal itself, since saying a
+  rebuild is possible with nowhere to ask for one would be worse than not saying it.
 - **A durable run reuses the stage store and records what it reused.** `--stage-cache` reached the argv and nothing
   else: the workflow's plan activity built its stage bookkeeping with no store, so the flag was accepted, did
   nothing, and left no `results.reuse` in the record to say so -- a run that reused nothing and a run that reused

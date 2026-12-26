@@ -100,12 +100,32 @@ def test_from_prebuilt_is_unknown_until_there_are_any(client_for):
     assert c.get("/api/pipelines").json() == []
 
 
-def test_from_a_run_without_a_recorded_config_reconstructs_it_with_the_note(client_for, run_dir):
+def test_a_run_whose_config_was_not_kept_refuses_the_fork_and_says_what_a_rebuild_would_cost(client_for, run_dir):
+    """A fork exists to change one thing and compare. A reconstruction silently changes many, so it is not the
+    default: it drops the comments, which in this project are the documentation, and the atom sites behind the
+    pocket charges. The refusal says what asking for the rebuild would and would not recover."""
     c, _ = client_for(run_dir)
     r = c.post("/api/pipelines", json={"name": "next", "from_run": run_id_of(c)})
+    assert r.status_code == 409, r.text
+    why = r.json()["reason"]
+    assert "cannot be copied" in why and "rebuilt from the record instead" in why and "comments" in why
+    assert c.get("/api/pipelines").json() == []  # nothing was created
+
+
+def test_asking_for_the_rebuild_gets_it_and_the_pipeline_records_that_it_was_rebuilt(client_for, run_dir):
+    """Wanting the reconstruction anyway is reasonable when the alternative is starting from nothing. What must not
+    happen is a rebuild presented as a copy, so the note is shown and the mark travels with the parent."""
+    c, _ = client_for(run_dir)
+    r = c.post(
+        "/api/pipelines",
+        json={"name": "next", "from_run": run_id_of(c), "rebuild_from_record": True},
+    )
     assert r.status_code == 201, r.text
     body = r.json()
-    assert 'campaign = "' in body["toml"] and any("place the sites again" in n for n in body["notes"])
+    assert 'campaign = "' in body["toml"]
+    assert any("rebuilt from the run's record" in n for n in body["notes"]), body["notes"]
+    # The mark goes on the parent, because a rebuild is a property of the fork and not of the pipeline's own text.
+    assert "rebuilt from the run's record" in (body["parent_run"] or {}).get("rebuilt_from_record", "")
 
 
 def _record_config(run_dir, toml: str, inputs: dict[str, str]):
@@ -337,6 +357,9 @@ def test_a_pipeline_built_from_a_run_records_which_run(client_for, run_dir):
     """`from_run` was a request parameter and was written down nowhere, so no run pointed at its parent and no
     parent at its children, which is what makes a fork untraceable. The pipeline now records the run it was built
     from, by content: the run's input digest and the hash of the record file that answered."""
+    # An ordinary fork, which is a copy of the run's own config: this test is about the lineage it records, not
+    # about what a run with no config beside it does, which is refused.
+    _record_config(run_dir, 'campaign = "x"\n', {})
     c, _ = client_for(run_dir)
     run = run_id_of(c)
     rec = json.loads(record_path(run_dir).read_text())
@@ -364,6 +387,7 @@ def test_a_pipeline_that_came_from_no_run_says_so(client_for):
 def test_renaming_a_pipeline_keeps_its_identity_and_cloning_it_does_not(client_for, run_dir):
     """The reason the id exists: a user renames a pipeline and every run launched from it must still resolve to it.
     A clone is a different pipeline, so it gets an id of its own while keeping the run its config came from."""
+    _record_config(run_dir, 'campaign = "x"\n', {})  # an ordinary fork; this test is about the id, not the copy
     c, _ = client_for(run_dir)
     made = c.post("/api/pipelines", json={"name": "next", "from_run": run_id_of(c)}).json()
 
@@ -375,3 +399,17 @@ def test_renaming_a_pipeline_keeps_its_identity_and_cloning_it_does_not(client_f
     assert copy.status_code in (200, 201), copy.text
     assert copy.json()["pipeline_id"] != made["pipeline_id"]
     assert copy.json()["parent_run"] == made["parent_run"]
+
+
+def test_the_next_round_rebuilds_rather_than_refusing_and_says_so(client_for, run_dir):
+    """The loop's own edge: refusing here would mean a decision just recorded cannot be carried forward at all,
+    and unlike the home screen's fork there is no other run to offer instead. What makes that safe is not that a
+    rebuild is harmless -- it drops the comments -- but that it is never silent."""
+    c, _ = client_for(run_dir)  # the bare fixture run: no config.toml beside it
+    rid = run_id_of(c)
+    candidates = [k for k in c.get(f"/api/runs/{rid}").json()["candidates"]]
+    _decide(c, rid, candidates[-1])  # a round needs a decision or a proposal, whatever the config question
+    r = _next(c, run=rid)
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert any("rebuilt from the run's record" in n for n in body["notes"]), body["notes"]

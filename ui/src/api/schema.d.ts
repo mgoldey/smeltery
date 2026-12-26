@@ -2294,6 +2294,12 @@ export interface components {
             lines: components["schemas"]["ConfigDiffLine"][] | null;
             /** Reason */
             reason?: string | null;
+            /**
+             * Rebuilt
+             * @description a sentence when a side's config was rebuilt from a record rather than copied, because then the differences are real and still not edits somebody made; "" otherwise
+             * @default
+             */
+            rebuilt: string;
             /** Same */
             same: boolean;
         };
@@ -3487,6 +3493,11 @@ export interface components {
             /** Name */
             name: string;
             next_round?: components["schemas"]["NextRoundIn"] | null;
+            /**
+             * Rebuild From Record
+             * @description when the run's config was not kept beside it, rebuild the pipeline from the run's record instead of refusing; the rebuild recovers the candidates, the parent, the gates and the cut, but not the comments or the atom sites behind the pocket charges, and it is recorded as a rebuild
+             */
+            rebuild_from_record?: boolean | null;
         };
         /**
          * PipelineDoc
@@ -3809,6 +3820,12 @@ export interface components {
             file: string | null;
             /** Reason */
             reason?: string | null;
+            /**
+             * Rebuilt From Record
+             * @description a sentence when this run's config was rebuilt from another run's record rather than copied from it, saying what the rebuild could not carry; "" for an ordinary config
+             * @default
+             */
+            rebuilt_from_record: string;
             /** Sha256 */
             sha256: string | null;
             /** Text */

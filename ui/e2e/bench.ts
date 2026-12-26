@@ -86,7 +86,11 @@ export async function newPipeline(
   edit?: (text: string) => string,
 ): Promise<{ name: string; toml: string }> {
   const name = `w-${Date.now().toString(36)}-${made++}`;
-  const r = await page.request.post("/api/pipelines", { data: { name, from_run: id("a_resolved") } });
+  // The fixture runs are built in code and record no config file, so a fork of one is refused unless the rebuild
+  // is asked for. Asking is the honest thing here: a rebuild is what this has always been.
+  const r = await page.request.post("/api/pipelines", {
+    data: { name, from_run: id("a_resolved"), rebuild_from_record: true },
+  });
   expect(r.status(), await r.text()).toBe(201);
   let doc = (await r.json()) as { toml: string; sha256: string };
   if (edit) {

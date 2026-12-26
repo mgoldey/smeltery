@@ -310,3 +310,36 @@ def test_two_absolute_inputs_sharing_a_basename_keep_their_own_content(client_fo
     assert (folder / got["structure"]["spec"]).read_text() == PDB
     assert (folder / got["pocket"]["file"]).read_text() == PDB + "TER\n"
     assert got["structure"]["spec"] != got["pocket"]["file"]
+
+
+def test_a_rebuilt_pipelines_launch_tells_the_run_it_was_rebuilt():
+    """The mark has to reach the run, not stop at the pipeline.
+
+    `/api/compare/config` compares two *runs*, so a rebuilt pipeline's mark is useless unless the run it launches
+    carries it. The launch turns the pipeline's parent into command-line flags, and this is the flag.
+    """
+    from smeltery.bench.adapters.pipeline_store import PipelineFile
+    from smeltery.bench.use_cases.launch_run import _lineage_flags
+
+    f = PipelineFile(
+        "p",
+        "x = 1\n",
+        "a" * 64,
+        Path("/tmp/p"),
+        "deadbeef",
+        {
+            "input_digest": "d" * 12,
+            "record_sha256": "e" * 64,
+            "forked_at": "2026-01-01T00:00:00",
+            "rebuilt_from_record": "rebuilt from the run's record, which does not carry its comments",
+        },
+    )
+    flags = _lineage_flags(f)
+    assert "--rebuilt-from-record" in flags
+    assert flags[flags.index("--rebuilt-from-record") + 1].startswith("rebuilt from the run's record")
+    # An ordinary fork passes no such flag, so an ordinary run's record says nothing about a rebuild.
+    plain = dict(f.parent_run or {})
+    plain.pop("rebuilt_from_record")
+    assert "--rebuilt-from-record" not in _lineage_flags(
+        PipelineFile("p", "x = 1\n", "a" * 64, Path("/tmp/p"), "deadbeef", plain)
+    )

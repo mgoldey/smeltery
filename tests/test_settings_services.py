@@ -221,7 +221,7 @@ def test_run_temporal_host_and_task_queue_flags(monkeypatch, tmp_path):
     a, k = seen[-1]
     # (config, out, workers, host, queue, config_info): flags win, env fills the rest
     assert a[2:5] == (5, "h:1", "q")
-    # stage_cache, recompute and the two lineage flags ride along: the workflow sees the argv nowhere else
+    # stage_cache, recompute and the lineage flags ride along: the workflow sees the argv nowhere else
     assert k == {
         "namespace": "lab",
         "run_id": None,
@@ -232,6 +232,7 @@ def test_run_temporal_host_and_task_queue_flags(monkeypatch, tmp_path):
         "from_pipeline": None,
         "from_run": None,
         "forked_at": None,
+        "rebuilt_from_record": None,
     }
     monkeypatch.delenv("SMELTERY_WORKERS")
     monkeypatch.delenv("SMELTERY_TEMPORAL_NAMESPACE")
@@ -247,6 +248,7 @@ def test_run_temporal_host_and_task_queue_flags(monkeypatch, tmp_path):
         "from_pipeline": None,
         "from_run": None,
         "forked_at": None,
+        "rebuilt_from_record": None,
     }
 
 

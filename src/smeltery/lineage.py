@@ -42,7 +42,12 @@ def _split(value: str | None, name: str, hash_key: str) -> dict | None:
     return out
 
 
-def block(from_pipeline: str | None, from_run: str | None, forked_at: str | None = None) -> dict | None:
+def block(
+    from_pipeline: str | None,
+    from_run: str | None,
+    forked_at: str | None = None,
+    rebuilt_from_record: str | None = None,
+) -> dict | None:
     """`results.lineage`, or None when neither half is known.
 
     None rather than `{}`: a run launched by hand came from no pipeline, and a reader must be able to tell that
@@ -51,11 +56,19 @@ def block(from_pipeline: str | None, from_run: str | None, forked_at: str | None
     `forked_at` is when the pipeline was built from the parent run, as the workspace recorded it at that moment. It
     goes on `parent_run`, since that is what it is a time for, and is dropped where there is no parent: a time with
     nothing to be the time of says less than nothing.
+
+    `rebuilt_from_record` says that the pipeline this run came from was not a copy of the parent's config but a
+    reconstruction from the parent's record, and what that reconstruction could not recover. It goes on
+    `parent_run` for the same reason `forked_at` does, and it has to be recorded rather than inferred: the
+    rebuilt config is a real file with real settings, so nothing in the text itself says it was rebuilt, and a
+    later diff against the parent would otherwise read every dropped comment as an edit somebody made.
     """
     template = _split(from_pipeline, "id", "config_sha256")
     parent = _split(from_run, "input_digest", "record_sha256")
     if parent is not None and forked_at:
         parent["forked_at"] = forked_at
+    if parent is not None and rebuilt_from_record:
+        parent["rebuilt_from_record"] = rebuilt_from_record
     if template is None and parent is None:
         return None
     out: dict = {}

@@ -256,6 +256,14 @@ class PipelineCreate(BaseModel):
     from_prebuilt: str | None = None
     blank: BlankPipeline | None = None
     next_round: NextRoundIn | None = None
+    rebuild_from_record: bool | None = Field(
+        None,
+        description=(
+            "when the run's config was not kept beside it, rebuild the pipeline from the run's record instead of "
+            "refusing; the rebuild recovers the candidates, the parent, the gates and the cut, but not the comments "
+            "or the atom sites behind the pocket charges, and it is recorded as a rebuild"
+        ),
+    )
 
 
 class Provisional(BaseModel):
@@ -405,6 +413,13 @@ class RunConfig(BaseModel):
     text: str | None
     reason: str | None = None
     changed: bool = False
+    rebuilt_from_record: str = Field(
+        default="",
+        description=(
+            "a sentence when this run's config was rebuilt from another run's record rather than copied from it, "
+            'saying what the rebuild could not carry; "" for an ordinary config'
+        ),
+    )
 
 
 class TaskCalc(BaseModel):
@@ -600,6 +615,13 @@ class ConfigDiff(BaseModel):
     changed: list[ConfigChange] | None
     lines: list[ConfigDiffLine] | None
     reason: str | None = None
+    rebuilt: str = Field(
+        default="",
+        description=(
+            "a sentence when a side's config was rebuilt from a record rather than copied, because then the "
+            'differences are real and still not edits somebody made; "" otherwise'
+        ),
+    )
 
 
 class ParamOut(BaseModel):

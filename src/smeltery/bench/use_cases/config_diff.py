@@ -59,6 +59,26 @@ def changed_settings(a_text: str, b_text: str) -> list[dict[str, Any]] | None:
     return out
 
 
+def _rebuilt_note(a: dict, b: dict) -> str:
+    """One line saying that a side's config was rebuilt from a record rather than copied, or "".
+
+    Without it this route lies by omission. A rebuilt config is a real file with real settings, so its diff against
+    the parent is full of real differences -- every comment the rebuild dropped, every setting the record did not
+    carry -- and a reader looking for "what did I change" would take all of them for edits somebody made. The run's
+    own lineage records the rebuild (`smeltery.lineage`), so the honest answer is to say which side it was.
+    """
+    sides = [side for side, got in (("a", a), ("b", b)) if got.get("rebuilt_from_record")]
+    if not sides:
+        return ""
+    which = " and ".join(sides)
+    whats = {str(got.get("rebuilt_from_record")) for got in (a, b) if got.get("rebuilt_from_record")}
+    plural = "s" if len(sides) > 1 else ""
+    return (
+        f"config {which} was {'; '.join(sorted(whats))}, not copied from the run it was forked from, so "
+        f"difference{plural} here include what the rebuild could not carry and are not all edits somebody made"
+    )
+
+
 def diff(a: dict, b: dict) -> dict[str, Any]:
     """The diff between two runs' recorded configs, each as `read_run.recorded_config` returns it.
 
@@ -66,6 +86,9 @@ def diff(a: dict, b: dict) -> dict[str, Any]:
     is never reported as matching anything: `reason` says which side could not be read, and `changed` and `lines`
     are None. The two sides are returned as they were given, so a reader can see which file and hash each came from
     without a second request.
+
+    `rebuilt` says that a side's config was reconstructed from a record rather than copied, which is the one case
+    where the differences are real and still not edits.
     """
     a_text, b_text = a.get("text"), b.get("text")
     if not isinstance(a_text, str) or not isinstance(b_text, str):
@@ -79,10 +102,12 @@ def diff(a: dict, b: dict) -> dict[str, Any]:
             "changed": None,
             "lines": None,
             "reason": f"no config text for run {which}{why}",
+            "rebuilt": _rebuilt_note(a, b),
         }
     return {
         "a": a,
         "b": b,
+        "rebuilt": _rebuilt_note(a, b),
         "same": a_text == b_text,
         "changed": changed_settings(a_text, b_text),
         "lines": [{"tag": tag, "text": text} for tag, text in diff_lines(a_text, b_text)],
