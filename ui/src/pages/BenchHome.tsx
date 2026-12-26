@@ -41,6 +41,12 @@ const TIER_COPY: Record<string, { heading: string; lede: string }> = {
     heading: "Real campaigns",
     lede: "A full campaign kept as a record to read. Copy it to read the run; re-running it costs CPU-hours.",
   },
+  method_question: {
+    // These answer a question about a method rather than ranking candidates, so they have no verdict and no
+    // candidates, and their results are read on their own page rather than in the Runs table.
+    heading: "Questions about a method",
+    lede: "Each asks one question about how a method behaves and answers it in a sentence. Minutes, not hours.",
+  },
 };
 
 /** How a variant is introduced under the example it varies: the difference, not the name. */
@@ -185,10 +191,18 @@ export function BenchHome() {
                     </div>
                   ) : (
                     <ul className="prebuilt-list">
-                      {groupPrebuilt(prebuilt.data ?? []).map(({ card, variants }) => (
+                      {groupPrebuilt(prebuilt.data ?? []).map(({ card, variants }, i, all) => {
+                        // A tier used to hold one card, so each card was headed with its tier's words. A tier
+                        // that holds several (three different questions about a method are not variants of one
+                        // another) would say the same heading and the same line over every one of them, which
+                        // reads as three copies of one example. The tier's words are said once, on its first
+                        // card; the rest are headed by their own name, which is what distinguishes them.
+                        const first = all.findIndex((c) => c.card.tier === card.tier) === i;
+                        const copy = first ? TIER_COPY[card.tier] : undefined;
+                        return (
                         <li key={card.name} data-prebuilt={card.name} data-tier={card.tier}>
                           <div className="prebuilt-head">
-                            <h5 className="prebuilt-tier">{TIER_COPY[card.tier]?.heading ?? card.name}</h5>
+                            <h5 className="prebuilt-tier">{copy?.heading ?? card.name}</h5>
                             {card.tier === "start_here" ? <span className="start-best">easiest</span> : null}
                             {card.tier === "real_campaign" ? (
                               // The copy is yours and editable; the badge is about the run, which cost CPU-hours.
@@ -198,9 +212,7 @@ export function BenchHome() {
                               </span>
                             ) : null}
                           </div>
-                          {TIER_COPY[card.tier] ? (
-                            <p className="lede prebuilt-why">{TIER_COPY[card.tier]!.lede}</p>
-                          ) : null}
+                          {copy ? <p className="lede prebuilt-why">{copy.lede}</p> : null}
                           <div className="prebuilt-name mono">{card.name}</div>
                           <div className="prebuilt-about">{card.about}</div>
                           <details className="prebuilt-more">
@@ -258,7 +270,8 @@ export function BenchHome() {
                             </div>
                           ))}
                         </li>
-                      ))}
+                        );
+                      })}
                     </ul>
                   )}
                   {startPrebuilt.isError ? <p className="field-error">{startPrebuilt.error.message}</p> : null}
