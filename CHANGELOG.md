@@ -29,6 +29,9 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   which renumbers every button after it, and an index-bound locator then waits for an element that will never
   attach. The loop holds each button's own node instead, so a node that has gone fails at once and cannot be
   renumbered underneath the loop; a click that fails for any other reason now names the button it was on.
+- **The mark-read button shows once a page, not once a thread.** The mark covers a whole run, but the button sat on
+  every comment thread, and the report page renders one per candidate and one per pose: the same count, repeated,
+  each press doing the same run-wide thing. It is on the run's own thread now, where the discussion is.
 - **A live run says which candidate it is measuring.** `GET /api/tasks/{id}/calcs` serves the tail of the run's own
   checkpoint, so per-candidate progress is read off the run rather than worked out from `done`, `total` and
   `reused`, which cannot answer it: a candidate with six poses and one with two are not half the run each. Each

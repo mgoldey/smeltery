@@ -60,7 +60,13 @@ export function CommentThread({
         anchor's comments and the mark covers the whole run, so rendering this one is not evidence that the rest
         were read; the count says how many, so the press is an answer to a number the reader can see.
       */}
-      {unread > 0 ? (
+      {/*
+        Once per page, not once per thread. The mark covers the whole run, so a button on every candidate and every
+        pose thread repeated the same count and did the same thing; the report page renders a thread per candidate
+        and per pose, so that was the button many times over. It belongs on the run-level thread, where the whole
+        discussion is.
+      */}
+      {anchor === "run" && unread > 0 ? (
         <button
           type="button"
           className="link-button"
