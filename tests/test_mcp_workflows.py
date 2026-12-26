@@ -126,3 +126,32 @@ def test_a_result_is_refused_until_there_is_one(agent, tmp_path):
     agent.backend.cancel(jobs.handle_in(slow["handle"]))
     with pytest.raises(Exception, match="cancelled"):
         agent.call("run_result", handle=slow["handle"])
+
+
+def test_an_agent_refines_a_molecule_and_a_geometry_it_writes_itself(agent):
+    out = agent.call("refine_geometry", levels=["mmff94", "hf/sto-3g"], molecules={"water": "O"}, conformers=2)
+    assert out["workflow"] == "refine" and out["calculations"] is None  # how many depends on what each level keeps
+    # its own geometry, as text, with no file anywhere
+    text = "3\nmine\nO 0 0 0\nH 0 0 1.0\nH 0.95 0 -0.2\n"
+    mine = agent.call("refine_geometry", levels=["hf/sto-3g"], start=text, charge=0)
+    assert agent.wait(out["handle"])["state"] == agent.wait(mine["handle"])["state"] == "complete"
+    a = agent.call("run_result", handle=out["handle"])
+    b = agent.call("run_result", handle=mine["handle"])
+    lowest = [r["details"]["molecules"][m]["conformers"][0]["energy_hartree"] for r, m in ((a, "water"), (b, "start"))]
+    assert lowest[0] == pytest.approx(lowest[1], abs=2e-6)
+    [xyz] = b["files"]
+    assert Path(xyz).name == "start.xyz" and "HF/sto-3g" in Path(xyz).read_text()
+
+
+@pytest.mark.parametrize(
+    ("arguments", "why"),
+    [
+        ({"levels": ["mmff94"]}, "give one"),
+        ({"levels": ["mmff94"], "molecules": {"x": "nope"}}, "unparseable"),
+        ({"levels": ["hf/sto-3g"], "start": "/no/such.xyz"}, "not a file"),
+        ({"levels": ["hf/sto-3g"], "start": "2\n\nH 0 0 0\n"}, "not an XYZ"),
+    ],
+)
+def test_a_refinement_that_cannot_run_is_refused_before_a_job(agent, arguments, why):
+    with pytest.raises(Exception, match=why):
+        agent.call("refine_geometry", **arguments)

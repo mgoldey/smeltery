@@ -19,7 +19,8 @@ from smeltery import workflows
 from smeltery.cli import main
 from smeltery.config import ConfigError, validate_config
 from smeltery.model import HARTREE_TO_KCAL
-from smeltery.workflows import benchmark_set, levels
+from smeltery.tiers import xtb_energy_gradient, xtb_path
+from smeltery.workflows import benchmark_set, levels, refine
 from smeltery.workflows.levels import CalculationError, Calculator, Geometry, Level, parse_xyz
 
 EXAMPLES = Path(workflows.__file__).parent / "examples"
@@ -343,3 +344,168 @@ def test_every_example_says_what_it_is_and_starts_a_pipeline_that_checks(name, t
     assert main(["run", str(tmp_path / "mine" / "pipeline.toml"), "--plan"]) == 0
     assert new(["--list"]) == 0
     assert name in capsys.readouterr().out
+
+
+# ---- the ladder of methods -------------------------------------------------------------------------------------
+
+WATER = Geometry.of(("O", "H", "H"), [[0, 0, 0], [0, 0, 0.96], [0.93, 0, -0.24]])
+
+
+def ladder(d: Path, body: str, molecules: str = '[molecules]\nwater = "O"\n') -> Path:
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "pipeline.toml").write_text(f'campaign = "ladder"\n{molecules}[refine]\n{body}\n')
+    return d / "pipeline.toml"
+
+
+def conformer(name: str, r: float, kcal: float, **heights: float) -> refine.Conformer:
+    """A diatomic 'conformer' `r` apart, `kcal` up."""
+    return refine.Conformer(name, h2(r), kcal / HARTREE_TO_KCAL, dict(heights))
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ({"molecules": None}, "either"),
+        ({"refine": {"levels": ["gfn2"], "start": "s.xyz"}}, "either"),
+        ({"refine": {"levels": ["hf/sto-3g", "mmff94"]}}, "only the first"),
+        ({"molecules": None, "refine": {"levels": ["mmff94"], "start": "s.xyz"}}, "no bonds"),
+        ({"molecules": None, "refine": {"levels": ["gfn2"], "start": "s.xyz", "conformers": 3}}, "conformers"),
+        ({"refine": {"levels": ["mmff94", "gfn2"], "window": [1.0, 2.0]}}, "pass geometries on 1 times"),
+        ({"refine": {"levels": ["mmff94", "gfn2"], "window": 0}}, "above 0"),
+        ({"refine": {"levels": ["mmff94"], "keep": 0}}, "keep"),
+        ({"refine": {"levels": ["mmff94"], "charge": 1}}, "its own charge"),
+        ({"molecules": {"w": "not smiles"}}, "unparseable"),
+        ({"molecules": {"w": "[CH3]"}}, "open-shell"),
+        ({"molecules": {"w": "O.O"}}, "more than one molecule"),
+        ({"molecules": {}}, "empty"),
+    ],
+)
+def test_a_ladder_that_cannot_be_climbed_is_refused(change, why):
+    cfg = {"campaign": "c", "molecules": {"w": "O"}, "refine": {"levels": ["mmff94"]}, **change}
+    with pytest.raises(ConfigError, match=why):
+        validate_config({k: v for k, v in cfg.items() if v is not None})
+
+
+def test_the_cut_drops_what_is_past_the_window_then_past_the_best_and_says_why():
+    dropped: list[dict] = []
+    pool = [conformer("a", 1.0, 0.0), conformer("b", 1.5, 2.0), conformer("c", 2.0, 4.0), conformer("d", 2.5, 9.0)]
+    kept = refine._select(pool[::-1], "L", 5.0, 2, dropped)
+    assert [c.name for c in kept] == ["a", "b"]
+    assert {d["conformer"]: d["why"] for d in dropped} == {
+        "c": "past the best 2",
+        "d": "9.0 kcal/mol up, past the 5 window",
+    }
+    assert kept[1].heights["L"] == pytest.approx(2.0)
+    assert [c.name for c in refine._select(pool, "L", None, None, [])] == ["a", "b", "c", "d"]  # the last level
+
+
+def test_a_conformer_found_twice_is_one_that_stood_as_high_as_the_better_find():
+    """Two starts that fall into one minimum: keeping only the lower one's history would say the cheap level had
+    misjudged a conformer it ranked first."""
+    dropped: list[dict] = []
+    [one] = refine._select(
+        [conformer("a", 1.0, 0.0, cheap=3.0), conformer("b", 1.1, 0.05, cheap=0.0)], "L", 5, None, dropped
+    )
+    assert one.name == "a" and one.heights["cheap"] == 0.0
+    assert dropped == [{"conformer": "b", "why": "the same conformer as a"}]
+    # as close in energy but not in shape, or in shape but not in energy: two conformers
+    assert len(refine._select([conformer("a", 1.0, 0.0), conformer("b", 1.5, 0.05)], "L", 5, None, [])) == 2
+    assert len(refine._select([conformer("a", 1.0, 0.0), conformer("b", 1.1, 0.5)], "L", 5, None, [])) == 2
+
+
+def test_a_shape_does_not_depend_on_numbering_placement_or_handedness():
+    rng = np.random.default_rng(1)
+    symbols, x = ("C", "H", "H", "F", "O"), rng.normal(size=(5, 3)) * 2
+    q, _ = np.linalg.qr(rng.normal(size=(3, 3)))
+    a = Geometry.of(symbols, x)
+    b = Geometry.of(("C", "H", "H", "F", "O"), (x[[0, 2, 1, 3, 4]] @ q) * [1, 1, -1] + 5)
+    assert refine.shape(a) == pytest.approx(refine.shape(b))
+    assert refine.rmsd(a, Geometry.of(symbols, x @ (q * np.sign(np.linalg.det(q))) + 3)) == pytest.approx(0, abs=1e-9)
+    assert refine.rmsd(a, Geometry.of(symbols, x + rng.normal(size=(5, 3)))) > 0.3
+
+
+def test_the_answer_says_when_a_window_nearly_dropped_a_survivor():
+    block = {
+        "stages": [{"in": 9}],
+        "conformers": [{"heights": {"A": 4.6, "B": 0.0}}],
+        "nearly_dropped": [{"conformer": "7", "level": "A", "height": 4.6, "window": 5.0}],
+    }
+    text = refine._sentence("m", block, ["A", "B"])
+    assert "A alone would have picked another" in text and "close to the 5 window" in text
+
+
+@pytest.mark.needs_ferric
+def test_a_ladder_ends_where_a_direct_optimization_does(tmp_path, capsys):
+    cfg = ladder(tmp_path / "p", 'levels = ["mmff94", "hf/sto-3g", "hf/6-31g"]\nconformers = 3')
+    assert main(["run", str(cfg), "--out", str(tmp_path / "a")]) == 0
+    assert "3 geometries came down to 1 at HF/6-31g" in capsys.readouterr().out
+    rec = record_in(tmp_path / "a")
+    [final] = rec["results"]["refine"]["molecules"]["water"]["conformers"]
+    direct = levels._optimize(Level.parse("hf/6-31g"), WATER, "w", 100, None)
+    assert final["energy_hartree"] == pytest.approx(direct["energy_hartree"], abs=2e-6)
+    assert [s["kept"] for s in rec["results"]["refine"]["molecules"]["water"]["stages"]] == [1, 1, 1]
+    [g] = parse_xyz((tmp_path / "a" / "water.xyz").read_text())
+    assert refine.rmsd(g, Geometry.of(direct["symbols"], direct["coords"])) < 0.01
+    assert {b["stage"]: b["task"] for b in rec["blocks"]} == {"optimize": "geometry_optimization"}
+
+
+@pytest.mark.needs_ferric
+def test_a_density_functional_level_is_ranked_on_the_pinned_grid(tmp_path):
+    cfg = ladder(tmp_path / "p", 'levels = ["mmff94", "pbe/sto-3g"]\nconformers = 1')
+    assert main(["run", str(cfg), "--out", str(tmp_path / "a")]) == 0
+    [c] = record_in(tmp_path / "a")["results"]["refine"]["molecules"]["water"]["conformers"]
+    geom = Geometry.of(c["geometry"]["symbols"], c["geometry"]["coords"])
+    assert c["energy_hartree"] == levels._energy(Level.parse("pbe/sto-3g"), geom, "w")["energy_hartree"]
+
+
+@pytest.mark.needs_ferric
+def test_a_start_file_brings_its_own_geometries(tmp_path):
+    bent = Geometry.of(WATER.symbols, [[0, 0, 0], [0, 0, 1.0], [0.98, 0, 0.1]])
+    d = tmp_path / "p"
+    cfg = ladder(d, 'levels = ["hf/sto-3g"]\nstart = "start.xyz"', molecules="")
+    (d / "start.xyz").write_text(WATER.xyz() + bent.xyz())
+    assert main(["run", str(cfg), "--out", str(tmp_path / "a")]) == 0
+    assert (tmp_path / "a" / "start.xyz").exists()
+    block = record_in(tmp_path / "a")["results"]["refine"]["molecules"]["start"]
+    assert len(block["conformers"]) == 1 and "same conformer" in block["stages"][0]["dropped"][0]["why"]
+    apart = Geometry.of(WATER.symbols, [[0, 0, 0], [0, 0, 1.0], [0, 0, 4.0]])
+    (d / "start.xyz").write_text(WATER.xyz() + apart.xyz())
+    assert main(["run", str(cfg), "--plan"]) == 2  # two different molecules are not two conformers
+
+
+def test_a_geometry_whose_bonds_changed_or_that_failed_is_dropped_by_name(tmp_path, monkeypatch, capsys):
+    real = levels._optimize
+    apart = {
+        "symbols": ["O", "H", "H"],
+        "coords": [[0, 0, 0], [0, 0, 0.96], [3, 0, 0]],
+        "energy_hartree": -9.0,
+        "steps": 1,
+    }
+
+    def some_go_wrong(level, geom, label, max_steps, mol):
+        if label == "water 1":
+            return apart
+        if label == "water 2":
+            raise CalculationError(f"{label}: the optimization did not converge in 200 steps")
+        return real(level, geom, label, max_steps, mol)
+
+    monkeypatch.setattr(levels, "_optimize", some_go_wrong)
+    cfg = ladder(tmp_path / "p", 'levels = ["mmff94"]\nconformers = 3')
+    assert main(["run", str(cfg), "--out", str(tmp_path / "a")]) == 0
+    out = capsys.readouterr().out
+    assert "lost 1: its bonds changed" in out and "lost 2: water 2: the optimization did not converge" in out
+    [c] = record_in(tmp_path / "a")["results"]["refine"]["molecules"]["water"]["conformers"]
+    assert c["conformer"] == "3"  # not the broken one, though its energy was far below
+
+    monkeypatch.setattr(levels, "_optimize", lambda *a: apart)
+    assert main(["run", str(cfg), "--out", str(tmp_path / "b")]) == 3
+    assert "nothing survived MMFF94" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(xtb_path() is None, reason="needs the xtb binary")
+def test_gfn2_optimizes_to_its_own_minimum():
+    out = levels._optimize(Level.parse("gfn2"), WATER, "w", 200, None)
+    geom = Geometry.of(out["symbols"], out["coords"])
+    _, g = xtb_energy_gradient(geom.symbols, geom.coords)
+    assert out["steps"] >= 1 and np.max(np.abs(g)) < 1e-3
+    assert out["energy_hartree"] < levels._energy(Level.parse("gfn2"), WATER, "w")["energy_hartree"]

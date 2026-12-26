@@ -59,7 +59,8 @@ def test_the_input_paths_are_the_ones_the_run_reads():
         ("given_poses", "file"),
         ("decisions", "file"),
         ("generation", "file"),
-        ("benchmark", "set"),  # a workflow's (smeltery.workflows)
+        ("benchmark", "set"),  # the workflows' (smeltery.workflows)
+        ("refine", "start"),
     )
 
 
