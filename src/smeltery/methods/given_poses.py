@@ -250,6 +250,7 @@ def register_methods() -> None:
             "Given poses (every candidate)",
             "geometry",
             "search",
+            asks_for="move every candidate's own conformer as one rigid set",
             step="poses",
             slot="candidate_poses",
             section="given_poses",

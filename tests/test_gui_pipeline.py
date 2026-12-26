@@ -517,3 +517,30 @@ def test_a_method_without_a_model_says_it_cannot_say():
     from smeltery.gui.catalog import cost_model, memory_model
 
     assert cost_model("structure").startswith("cannot say") and memory_model("cut").startswith("cannot say")
+
+
+def test_a_blocks_identity_comes_from_the_catalog_not_a_table_of_the_screens_own():
+    """`gui.blocks` carried its own engine table, which was a second answer and wrong in two places.
+
+    It named AutoDock Vina for docking, whose engine follows from the provider a run was built with, and smeltery
+    for every block whose tier declares nothing. Both now read from the block itself.
+    """
+    from smeltery.gui.blocks import identity
+    from smeltery.methods.catalog import catalog
+
+    assert not hasattr(__import__("smeltery.gui.blocks", fromlist=["x"]), "ENGINES")
+
+    docking = identity("docking")
+    assert docking.engine == "none declared" and "provider" in docking.engine_note
+
+    # Every block answers now, where eleven of them reported nothing before.
+    for key, m in catalog().items():
+        ident = identity(key)
+        assert ident.task, key
+        if m.engines:
+            assert ident.engine == ", ".join(m.engines), key
+        else:
+            # No engine to name, so the block says why: smeltery's own arithmetic, a package the engine registry
+            # does not key, or an engine the provider decides.
+            assert ident.engine == "none declared", key
+            assert ident.engine_note, key

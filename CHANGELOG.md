@@ -32,6 +32,17 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 - **The mark-read button shows once a page, not once a thread.** The mark covers a whole run, but the button sat on
   every comment thread, and the report page renders one per candidate and one per pose: the same count, repeated,
   each press doing the same run-wide thing. It is on the run's own thread now, where the discussion is.
+- **Every block declares its engine, its task and what it asks that engine to do.** The pipeline editor carried a
+  table of its own from method key to engine name, which was a second answer and wrong in two places: it named
+  AutoDock Vina for `docking`, whose engine follows from the provider a run was built with, and smeltery for every
+  block whose tier declares nothing. Eleven of the nineteen blocks it named have no tier at all, so the catalog
+  reported no engine for any of them. `MethodSpec` gains `declares_engines`, `declares_task`, `engine_note` and
+  `asks_for`; `Method.engines` and `Method.task` fall back to the first two, the tier's own declaration still
+  winning wherever there is one, because that is what the stage cache keys on. A block that can name no engine says
+  why: the cut, parity and the field-clash gate are smeltery's own arithmetic, PoseBusters is a package the engine
+  registry does not key, and docking and rescoring follow the provider. The editor reads the engine's build through
+  `smeltery.engines.identity`, the ladder the run record uses, so a binary on PATH now shows the version the record
+  would carry. No cache key moved: `CACHEABLE_TIERS` is the two ferric tiers and both declare `ferric` on the tier.
 - **A live run says which candidate it is measuring.** `GET /api/tasks/{id}/calcs` serves the tail of the run's own
   checkpoint, so per-candidate progress is read off the run rather than worked out from `done`, `total` and
   `reused`, which cannot answer it: a candidate with six poses and one with two are not half the run each. Each
