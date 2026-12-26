@@ -1,0 +1,867 @@
+{
+  "blocks": [
+    {
+      "engines": [
+        "ferric"
+      ],
+      "stage": "energy",
+      "task": "single_point"
+    }
+  ],
+  "campaign": "alkane-benchmark",
+  "engines": {
+    "ferric": {
+      "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+      "dirty": false,
+      "kind": "python",
+      "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+      "source": "ferric.__build__",
+      "version": "0.1.0rc15"
+    }
+  },
+  "ferric": {
+    "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+    "dirty": false,
+    "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+    "source": "ferric.__build__",
+    "version": "0.1.0rc15"
+  },
+  "host": {
+    "node": "vm",
+    "python": "3.12.3"
+  },
+  "input_digest": "cd5f21d66a47c5c1bfb03a407188a74762637d374fa08b7267071f8a1b614edf",
+  "inputs": {
+    "benchmark": {
+      "entries": 15,
+      "set": "aconf",
+      "sha256": "d0157acad7b577d4a2274bd70e38931faf4d563c40b0dab761f9a83921a949df",
+      "structures": 18
+    }
+  },
+  "record_sha256": "74ea0d25a694678fdaa3fb9d6435e20d0927949c7a3c699df43cfb9270175f96",
+  "results": {
+    "answer": "On aconf (15 entries), PBE/def2-tzvp is off by 0.59 kcal/mol on average; PBE-D3BJ/def2-tzvp is off by 0.07 kcal/mol on average. PBE-D3BJ/def2-tzvp is the better of the two on this set.",
+    "benchmark": {
+      "comparisons": [
+        {
+          "a": "PBE/def2-tzvp",
+          "b": "PBE-D3BJ/def2-tzvp",
+          "better": "PBE-D3BJ/def2-tzvp",
+          "difference": 0.5265138618923806,
+          "n": 15,
+          "sem": 0.0690493123673569
+        }
+      ],
+      "entries": [
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": 0.00034348576757925464,
+            "PBE/def2-tzvp": 0.20778916093245847
+          },
+          "name": "B_G",
+          "reference": 0.598,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 0.5983434857675792,
+            "PBE/def2-tzvp": 0.8057891609324584
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": -0.010448785605147393,
+            "PBE/def2-tzvp": 0.22011131555661112
+          },
+          "name": "P_TG",
+          "reference": 0.614,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 0.6035512143948526,
+            "PBE/def2-tzvp": 0.8341113155566111
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": 0.07783831698408028,
+            "PBE/def2-tzvp": 0.6871695802616619
+          },
+          "name": "P_GG",
+          "reference": 0.961,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 1.0388383169840802,
+            "PBE/def2-tzvp": 1.6481695802616618
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": -0.07243388831087261,
+            "PBE/def2-tzvp": 0.48973467634929335
+          },
+          "name": "P_GX",
+          "reference": 2.813,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 2.7405661116891276,
+            "PBE/def2-tzvp": 3.3027346763492935
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": -0.014401130226458503,
+            "PBE/def2-tzvp": 0.2368802630670862
+          },
+          "name": "H_gtt",
+          "reference": 0.595,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 0.5805988697735415,
+            "PBE/def2-tzvp": 0.8318802630670862
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": -0.009476907992891581,
+            "PBE/def2-tzvp": 0.24809597186060128
+          },
+          "name": "H_tgt",
+          "reference": 0.604,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 0.5945230920071084,
+            "PBE/def2-tzvp": 0.8520959718606013
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": 0.08568009124322684,
+            "PBE/def2-tzvp": 0.7744410544153707
+          },
+          "name": "H_tgg",
+          "reference": 0.934,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 1.019680091243227,
+            "PBE/def2-tzvp": 1.7084410544153708
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": 0.005436817134003791,
+            "PBE/def2-tzvp": 0.5232718218652712
+          },
+          "name": "H_gtg",
+          "reference": 1.178,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 1.1834368171340037,
+            "PBE/def2-tzvp": 1.7012718218652711
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": -0.05685649411624305,
+            "PBE/def2-tzvp": 0.40943635207079954
+          },
+          "name": "H_g+t+g-",
+          "reference": 1.302,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 1.245143505883757,
+            "PBE/def2-tzvp": 1.7114363520707996
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": 0.18132788498620656,
+            "PBE/def2-tzvp": 1.2481561044713674
+          },
+          "name": "H_ggg",
+          "reference": 1.25,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 1.4313278849862066,
+            "PBE/def2-tzvp": 2.4981561044713674
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": -0.06919992674031583,
+            "PBE/def2-tzvp": 0.584754341905831
+          },
+          "name": "H_g+x-t+",
+          "reference": 2.632,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 2.5628000732596843,
+            "PBE/def2-tzvp": 3.216754341905831
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": -0.07638575146259985,
+            "PBE/def2-tzvp": 0.5478801552444432
+          },
+          "name": "H_t+g+x-",
+          "reference": 2.74,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 2.6636142485374004,
+            "PBE/def2-tzvp": 3.2878801552444434
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": -0.08181949174456404,
+            "PBE/def2-tzvp": 0.7557959289618421
+          },
+          "name": "H_g+x-g-",
+          "reference": 3.283,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 3.201180508255436,
+            "PBE/def2-tzvp": 4.038795928961842
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": -0.07923893969197371,
+            "PBE/def2-tzvp": 1.027989512590124
+          },
+          "name": "H_x+g-g-",
+          "reference": 3.083,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 3.0037610603080265,
+            "PBE/def2-tzvp": 4.110989512590124
+          }
+        },
+        {
+          "errors": {
+            "PBE-D3BJ/def2-tzvp": -0.18418045923131388,
+            "PBE/def2-tzvp": 0.9412700600704245
+          },
+          "name": "H_x+g-x+",
+          "reference": 4.925,
+          "values": {
+            "PBE-D3BJ/def2-tzvp": 4.740819540768686,
+            "PBE/def2-tzvp": 5.866270060070424
+          }
+        }
+      ],
+      "failures": [],
+      "levels": [
+        {
+          "level": "PBE/def2-tzvp",
+          "mae": 0.5935184199748791,
+          "max_abs_error": 1.2481561044713674,
+          "mean_error": 0.5935184199748791,
+          "n": 15,
+          "of": 15,
+          "rmsd": 0.6671593998003539,
+          "worst": "H_ggg"
+        },
+        {
+          "level": "PBE-D3BJ/def2-tzvp",
+          "mae": 0.06700455808249849,
+          "max_abs_error": 0.18418045923131388,
+          "mean_error": -0.020254345267152248,
+          "n": 15,
+          "of": 15,
+          "rmsd": 0.08668493304774466,
+          "worst": "H_x+g-x+"
+        }
+      ],
+      "set": {
+        "entries": 15,
+        "entries_sharing_a_structure": 14,
+        "name": "aconf",
+        "source": "The ACONF subset of GMTKN55: L. Goerigk, A. Hansen, C. Bauer, S. Ehrlich, A. Najibi, S. Grimme, Phys. Chem. Chem. Phys. 19, 32184 (2017), doi:10.1039/C7CP04913G, CC BY 4.0. Its W1h-val coupled-cluster values at MP2/cc-pVTZ geometries: D. Gruzman, A. Karton, J. M. L. Martin, J. Phys. Chem. A 113, 11974 (2009), doi:10.1021/jp903640h.",
+        "title": "Alkane conformer energies relative to the all-trans chain",
+        "unit": "kcal/mol"
+      }
+    },
+    "calculations": {
+      "failed": 0,
+      "file": "calcs.jsonl",
+      "reused": 18,
+      "total": 18
+    },
+    "config": {
+      "file": "config.toml",
+      "inputs": {
+        "benchmark.set": {
+          "copy": "inputs/d0157acad7b577d4a2274bd70e38931faf4d563c40b0dab761f9a83921a949df/aconf.toml",
+          "sha256": "d0157acad7b577d4a2274bd70e38931faf4d563c40b0dab761f9a83921a949df",
+          "source": "aconf.toml"
+        }
+      },
+      "sha256": "a9c4ca6843c9849d5980edb7ed32a8f6376a40704b591eb48bca71d9748d7a6c"
+    },
+    "files": [],
+    "funnel": [
+      {
+        "candidates_in": 18,
+        "candidates_out": 18,
+        "kind": "measure",
+        "seconds": 0.03994759699980932,
+        "stage": "energy-pbe.def2-tzvp"
+      },
+      {
+        "candidates_in": 18,
+        "candidates_out": 18,
+        "kind": "measure",
+        "seconds": 0.0012668979998124996,
+        "stage": "energy-pbe-d3bj.def2-tzvp"
+      }
+    ],
+    "metrics": [
+      {
+        "direction": "min",
+        "labels": {
+          "level": "PBE/def2-tzvp"
+        },
+        "name": "benchmark.mae",
+        "unit": "kcal/mol",
+        "value": 0.5935184199748791
+      },
+      {
+        "direction": null,
+        "labels": {
+          "level": "PBE/def2-tzvp"
+        },
+        "name": "benchmark.mean_error",
+        "unit": "kcal/mol",
+        "value": 0.5935184199748791
+      },
+      {
+        "direction": "min",
+        "labels": {
+          "level": "PBE/def2-tzvp"
+        },
+        "name": "benchmark.rmsd",
+        "unit": "kcal/mol",
+        "value": 0.6671593998003539
+      },
+      {
+        "direction": null,
+        "labels": {
+          "level": "PBE/def2-tzvp"
+        },
+        "name": "benchmark.max_abs_error",
+        "unit": "kcal/mol",
+        "value": 1.2481561044713674
+      },
+      {
+        "direction": "min",
+        "labels": {
+          "level": "PBE-D3BJ/def2-tzvp"
+        },
+        "name": "benchmark.mae",
+        "unit": "kcal/mol",
+        "value": 0.06700455808249849
+      },
+      {
+        "direction": null,
+        "labels": {
+          "level": "PBE-D3BJ/def2-tzvp"
+        },
+        "name": "benchmark.mean_error",
+        "unit": "kcal/mol",
+        "value": -0.020254345267152248
+      },
+      {
+        "direction": "min",
+        "labels": {
+          "level": "PBE-D3BJ/def2-tzvp"
+        },
+        "name": "benchmark.rmsd",
+        "unit": "kcal/mol",
+        "value": 0.08668493304774466
+      },
+      {
+        "direction": null,
+        "labels": {
+          "level": "PBE-D3BJ/def2-tzvp"
+        },
+        "name": "benchmark.max_abs_error",
+        "unit": "kcal/mol",
+        "value": 0.18418045923131388
+      }
+    ],
+    "reuse": {
+      "enabled": true,
+      "engines": {
+        "ferric": {
+          "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+          "dirty": false,
+          "kind": "python",
+          "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+          "source": "ferric.__build__",
+          "version": "0.1.0rc15"
+        }
+      },
+      "identity": {
+        "ferric": {
+          "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+          "dirty": false,
+          "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+          "version": "0.1.0rc15"
+        },
+        "numpy": "2.5.3",
+        "python": "3.12.3",
+        "smeltery_source_sha256": "9b6e96f83c9e5221c5d20c962a9546712d4e0b724612a66de6712fd7e718ae08"
+      },
+      "plan_digest": null,
+      "reusable": 18,
+      "reused": 18,
+      "schema": "smeltery.reuse/1",
+      "stages": [
+        {
+          "cacheable": true,
+          "digest": "188453598932d430900f6fc58071413bab846df4cd1980dc6314d9ce2feff1fa",
+          "engines": [
+            "ferric"
+          ],
+          "item": "B_T PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "1e87d9222e9c7ee09db52ab7645bf378346297f5e463955df31979e38993743a",
+          "output_digest_timeless": "a8ece7e22e1debeb80da57d41b39ed36268a4789a780d760490d8f268e4db590",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:49:29Z",
+            "digest": "188453598932d430900f6fc58071413bab846df4cd1980dc6314d9ce2feff1fa",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "08dc64dd3595b9be7804730284bd4757274dfd30930b88ac979c436e85b015e5",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "e00c80c724733731fe5593fe1fd0cb483d47f0d57cca0cfa0646db4dcface6a3",
+          "engines": [
+            "ferric"
+          ],
+          "item": "B_G PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "5d45861771ebda24a0ec8581d0275c1efdf4b3a986c3846fa4a10142e50250f8",
+          "output_digest_timeless": "18529096e7d41d2e2f7eebb3bbee69d7ebaa5e65da16b2db8133e2b0d2612289",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:49:32Z",
+            "digest": "e00c80c724733731fe5593fe1fd0cb483d47f0d57cca0cfa0646db4dcface6a3",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "866a9c8e7b16f2c17e2e87b4e9e262e32cf30e402d609fbb99cee419bb3c9aa3",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "062df1016749d5d26551e8c8828bcea03a5ee7718bc2daad19e7f7b9151116e0",
+          "engines": [
+            "ferric"
+          ],
+          "item": "P_TT PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "d61b74096b8d17ec992ba7f1d4f434b37cfb601bedf3c48241d295a932c9c1f1",
+          "output_digest_timeless": "998986f749f64f77dd52a5dc6f535f92901bf19b1d3eb14407141b98a3f344e6",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:49:35Z",
+            "digest": "062df1016749d5d26551e8c8828bcea03a5ee7718bc2daad19e7f7b9151116e0",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "435232cb3d217bf64e72907274b9bab666d90054f3bedbff69917506f7c21755",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "e166ffd2bde8d4f97499098b0fd01f17b12aa5e469155462624ae8f9b36fef17",
+          "engines": [
+            "ferric"
+          ],
+          "item": "P_TG PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "2c91aca6118c5ca6b1ace5b621151d84a044362bb914b647818693d3f391a883",
+          "output_digest_timeless": "14fdd5cd7f45515a7f4b62f8115d82cca841780f3131e9771a3ec467b0f88980",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:49:39Z",
+            "digest": "e166ffd2bde8d4f97499098b0fd01f17b12aa5e469155462624ae8f9b36fef17",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "c69743ed1cc6dd64b24d8dd07d4274c52ab47ec3b9179d6ffea5e7a766c3a93e",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "a580a2c46b52a3c9c76c9eb0a736fce978cc2d5a127d2dd9ffcbd80509857d98",
+          "engines": [
+            "ferric"
+          ],
+          "item": "P_GG PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "8c9435cd7192a37d17baa87fc4349e4bc5700c5bc1080d96d82b58453667a2eb",
+          "output_digest_timeless": "e70d6492c16cdf0208499d9a610fba03d3e14200572b6d5c64ac80fdf9ae4f34",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:49:43Z",
+            "digest": "a580a2c46b52a3c9c76c9eb0a736fce978cc2d5a127d2dd9ffcbd80509857d98",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "e18a1a4e73b558018f07880b530b5fa5f9fb2f8628af4fafdea1070d08de7526",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "8a5df002e31d8f3615123551cab859e706cb5c897a613fe65afcbbbc85a3cbc1",
+          "engines": [
+            "ferric"
+          ],
+          "item": "P_GX PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "ff199e07d1b71073061204dc53a3b9e738929b0ca453bde9c0e4d365f6f9c80d",
+          "output_digest_timeless": "518755b3b0b7b96a821c1e5da34735c1ad0acddb5e9b11b98d1e8ce2dbfb21cb",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:49:47Z",
+            "digest": "8a5df002e31d8f3615123551cab859e706cb5c897a613fe65afcbbbc85a3cbc1",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "7d1c749805313c8725d0eaf58ac3332ba7faa102db73f1ff7d7f8e177b463d9b",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "4314f139c2538300edbd8eaa145ed485a6e68af263ada57a22c446596f392f51",
+          "engines": [
+            "ferric"
+          ],
+          "item": "H_ttt PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "34ecbbe810529b84b3ee475faf9f6cbec2c1ca0c38c4a48634e970fefe1505ff",
+          "output_digest_timeless": "6fcc3d16b989d94a84b1870e083d8be649c173f46a3dea96b47366dd8a8aa115",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:49:52Z",
+            "digest": "4314f139c2538300edbd8eaa145ed485a6e68af263ada57a22c446596f392f51",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "6eb755f7073013c148692c2f98c3ef3e7455bb5035fdfed8289bfd214f448f6f",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "714832d8a6b7859f59e7dcbcb95e84966000e29d2f96138e67db2fc6dfa62a1a",
+          "engines": [
+            "ferric"
+          ],
+          "item": "H_gtt PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "e185f8bcf7cb11fefcc72f30be919ca8fdc2930d37f36df4db62e2c38af6e82c",
+          "output_digest_timeless": "d4e65466e90abf3abd22639ecb99e68e3e3e6ba77aca8b00c9901b00cad630a1",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:49:57Z",
+            "digest": "714832d8a6b7859f59e7dcbcb95e84966000e29d2f96138e67db2fc6dfa62a1a",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "fbca12986877690eb190562325c6fab7d265ad9fffdaeb0e243aee75d5c37a30",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "338136b14f3f1d8a986ee589121e50ba653656a15ad705c4965704f5399d3702",
+          "engines": [
+            "ferric"
+          ],
+          "item": "H_tgt PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "2e5d4f3d9f06ac9d6cc808046b9b6ae8b0e6325b78c86d616f936ac2caaa439e",
+          "output_digest_timeless": "54cec218be416c8e8359ff4cb3707ef2305c93acfb3d9e5244ab42ffce714c17",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:02Z",
+            "digest": "338136b14f3f1d8a986ee589121e50ba653656a15ad705c4965704f5399d3702",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "6e18cf505335c3411395d14fe6e9384bfb2191820c2f4bf611c3b5549ba56b18",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "021daf965d65e524e6f1a9faaa407be2ad1a18c7d6e0e9106d43b188944f731e",
+          "engines": [
+            "ferric"
+          ],
+          "item": "H_tgg PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "c4bb774ad62e63ceb177d5c448a8b7f483ca3b8bbfc1fac28332072e8d089f03",
+          "output_digest_timeless": "086534cabd92c852e274eea0765b6b7479a15492f7f734298d6c3d78ee4f56c0",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:08Z",
+            "digest": "021daf965d65e524e6f1a9faaa407be2ad1a18c7d6e0e9106d43b188944f731e",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "4bcc8da1336ec017437218ceebbdf70f00f0b87185dde22a98356fe8cfb3b380",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "c7d5f33f8d6c6a6bd54b6423790022607392c19c1dc626227684e6c34a977467",
+          "engines": [
+            "ferric"
+          ],
+          "item": "H_gtg PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "0a8b678ac3b23c27d3e8d57074134ec9d92a3aa01a5633954ec30bc2fd305e25",
+          "output_digest_timeless": "3a937566c4f237eb9025f78893f14bb8e7005badb96a2bb99c9ab82b3eb892eb",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:14Z",
+            "digest": "c7d5f33f8d6c6a6bd54b6423790022607392c19c1dc626227684e6c34a977467",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "2b497b3c4d6fde1f6abeab93e54bf79403eab32b7352d095db280b1510b26be5",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "2c468b4754f5e453449a64822f4c8e9ecb944ed1ba604e3523d856bb7dccf168",
+          "engines": [
+            "ferric"
+          ],
+          "item": "H_g+t+g- PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "524aabc13ba31ebf123167a15138fca9e73cab328ccd67e97ee7dd464f4d3121",
+          "output_digest_timeless": "7e20f0c96145b7cdcfdcf39507672dd1eaa2046a035c2695bf0e1411a5b50eaa",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:20Z",
+            "digest": "2c468b4754f5e453449a64822f4c8e9ecb944ed1ba604e3523d856bb7dccf168",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "0eafc0652d75599bb6dc5b37c8ddba42b23c49b871baac58b42c38741e949447",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "ca3fa478355d639487bec41238eaf5fcc4b75065ab692d06ee2d5f2132987b3f",
+          "engines": [
+            "ferric"
+          ],
+          "item": "H_ggg PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "dab8a4a8b5c6762c89ccc2f7c7036d5f995371470f68173f8c0f8db2fc40b749",
+          "output_digest_timeless": "f8bb140c815817f8e9e692bd5fbb4c875fc85e10d980e440e8ff6dac597313d2",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:26Z",
+            "digest": "ca3fa478355d639487bec41238eaf5fcc4b75065ab692d06ee2d5f2132987b3f",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "51f0af5f99e49cd007bd9b5b76227f5653917644ed38656e45e84e44b4e1db51",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "573d3b82eb8137ef162a011e69e6707d40021091055c5bd982d4aba0e8b0d845",
+          "engines": [
+            "ferric"
+          ],
+          "item": "H_g+x-t+ PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "fa6e54780fda8287fa2814492b7825cb8711cb7bd8aaf7e548993f52d1b2781d",
+          "output_digest_timeless": "ded64a689385a25208c760ff0935d58c018676786af7a426e85514a219edf989",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:32Z",
+            "digest": "573d3b82eb8137ef162a011e69e6707d40021091055c5bd982d4aba0e8b0d845",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "8c922ca81438b5637cdcfdb287effe48eb6e1063a19e1c4f10d5889f8054f98f",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "64deaa7ed69bc29001a40f29b823dee86548add4b649d921952b73497b143a56",
+          "engines": [
+            "ferric"
+          ],
+          "item": "H_t+g+x- PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "38e3d451a3a3a08cf45c0a9d36ae845ce7c411246950ab4d49309e351fd47290",
+          "output_digest_timeless": "163846746691552c505d3efaa01b4d81a96c89275b58014c11c4ad261c502aa4",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:38Z",
+            "digest": "64deaa7ed69bc29001a40f29b823dee86548add4b649d921952b73497b143a56",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "8f1d69bfa4f67a689de4c2d9a50a744dd991fc4a396ba343d73bbea7e61f9c3f",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "eca2c303019999c1886dc0d19a8c72c919167e5f555d7744716c4175813a6d2e",
+          "engines": [
+            "ferric"
+          ],
+          "item": "H_g+x-g- PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "8141ca8224e12caf99a029ed41af6b253f0e8629b9fe613b50fe4258095093df",
+          "output_digest_timeless": "584ec7fa93e80180d0ba0518418309a4b185653aa557846e817ebf198f891d02",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:44Z",
+            "digest": "eca2c303019999c1886dc0d19a8c72c919167e5f555d7744716c4175813a6d2e",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "bbf3e5cc90adb9e6ba70a7b958d3e9f210a22f8e3a78f983fc2cf2643f52b115",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "6702584a46b7b9310c73ca87572c2271c043227b41f48e1150942e2a5fa0aebb",
+          "engines": [
+            "ferric"
+          ],
+          "item": "H_x+g-g- PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "6878b64333e93cc78e3f833248482177bed3964c9e3fe91acd7f3f2872e629f2",
+          "output_digest_timeless": "ad606e6fb7a4a9b7fc219adf51041b8986484615d023d2d3bc76811ba28a465e",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:50Z",
+            "digest": "6702584a46b7b9310c73ca87572c2271c043227b41f48e1150942e2a5fa0aebb",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "87ef11c94911b1bf22ec1230dbbcfece514ab926dc1db1512cb23f853b959e83",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "5996a4f4eb0f2be2b377ef95736f8e891464f054e2596f66409205772789e058",
+          "engines": [
+            "ferric"
+          ],
+          "item": "H_x+g-x+ PBE/def2-tzvp",
+          "kind": "measure",
+          "output_digest": "033f1ca0854fd40891791bae087f74aadbfeb1a4d5fb5b16d8523558d16a8377",
+          "output_digest_timeless": "4379642855245b19d73e638a9d756fd056bc221f078351694a4671968fb53db2",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:56Z",
+            "digest": "5996a4f4eb0f2be2b377ef95736f8e891464f054e2596f66409205772789e058",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/alkane-benchmark/run.new",
+            "run_id": "cd5f21d66a47"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "a580baa439b2113a83194e19fa7fa10148a3bd36f0f8e06a3cc1f7af1c6a8623",
+          "why": null
+        }
+      ],
+      "why_not": null
+    },
+    "seconds": 0.04178593599999658,
+    "workflow": "benchmark"
+  },
+  "schema_version": 1,
+  "smeltery": {
+    "commit": "d1b1821e1f4716dddfae56b305cfd52e12ed0e6a",
+    "dirty": false,
+    "git_branch": "claude/example-runs",
+    "git_remote": "https://github.com/mgoldey/smeltery",
+    "provenance": "INFERRED from the local source directory's current git state",
+    "source": "file:///home/claude/wt/exruns",
+    "version": "0.1.1.dev231+g4d90d44fd"
+  },
+  "smeltery_version": "0.1.1.dev231+g4d90d44fd",
+  "started_utc": "2026-12-26T22:29:10Z",
+  "tiers": [
+    {
+      "basis": "def2-tzvp",
+      "functional": "pbe",
+      "grid": "defgrid3",
+      "level": "PBE/def2-tzvp",
+      "method": "dft",
+      "name": "energy",
+      "scf": {
+        "density_conv": 1e-07,
+        "energy_conv": 1e-08
+      },
+      "task": "single_point"
+    },
+    {
+      "basis": "def2-tzvp",
+      "dispersion": "d3bj",
+      "functional": "pbe",
+      "grid": "defgrid3",
+      "level": "PBE-D3BJ/def2-tzvp",
+      "method": "dft",
+      "name": "energy",
+      "scf": {
+        "density_conv": 1e-07,
+        "energy_conv": 1e-08
+      },
+      "task": "single_point"
+    }
+  ]
+}
