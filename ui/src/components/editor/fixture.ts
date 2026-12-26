@@ -37,10 +37,11 @@ export function ladderBlock(over: Partial<LadderBlock> = {}): LadderBlock {
     role: "recorded",
     implicit: false,
     identity: {
-      engine: "RDKit (MMFF94)",
+      engine: "rdkit",
       version: "2026.9.3",
       version_basis: "VERIFIED: index release 2026.9.3 (immutable)",
       task: "energy and strain of every pose",
+      engine_note: "",
     },
     reads: [{ text: "a paired pose ensemble for every candidate", block: "paired_poses" }],
     read_by: [{ text: "nothing the cut reads: strain is recorded", block: null }],

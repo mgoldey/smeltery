@@ -128,13 +128,35 @@ def test_a_block_names_the_engine_and_the_build_of_it_that_is_installed(client_f
     assert measure["version"] and measure["version_basis"]
 
 
-def test_an_engine_this_machine_cannot_be_asked_about_says_so_rather_than_showing_no_version(client_for):
-    """pdb2pqr30 is a program on PATH, not an installed distribution: the RUN records its version, not this screen."""
+def test_an_engine_with_no_build_to_read_says_why_rather_than_showing_a_blank(client_for):
+    """pdb2pqr30 is a program on PATH, not an installed distribution.
+
+    The screen reads it through `smeltery.engines.identity`, the same ladder the run record uses, so where the
+    program is there it shows the version the record would carry, and where it is not it says that instead of
+    leaving a blank that reads as "no version".
+    """
     c, _ = client_for()
     d = ladder(c, pipeline().to_toml())
     ident = block(d, "pocket")["identity"]
-    assert ident["version"] is None
-    assert "the run records its version" in ident["version_basis"]
+    assert ident["engine"] == "pdb2pqr"
+    if ident["version"] is None:
+        assert "not on PATH" in ident["version_basis"]
+    else:
+        assert ident["version_basis"]
+
+
+def test_a_block_that_is_smelterys_own_arithmetic_names_no_engine(client_for):
+    """The screen used to carry its own table, which named smeltery as the engine for the cut.
+
+    Nothing runs: ranking the paired ddE is arithmetic over measurements already taken. The block says so in its
+    note rather than the screen naming a program that was never started.
+    """
+    c, _ = client_for()
+    d = ladder(c, pipeline().to_toml())
+    ident = block(d, "cut")["identity"]
+    assert ident["engine"] == "none declared" and ident["version"] is None
+    assert "no engine runs" in ident["engine_note"]
+    assert ident["task"]  # it still says what the block does
 
 
 # ---------------------------------------------------------------------------------------------- the palette

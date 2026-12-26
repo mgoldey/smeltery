@@ -234,7 +234,7 @@ Owned by **C8 (lineage)**:
 
 Owned by **C11 (palette and editor)**:
 
-10. Engine, version and task on the catalog itself. `gui/blocks.py` carries a declared table from method key to
+10. ~~Engine, version and task on the catalog itself.~~ `gui/blocks.py` carried a declared table from method key to
     engine, distribution and task to get the editor built. The entry said it should be deleted once the catalog
     carries them; checking that against the code says the catalog cannot carry them for most blocks as it stands,
     and deleting the table would make the editor less accurate rather than more.
@@ -248,13 +248,27 @@ Owned by **C11 (palette and editor)**:
     too. The table meanwhile says "AutoDock Vina", which is the default provider's engine stated as if it were
     fixed. So the table is not a duplicate of the catalog: it is a second, partly wrong answer.
 
-    The fix, in two halves. Give a block with no tier somewhere in the catalog to declare its engine and task, so
-    there is one place to read them from: `MethodSpec` (`methods/__init__.py`) gains `declares_engines` and
-    `declares_task`, and `Method.engines` and `Method.task` fall back to them, with the tier's own declaration
-    winning wherever there is one, because that is what the stage cache keys on. Then, for a block whose engine is
-    chosen at run time, the editor says so rather than naming one: a `engine_note` on the spec, shown in place of
-    an engine name. Only then does the table go. None of this moves a cache key, because `CACHEABLE_TIERS` is
-    `field_interaction` and `field_dft_interaction` alone and both already declare `ferric` on the tier itself.
+    Done, and the fix was one field wider than this entry said. `MethodSpec` gains `declares_engines`,
+    `declares_task`, `engine_note` and `asks_for`; `Method.engines` and `Method.task` fall back to the first two,
+    with the tier's own declaration winning wherever there is one, because that is what the stage cache keys on.
+    Every block answers now, where eleven answered nothing. A block that can name no engine says why instead: the
+    cut, parity and the field-clash gate are smeltery's own arithmetic, PoseBusters is a package the engine
+    registry does not key, and docking and rescoring follow the provider a run was built with. No cache key moved,
+    because `CACHEABLE_TIERS` is `field_interaction` and `field_dft_interaction` alone and both already declare
+    `ferric` on the tier itself.
+
+    The fourth field is the correction. This entry said the table's third column was a duplicate of the catalog,
+    which it is not: that column says what the block asks its engine to do ("a GFN2 single point in the field and
+    in vacuum"), and the nearest thing the catalog had was `summary`, which says what a block is for or what it
+    refuses ("a gate on ionization state, never a ranker"). Those are different sentences, so deleting the column
+    would have lost one. `asks_for` is its home, `task` stays the vocabulary key for the same thing, and the
+    editor's table is gone.
+
+    Two things left, neither a screen fix. PoseBusters is a real dependency with a version the editor could show,
+    so registering it as an engine would let a pose-validity result be keyed; that is a decision about the cache.
+    And the field-clash gate and PoseBusters have no task in the vocabulary: both are geometric checks, and the
+    nearest key, `descriptors`, says "read from the molecular graph alone", which a distance against a pocket
+    charge is not. Rather than file them under a key that is wrong, they declare none.
 
 Not owned by a component above, and each a few lines:
 

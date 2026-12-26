@@ -18,7 +18,9 @@ describe("the block inspector", () => {
 
   it("names the engine, the build of it installed here and what the block asks it for", () => {
     render(<BlockInspector block={ladderBlock()} reuse={REUSE} labels={LABELS} />);
-    expect(screen.getByText("RDKit (MMFF94)")).toBeTruthy();
+    // The engine registry's own name for it, which is what the run record and the cache key carry. The screen used
+    // to carry a prettier name of its own ("RDKit (MMFF94)"), which agreed with nothing else.
+    expect(screen.getByText("rdkit")).toBeTruthy();
     const version = screen.getByTestId("inspector").querySelector('[data-fact="version"]')?.textContent ?? "";
     expect(version).toContain("2026.9.3");
     expect(version).toContain("index release");
@@ -32,14 +34,32 @@ describe("the block inspector", () => {
       identity: {
         engine: "xtb",
         version: null,
-        version_basis: "xtb is a program on PATH; the run records its version, this screen does not",
+        version_basis: "UNKNOWN: xtb is not on PATH",
         task: "a GFN2 single point in the field and in vacuum",
+        engine_note: "",
       },
     });
     render(<BlockInspector block={block} reuse={REUSE} labels={LABELS} />);
     const version = screen.getByTestId("inspector").querySelector('[data-fact="version"]')?.textContent ?? "";
     expect(version).toContain("not read here");
-    expect(version).toContain("the run records its version");
+    expect(version).toContain("not on PATH");
+  });
+
+  it("says why a block names no engine, where it names none", () => {
+    // The ladder row has no space for the reason, so it reads "none declared" there and the reason sits here.
+    const block = ladderBlock({
+      identity: {
+        engine: "none declared",
+        version: null,
+        version_basis: "no engine is declared, so there is no build to read",
+        task: "rank the paired ddE against the parent",
+        engine_note: "smeltery does the arithmetic itself; no engine runs",
+      },
+    });
+    render(<BlockInspector block={block} reuse={REUSE} labels={LABELS} />);
+    const engine = screen.getByTestId("inspector").querySelector('[data-fact="engine"]')?.textContent ?? "";
+    expect(engine).toContain("none declared");
+    expect(engine).toContain("no engine runs");
   });
 
   it("names the block at the other end of what it reads, by its label", () => {

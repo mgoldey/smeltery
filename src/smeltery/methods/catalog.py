@@ -243,6 +243,17 @@ class Method:
     extras: tuple[str, ...] = ()
     exclusive: tuple[str, ...] = ()
     summary: str = ""
+    #: What the registration declares where its tier cannot say (`MethodSpec.declares_engines`, `declares_task`),
+    #: and, where no name is right because the engine follows from a provider, a sentence saying so. Read through
+    #: `engines`, `task` and `engine_note`, never directly: the tier wins wherever it declares.
+    _spec_declares_engines: tuple[str, ...] = ()
+    _spec_declares_task: str | None = None
+    engine_note: str = ""
+    #: What this block asks its engine to do, in a sentence, where `task` is the vocabulary key for the same thing.
+    #: The two answer different questions: `single_point` is the kind of work the cache keys on, "a GFN2 single
+    #: point in the field and in vacuum" is the work itself. A `summary` is not this: it says what the block is for
+    #: or what it refuses ("a gate on ionization state, never a ranker"), which is a different sentence again.
+    asks_for: str = ""
 
     def __post_init__(self) -> None:
         if self.rung not in RUNG_INDEX:
@@ -311,15 +322,24 @@ class Method:
 
     @property
     def task(self) -> str | None:
-        """What this block asks its engines for (`smeltery.engines.TASKS`), declared on its tier. A single point, a
-        geometry optimization and a frequency are different blocks, not one block with a hidden switch."""
-        return _tier_facts(self.tier)["task"]
+        """What this block asks its engines for (`smeltery.engines.TASKS`). A single point, a geometry optimization
+        and a frequency are different blocks, not one block with a hidden switch.
+
+        Read from the tier where there is one, because that is what the stage cache keys on, and from the method's
+        own `declares_task` otherwise: eleven blocks are hooks or gates with no tier to read.
+        """
+        return _tier_facts(self.tier)["task"] or self._spec_declares_task
 
     @property
     def engines(self) -> tuple[str, ...]:
-        """The engines this block drives, declared on its tier. With their builds and the task, this is the identity
-        the stage cache keys on: `(engine, engine version, task, parameters)`."""
-        return tuple(_tier_facts(self.tier)["engines"])
+        """The engines this block drives. With their builds and the task, this is the identity the stage cache keys
+        on: `(engine, engine version, task, parameters)`.
+
+        The tier's own declaration wins wherever there is one, for the same reason. A block with no tier, or one
+        whose tier states nothing because its engine follows from the provider it was built with, falls back to the
+        method's `declares_engines`. Where even that cannot name one, `engine_note` says why in words.
+        """
+        return tuple(_tier_facts(self.tier)["engines"]) or self._spec_declares_engines
 
     def comparable_rigour(self, other: Method) -> bool:
         """Can these two be ordered by rigour at all?
@@ -514,6 +534,10 @@ def method_from_spec(spec, also_exclusive: tuple[str, ...] = ()) -> Method:
         extras=tuple(spec.extras),
         exclusive=exclusive,
         summary=spec.summary,
+        _spec_declares_engines=tuple(spec.declares_engines),
+        _spec_declares_task=spec.declares_task,
+        engine_note=spec.engine_note,
+        asks_for=spec.asks_for,
     )
 
 
