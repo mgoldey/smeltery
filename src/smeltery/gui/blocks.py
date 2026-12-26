@@ -146,6 +146,21 @@ def geometry_words(m: Method) -> str:
     return _GEOMETRY_WORDS.get(m.geometry or "", "")
 
 
+def unavailable_here(m: Method) -> str:
+    """Why no run on THIS machine could use `m`, or "" when one could.
+
+    A block is still listed when its engine is absent, and still addable: a pipeline is a document, and whether it
+    can run here is a different question from whether it is worth writing. The screen says which is which rather
+    than hiding the block and leaving the reader to wonder where it went.
+
+    A block that declares no engine is never unavailable: either it is smeltery's own arithmetic, or the engine
+    follows the provider a run is built with, and this screen cannot know which provider that will be.
+    """
+    from .. import engines as engine_module
+
+    return engine_module.unavailable(m.engines) or ""
+
+
 def takes(m: Method) -> list[str]:
     """What this block takes, in words: one sentence per artefact it needs, or its declared one when it needs none."""
     if m.needs:
@@ -390,6 +405,7 @@ class PaletteBlock:
     placed: bool
     verdict: Verdict | None  # None when no place is chosen: a verdict never floats
     geometry: str  # what it does to the geometry it is handed, in words; "" where the code does not say
+    unavailable: str  # why no run here could use this block, or "" when one could
 
 
 @dataclass(frozen=True)
@@ -424,6 +440,7 @@ def palette(p: Pipeline, place: Place | None) -> list[PaletteGroup]:
                 placed=k in p.keys(),
                 verdict=fit(p, k, place) if place is not None else None,
                 geometry=geometry_words(method(k)),
+                unavailable=unavailable_here(method(k)),
             )
             for k in keys
         ]

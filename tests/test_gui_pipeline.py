@@ -580,3 +580,39 @@ def test_an_unknown_geometry_stance_is_refused_rather_than_carried():
 
     with pytest.raises(ValueError, match="unknown geometry"):
         MethodSpec("x", "X", "check", "gate", geometry="holds-core")
+
+
+def test_a_block_whose_engine_is_absent_says_so_and_stays_in_the_palette():
+    """A pipeline is a document; whether it runs on this machine is a different question.
+
+    So a block whose engine is missing is still listed and still addable, with a line saying what is missing.
+    Hiding it would answer "where did that block go?" with silence.
+    """
+    from smeltery.gui.blocks import unavailable_here
+    from smeltery.methods.catalog import catalog
+
+    c = catalog()
+    # A block that declares no engine can never be unavailable: it is smeltery's own arithmetic, or the engine
+    # follows a provider this screen cannot know.
+    assert unavailable_here(c["cut"]) == "" and unavailable_here(c["docking"]) == ""
+    # One that does declare an engine answers from the same reader the run record uses.
+    gfn2 = unavailable_here(c["gfn2"])
+    assert gfn2 == "" or ("xtb" in gfn2 and "not available here" in gfn2)
+
+
+def test_availability_is_a_narrower_question_than_whether_a_build_can_be_named():
+    """`engines.refusal` turns down a build it cannot NAME, including a dirty one that runs perfectly well.
+
+    A palette must not grey such a block: it can run, it simply could not key a cached result. So availability asks
+    only whether the engine is present, and the two helpers are kept apart on purpose.
+    """
+    from smeltery import engines
+
+    # rdkit is a dependency, so it is present wherever the tests run.
+    assert engines.installed("rdkit") is None
+    assert engines.unavailable(("rdkit",)) is None
+    # An engine that is absent names what is missing rather than saying "unavailable".
+    missing = [n for n in engines.known() if engines.installed(n)]
+    for name in missing:
+        why = engines.installed(name)
+        assert "not on PATH" in why or "is not installed" in why, (name, why)
