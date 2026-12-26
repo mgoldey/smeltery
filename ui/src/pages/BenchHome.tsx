@@ -70,6 +70,13 @@ export function parseAnalogues(text: string): { ok: boolean; candidates: Record<
 
 export function BenchHome() {
   const runs = useQuery(runsQuery());
+  // A benchmark, a ladder or a reaction path. Listed apart from the runs above because every column there
+  // describes a screen -- parent, candidates, verdict -- and says nothing about these, but listed in the same
+  // place, because somebody looking for "my benchmark run" looks under Runs.
+  const workflowRuns = useQuery({
+    queryKey: ["workflow-runs"],
+    queryFn: () => unwrap(api.GET("/api/workflow-runs")),
+  });
   // `?task=<id>` opens that task's inspector on arrival, so launching a run can hand the user straight to the thing
   // they just started instead of to the top of this page with the Work panel somewhere below the fold.
   const [params] = useSearchParams();
@@ -452,6 +459,42 @@ export function BenchHome() {
                 </tbody>
               </table>
             )}
+            {/* A benchmark, a ladder or a reaction path. They answer a question about a method rather than
+                ranking candidates, so they get their own table: in the one above, parent, candidates and
+                verdict would all be empty, which reads as a broken run rather than a different kind of one. */}
+            {workflowRuns.data && workflowRuns.data.length > 0 ? (
+              <>
+                <h4 id="workflow-runs-h">Method runs</h4>
+                <p className="lede">
+                  Runs that answer a question about a method rather than ranking candidates: a benchmark against a
+                  reference set, a ladder of optimizations, a reaction path.
+                </p>
+                <table className="grid" aria-labelledby="workflow-runs-h">
+                  <thead>
+                    <tr>
+                      <th>Campaign</th>
+                      <th>Kind</th>
+                      <th>What it answered</th>
+                      <th>Digest</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {workflowRuns.data.map((r) => (
+                      <tr key={r.id} data-workflow-run={r.id}>
+                        <td>
+                          <Link to={`/workflow-run/${r.id}`}>{r.campaign ?? r.workflow}</Link>
+                        </td>
+                        <td>{r.workflow}</td>
+                        {/* The run's own sentence, as it recorded it. A run that recorded none says so rather
+                            than having this column invent one. */}
+                        <td>{r.answer ?? <span className="lede">no answer recorded</span>}</td>
+                        <td className="mono">{r.digest?.slice(0, 12)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : null}
           </section>
           <WorkPanel selected={task} onSelect={setTask} />
           <div className="more">

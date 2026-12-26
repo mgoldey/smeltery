@@ -13,6 +13,9 @@ const Compare = lazy(() =>
 const Methods = lazy(() =>
   import("./pages/Methods").then((m) => ({ default: m.Methods })),
 );
+const WorkflowRun = lazy(() =>
+  import("./pages/WorkflowRun").then((m) => ({ default: m.WorkflowRun })),
+);
 const PipelineEditor = lazy(() =>
   import("./pages/PipelineEditor").then((m) => ({ default: m.PipelineEditor })),
 );
@@ -69,6 +72,7 @@ export function App() {
           <Route path="/campaigns/:id" element={<Notebook />} />
           <Route path="/compare" element={<Compare />} />
           <Route path="/methods" element={<Methods />} />
+          <Route path="/workflow-run/:runId" element={<WorkflowRun />} />
           <Route
             path="/pipelines/:name"
             element={

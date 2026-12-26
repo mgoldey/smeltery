@@ -1742,6 +1742,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workflow-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Workflow Runs
+         * @description Every benchmark, ladder and path run under ROOT, with the sentence each one answered.
+         */
+        get: operations["list_workflow_runs_api_workflow_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflow-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Workflow Run
+         * @description One workflow run: its answer, its own table, and the section behind it.
+         */
+        get: operations["read_workflow_run_api_workflow_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -4569,6 +4609,80 @@ export interface components {
             root: string;
             /** User */
             user: string;
+        };
+        /**
+         * WorkflowRunDoc
+         * @description One workflow run, read.
+         *
+         *     `table` is the workflow's own `format_results`, the same text `smeltery run` prints, so the app and the
+         *     terminal cannot disagree about what a run answered. `section` is the structured data behind it, for a later
+         *     screen that wants to draw it rather than show it.
+         */
+        WorkflowRunDoc: {
+            /** Answer */
+            answer?: string | null;
+            /** Calculations */
+            calculations?: {
+                [key: string]: unknown;
+            };
+            /** Campaign */
+            campaign?: string | null;
+            /** Digest */
+            digest?: string | null;
+            /**
+             * Files
+             * @description geometry and other files the run wrote beside it
+             */
+            files?: string[];
+            /** Id */
+            id: string;
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Section
+             * @description the workflow's own results section
+             */
+            section?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Table
+             * @description the workflow's own table; None when it could not render
+             */
+            table?: string | null;
+            /**
+             * Table Error
+             * @description why the table could not be rendered, if it could not
+             */
+            table_error?: string | null;
+            /** Workflow */
+            workflow: string;
+        };
+        /**
+         * WorkflowRunRow
+         * @description One workflow run in the listing.
+         */
+        WorkflowRunRow: {
+            /**
+             * Answer
+             * @description the run's own one-sentence answer, as it recorded it
+             */
+            answer?: string | null;
+            /** Campaign */
+            campaign?: string | null;
+            /** Digest */
+            digest?: string | null;
+            /** Id */
+            id: string;
+            /** Path */
+            path: string;
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Workflow
+             * @description which workflow wrote it: benchmark, refine or reaction
+             */
+            workflow: string;
         };
     };
     responses: never;
@@ -8566,6 +8680,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhoAmI"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_workflow_runs_api_workflow_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunRow"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_workflow_run_api_workflow_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunDoc"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Error */

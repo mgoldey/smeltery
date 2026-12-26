@@ -30,7 +30,19 @@ from pydantic import BaseModel
 
 from .adapters.task_supervisor import LOG_JSON_ENV, LOG_LEVEL_ENV, setup_logging
 from .adapters.workspace_root import ROOT_ENV, default_root
-from .api import active_site, ligands, lineage, methods, notebook, pipelines, prebuilt, runs, spectra, work
+from .api import (
+    active_site,
+    ligands,
+    lineage,
+    methods,
+    notebook,
+    pipelines,
+    prebuilt,
+    runs,
+    spectra,
+    work,
+    workflow_runs,
+)
 from .api.common import install_run_ref_deprecation
 from .errors import install_errors
 from .ports.task_queue import StoppableTasks
@@ -244,6 +256,7 @@ def create_app(
         )
 
     app.include_router(runs.router)
+    app.include_router(workflow_runs.router)
     app.include_router(spectra.router)
     app.include_router(lineage.router)
     app.include_router(work.router)
