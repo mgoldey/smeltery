@@ -97,6 +97,13 @@ function PaletteEntry({
         <dd data-testid={`takes-${block.key}`}>{block.takes.join("; ")}</dd>
         <dt>Gives</dt>
         <dd data-testid={`gives-${block.key}`}>{block.gives.join("; ")}</dd>
+        {/*
+          An analogue's pose is paired to its parent's by copying the common core exactly, so pose noise cancels in a
+          difference. Whether a block keeps that core fixed decides whether the cancellation survives it, and three
+          blocks treat it three ways. "Not stated" is shown as itself: it is not the same as changing nothing.
+        */}
+        <dt>Geometry</dt>
+        <dd data-testid={`geometry-${block.key}`}>{block.geometry || "not stated"}</dd>
       </dl>
       {block.verdict ? (
         <p className="verdict-line" data-testid={`verdict-${block.key}`} data-fits={String(fits)}>

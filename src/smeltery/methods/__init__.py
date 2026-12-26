@@ -136,6 +136,7 @@ class MethodSpec:
     declares_task: str | None = None
     engine_note: str = ""
     asks_for: str = ""
+    geometry: str | None = None
     measures: str | None = None
     ranks_on: str | None = None
     rank_evidence: str = ""
@@ -148,6 +149,7 @@ class MethodSpec:
         # declares them here instead. A tier's own declaration still wins (`Method.engines`), because that is what
         # the stage cache keys on; these are checked the same way, so a typo cannot become a second answer.
         from ..engines import ENGINES as _ENGINES
+        from ..engines import check_geometry as _check_geometry
         from ..engines import check_task as _check_task
         from ..engines import known as _known
 
@@ -155,6 +157,7 @@ class MethodSpec:
         if unknown:
             raise ValueError(f"method {self.key!r}: unknown engine(s) {unknown}; one of {list(_known())}")
         _check_task(self.declares_task, f"method {self.key!r}")
+        _check_geometry(self.geometry, f"method {self.key!r}")
         if self.slot is not None and self.slot not in SLOTS:
             raise ValueError(f"method {self.key!r}: unknown slot {self.slot!r}; slots: {SLOTS}")
         if self.step is not None and self.step not in STEP_KEYS:

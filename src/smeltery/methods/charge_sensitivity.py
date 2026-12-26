@@ -339,6 +339,8 @@ def register_methods() -> None:
             "Charge-model sensitivity (pdb2pqr)",
             "ab_initio",
             "measure",
+            # the same measurement under a second charge model
+            geometry="reads",
             asks_for="the measurement repeated under a second charge model",
             declares_engines=("ferric", "pdb2pqr"),
             declares_task="single_point",

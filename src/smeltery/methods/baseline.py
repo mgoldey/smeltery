@@ -160,6 +160,8 @@ def register_methods() -> None:
             "Baseline control (logP, MM/GBSA)",
             "empirical",
             "recorded",
+            # properties read from the molecular graph
+            geometry="reads",
             asks_for="logP, and MM/GBSA when a file gives it",
             declares_engines=("rdkit",),
             declares_task="descriptors",

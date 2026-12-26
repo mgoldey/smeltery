@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 #: What a block asks its engines for: the third part of its identity (engine, engine version, task, parameters).
 #: Declared on the tier and read back here (`_tier_facts`, `Method.task`), so the palette can draw it and the stage
 #: cache can key on it. Re-exported for a GUI that reads the catalog alone.
+from ..engines import GEOMETRY as GEOMETRY
+from ..engines import GEOMETRY_KEYS as GEOMETRY_KEYS
 from ..engines import TASK_KEYS as TASK_KEYS
 from ..engines import TASKS as TASKS
 
@@ -254,6 +256,10 @@ class Method:
     #: point in the field and in vacuum" is the work itself. A `summary` is not this: it says what the block is for
     #: or what it refuses ("a gate on ionization state, never a ranker"), which is a different sentence again.
     asks_for: str = ""
+    #: What this block does to the geometry it is handed (`smeltery.engines.GEOMETRY`), or None where nothing in the
+    #: code says plainly. None is shown as "not stated": a guess here would read as a promise that a paired core is
+    #: safe, and three blocks treat a pinned core three ways.
+    geometry: str | None = None
 
     def __post_init__(self) -> None:
         if self.rung not in RUNG_INDEX:
@@ -538,6 +544,7 @@ def method_from_spec(spec, also_exclusive: tuple[str, ...] = ()) -> Method:
         _spec_declares_task=spec.declares_task,
         engine_note=spec.engine_note,
         asks_for=spec.asks_for,
+        geometry=spec.geometry,
     )
 
 
