@@ -62,6 +62,25 @@ TASKS: tuple[tuple[str, str], ...] = (
 )
 TASK_KEYS = tuple(t for t, _ in TASKS)
 
+#: What a block does to the geometry it is handed. A pipeline pairs an analogue's pose to its parent's by copying the
+#: common core exactly, so that pose noise cancels in a difference; whether a later block keeps that core fixed decides
+#: whether the cancellation survives it. Three blocks treat it three ways and nothing said so, which is the reason this
+#: vocabulary exists: a reader of the code gets it wrong.
+GEOMETRY: tuple[tuple[str, str], ...] = (
+    ("reads", "Changes no geometry: it measures, gates or relaxes a private copy"),
+    ("rigid", "Moves a pose as one body; no atom moves relative to another, so a difference still cancels"),
+    ("holds_core", "Relaxes a pose with the parent-mapped core held fixed, returned unchanged"),
+    ("moves_core", "Relaxes a pose with nothing held, so the mapped core moves too"),
+)
+GEOMETRY_KEYS = tuple(g for g, _ in GEOMETRY)
+
+
+def check_geometry(geometry: str | None, who: str) -> None:
+    """Refuse a stance outside the vocabulary. None is "not stated", which a screen shows as such rather than
+    guessing: a wrong guess here reads as a promise that a core is safe."""
+    if geometry is not None and geometry not in GEOMETRY_KEYS:
+        raise ValueError(f"{who}: unknown geometry {geometry!r}; one of {list(GEOMETRY_KEYS)}")
+
 
 def check_task(task: str | None, who: str) -> None:
     """Refuse a task outside the vocabulary: a typo must not quietly become a cache key of its own."""

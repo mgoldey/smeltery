@@ -544,3 +544,39 @@ def test_a_blocks_identity_comes_from_the_catalog_not_a_table_of_the_screens_own
             # does not key, or an engine the provider decides.
             assert ident.engine == "none declared", key
             assert ident.engine_note, key
+
+
+def test_a_block_says_what_it_does_to_the_geometry_it_is_handed():
+    """Three blocks treat a paired core three ways, and nothing said so until now.
+
+    An analogue's pose is paired to its parent's by copying the common core exactly, so pose noise cancels in a
+    difference; whether a later block keeps that core fixed decides whether the cancellation survives it. The
+    answers below are each read from the block's own code, not inferred from its role.
+    """
+    from smeltery.gui.blocks import geometry_words
+    from smeltery.methods.catalog import catalog
+
+    c = catalog()
+    # Relaxes the substituent with every mapped atom fixed, and copies the mapped coordinates back.
+    assert c["paired_poses"].geometry == "holds_core"
+    # Relaxes each pose in place against the pocket wall, holding the core, returned bit for bit.
+    assert c["pocket_relax"].geometry == "holds_core"
+    # Minimizes a PRIVATE COPY for the strain number: the pose the later stages measure is untouched.
+    assert c["forcefield"].geometry == "reads"
+    # One shared rigid motion, so no atom moves relative to another and a paired core stays paired.
+    assert c["given_poses"].geometry == "rigid" and c["bound_pose"].geometry == "rigid"
+    # Which engine docking drives follows from its provider, so what it does to a geometry is not fixed here.
+    assert c["docking"].geometry is None
+
+    assert "holding the parent-mapped core fixed" in geometry_words(c["pocket_relax"])
+    assert geometry_words(c["docking"]) == "", "unstated is shown as unstated, never as changing nothing"
+
+
+def test_an_unknown_geometry_stance_is_refused_rather_than_carried():
+    """A typo must not become a fourth stance: a wrong word here reads as a promise that a core is safe."""
+    import pytest
+
+    from smeltery.methods import MethodSpec
+
+    with pytest.raises(ValueError, match="unknown geometry"):
+        MethodSpec("x", "X", "check", "gate", geometry="holds-core")

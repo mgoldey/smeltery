@@ -126,6 +126,26 @@ def identity(key: str) -> Identity:
     return Identity(shown, str(version), basis, asks, m.engine_note)
 
 
+#: The stance a block declares, in the words a reader needs. The question a reader is really asking is whether a
+#: paired core survives this block, so each sentence answers that and not the vocabulary's own name for it.
+_GEOMETRY_WORDS: dict[str, str] = {
+    "reads": "changes no geometry",
+    "rigid": "moves a pose as one body, so a paired core stays paired",
+    "holds_core": "relaxes a pose, holding the parent-mapped core fixed",
+    "moves_core": "relaxes a pose with nothing held, so the mapped core moves too",
+}
+
+
+def geometry_words(m: Method) -> str:
+    """What `m` does to the geometry it is handed, in a reader's words, or "" where nothing in the code says plainly.
+
+    Empty is shown as "not stated", never as "changes nothing": the two are not the same, and the difference is
+    whether a paired core is known to survive. Three blocks treat that core three ways, which is why this is
+    declared rather than inferred.
+    """
+    return _GEOMETRY_WORDS.get(m.geometry or "", "")
+
+
 def takes(m: Method) -> list[str]:
     """What this block takes, in words: one sentence per artefact it needs, or its declared one when it needs none."""
     if m.needs:
@@ -369,6 +389,7 @@ class PaletteBlock:
     gives: list[str]
     placed: bool
     verdict: Verdict | None  # None when no place is chosen: a verdict never floats
+    geometry: str  # what it does to the geometry it is handed, in words; "" where the code does not say
 
 
 @dataclass(frozen=True)
@@ -402,6 +423,7 @@ def palette(p: Pipeline, place: Place | None) -> list[PaletteGroup]:
                 gives=gives(method(k)),
                 placed=k in p.keys(),
                 verdict=fit(p, k, place) if place is not None else None,
+                geometry=geometry_words(method(k)),
             )
             for k in keys
         ]

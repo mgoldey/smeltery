@@ -3372,6 +3372,12 @@ export interface components {
         /** PaletteBlock */
         PaletteBlock: {
             /**
+             * Geometry
+             * @description what it does to the geometry it is handed; "" where the code does not say, shown as not stated
+             * @default
+             */
+            geometry: string;
+            /**
              * Gives
              * @description what it gives, in words
              */

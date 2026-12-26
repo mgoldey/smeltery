@@ -202,6 +202,8 @@ def register_methods() -> None:
             "Bound conformer (parent poses)",
             "geometry",
             "search",
+            # bound_pose: poses 1.. are seeded rigid jitters about the centroid of pose 0
+            geometry="rigid",
             asks_for="jitter a bound conformer into the parent's poses",
             declares_engines=("rdkit",),
             declares_task="conformer_search",

@@ -24,6 +24,7 @@ export function paletteBlock(over: Partial<PaletteBlock> = {}): PaletteBlock {
     gives: ["nothing later stages read: a failing pose stops the run"],
     placed: false,
     verdict: null,
+    geometry: "changes no geometry",
     ...over,
   };
 }

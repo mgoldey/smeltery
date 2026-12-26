@@ -23,6 +23,15 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   first one's entry. Per-SCF reuse is not wired on that path yet; its legs run in their own activities. The store
   survives the stage checkpoints, which is what lets the measurement see it, and a payload from an execution
   started before the field decodes with it unset, as that run behaved.
+- **A block says what it does to the geometry it is handed.** An analogue's pose is paired to its parent's by
+  copying the common core exactly, so pose noise cancels in a difference, and whether a later block keeps that core
+  fixed decides whether the cancellation survives it. Three blocks treated it three ways and nothing said so:
+  `paired_poses` relaxes the substituent with every mapped atom fixed, `pocket_relax` relaxes each pose in place
+  holding the core and returns it bit for bit, and `forcefield` minimizes a private copy for the strain number and
+  moves nothing at all. `MethodSpec.geometry` declares it against a four-word vocabulary, checked like the task so
+  a typo cannot become a fourth stance, and the palette shows it beside what a block takes and gives. A block whose
+  code does not say plainly declares nothing and is shown as "not stated", which is not the same as changing
+  nothing: a guess there would read as a promise that a paired core is safe.
 - **The report's control sweep no longer depends on the order it clicks in.** The browser test that checks nothing
   on the report edits the method or starts work clicks every button on the page, from a list taken before the first
   click. Clicking one can remove it -- a submitted comment form, or a mark-read button with nothing left to mark --

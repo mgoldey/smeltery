@@ -250,6 +250,8 @@ def register_methods() -> None:
             "Given poses (every candidate)",
             "geometry",
             "search",
+            # given_poses: pose k is ONE shared rigid motion of each candidate's own conformer
+            geometry="rigid",
             asks_for="move every candidate's own conformer as one rigid set",
             step="poses",
             slot="candidate_poses",

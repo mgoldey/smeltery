@@ -234,6 +234,9 @@ def builtin_specs() -> list[MethodSpec]:
             "Paired poses",
             "geometry",
             "pair",
+            # tiers.PairedPoses._relax_unmapped: AddFixedPoint on every mapped atom, then the mapped
+            # coordinates copied back
+            geometry="holds_core",
             asks_for="copy the parent pose's common core into each analogue",
             step="poses",
             section="poses",
@@ -266,6 +269,8 @@ def builtin_specs() -> list[MethodSpec]:
             "Electron parity",
             "check",
             "gate",
+            # a gate: it counts electrons and passes or refuses
+            geometry="reads",
             asks_for="count the electrons of every pose",
             declares_engines=(),
             declares_task="descriptors",
@@ -280,6 +285,8 @@ def builtin_specs() -> list[MethodSpec]:
             "Pocket-aware relax (MMFF94 + wall)",
             "empirical",
             "recorded",
+            # pocket_relax.relax_candidate: relaxes each pose in place holding core_atoms fixed, returned bit for bit
+            geometry="holds_core",
             asks_for="minimise each substituent against a wall at the pocket charges",
             declares_engines=("rdkit",),
             declares_task="geometry_optimization",
@@ -305,6 +312,8 @@ def builtin_specs() -> list[MethodSpec]:
             "Field clash",
             "check",
             "gate",
+            # a gate: it measures distances and passes or refuses
+            geometry="reads",
             asks_for="measure every pose atom against every pocket charge",
             declares_engines=(),
             engine_note="smeltery measures the distances itself; no engine runs",
@@ -340,6 +349,8 @@ def builtin_specs() -> list[MethodSpec]:
             "PoseBusters",
             "check",
             "gate",
+            # a gate: it checks each pose and passes or refuses
+            geometry="reads",
             asks_for="check every pose for validity",
             declares_engines=(),
             engine_note="PoseBusters, which the engine registry does not key",
@@ -356,6 +367,8 @@ def builtin_specs() -> list[MethodSpec]:
             "MMFF94 energy and strain",
             "empirical",
             "recorded",
+            # tiers.ForceField._energies: minimizes a PRIVATE COPY for the strain number; the pose is only read
+            geometry="reads",
             asks_for="energy and strain of every pose",
             step="checks",
             tier="forcefield",
@@ -391,6 +404,8 @@ def builtin_specs() -> list[MethodSpec]:
             "GFN2-xTB in the field",
             "semiempirical",
             "recorded",
+            # a single point at the geometry given
+            geometry="reads",
             asks_for="a GFN2 single point in the field and in vacuum",
             step="checks",
             tier="gfn2",
@@ -413,6 +428,8 @@ def builtin_specs() -> list[MethodSpec]:
             "Field interaction (ferric RHF)",
             "ab_initio",
             "measure",
+            # a single point at the geometry given
+            geometry="reads",
             asks_for="an RHF single point in the field and in vacuum",
             step="measure",
             slot="measure",
@@ -460,6 +477,8 @@ def builtin_specs() -> list[MethodSpec]:
             "Field interaction (ferric PBE + D3)",
             "ab_initio",
             "measure",
+            # a single point at the geometry given
+            geometry="reads",
             asks_for="a PBE + D3 single point in the field and in vacuum",
             step="measure",
             slot="measure",
@@ -605,6 +624,8 @@ def builtin_specs() -> list[MethodSpec]:
             "Paired cut",
             "decision",
             "rank",
+            # arithmetic over measurements already taken
+            geometry="reads",
             asks_for="rank the paired ddE against the parent",
             declares_engines=(),
             declares_task="rank",

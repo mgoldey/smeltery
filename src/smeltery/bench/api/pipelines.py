@@ -914,6 +914,10 @@ class PaletteBlock(BaseModel):
     gives: list[str] = Field(description="what it gives, in words")
     placed: bool
     verdict: BlockVerdict | None = Field(description="null when no place is chosen: a verdict never floats")
+    geometry: str = Field(
+        default="",
+        description='what it does to the geometry it is handed; "" where the code does not say, shown as not stated',
+    )
 
 
 class PaletteGroup(BaseModel):
@@ -1068,6 +1072,7 @@ def pipeline_palette(body: PaletteRequest) -> PaletteOut:
                     gives=b.gives,
                     placed=b.placed,
                     verdict=(BlockVerdict(fits=b.verdict.fits, text=b.verdict.text) if b.verdict is not None else None),
+                    geometry=b.geometry,
                 )
                 for b in g.blocks
             ],
