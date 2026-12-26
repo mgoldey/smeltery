@@ -171,6 +171,23 @@ export const commentsQuery = (id: string | undefined) =>
 
 export const tasksQuery = () => queryOptions({ queryKey: ["tasks"], queryFn: () => unwrap(api.GET("/api/tasks")) });
 
+/**
+ * What a live run has finished so far, line by line, from its own checkpoint.
+ *
+ * `GET /api/tasks` gives `done`, `total` and `reused`, three numbers over the whole run, and which candidate is
+ * being measured cannot be worked out from them: a run whose first candidate has six poses and whose second has
+ * two is not half done when half its SCFs are. These are the lines, so a panel reads that off the run instead.
+ *
+ * `present` is false with a reason when there is nothing to read: the task is not a run, it has written no line
+ * yet, or it finished and deleted the checkpoint, its lines now being in its record.
+ */
+export const taskCalcsQuery = (id: string, lines = 50) =>
+  queryOptions({
+    queryKey: ["task-calcs", id, lines],
+    queryFn: () =>
+      unwrap(api.GET("/api/tasks/{task_id}/calcs", { params: { path: { task_id: id }, query: { lines } } })),
+  });
+
 export const whoamiQuery = () => queryOptions({ queryKey: ["whoami"], queryFn: () => unwrap(api.GET("/api/whoami")) });
 
 /**

@@ -7,6 +7,7 @@ TOML plus every issue `Pipeline.check()` finds, so the editor never holds a seco
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -16,10 +17,13 @@ from fastapi.responses import JSONResponse, Response
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
+from smeltery.bench.progress import out_dir_of
 from smeltery.bench.provisional import provisional_pose
+from smeltery.checkpoint import PARTIAL
 from smeltery.gates import add_pose_conformer, mol_with_h
 from smeltery.methods.catalog import catalog, catalog_json, method
 from smeltery.structure_check import check_pdb
+from smeltery.tasks import read_tail
 
 from . import models as M
 from .common import ports, task_model
@@ -57,6 +61,87 @@ def task_log(request: Request, task_id: str, lines: int = 200) -> M.TaskLog:
         return M.TaskLog(log=ports(request).task_queue.tail_log(task_id, lines=lines))
     except KeyError as e:
         raise HTTPException(status_code=404, detail=f"no task {task_id}") from e
+
+
+@router.get("/tasks/{task_id}/calcs", response_model=M.TaskCalcs)
+def task_calcs(request: Request, task_id: str, lines: int = Query(200, ge=1, le=5000)) -> M.TaskCalcs:
+    """What this run has finished so far, line by line, from its own checkpoint (`OUT/calcs.partial.jsonl`).
+
+    `GET /tasks` gives `done`, `total` and `reused`, three numbers over the whole run. Per-candidate and per-pose
+    progress was derived in the browser from them, which is arithmetic over an average rather than a fact: a run
+    whose first candidate has six poses and whose second has two is not half done when half its SCFs are. These are
+    the lines themselves, so a panel can say which candidate is being measured now and which poses are left.
+
+    `present` is False with a reason when there is nothing to read: the task is not a run, it has not written its
+    first line yet, or it finished and deleted the checkpoint. A finished run's lines are in its record rather than
+    here, so this says which of those it is instead of answering an empty list to all of them.
+
+    The tail, oldest first, bounded by `lines`. A line that will not parse is skipped and counted in `torn`: a
+    write cut short by a kill is a torn line, not a crash, but silently showing fewer lines would hide it.
+    """
+    q = ports(request).task_queue
+    t = q.get(task_id)
+    if t is None:
+        raise HTTPException(status_code=404, detail=f"no task {task_id}")
+    d = dict(t.to_dict() if hasattr(t, "to_dict") else t)
+    out = out_dir_of(list(d.get("command") or []), d.get("cwd") or "")
+    if out is None:
+        return M.TaskCalcs(present=False, reason="this task is not a run, so it has no checkpoint of SCF lines")
+    path = out / PARTIAL
+    if not path.is_file():
+        done = d.get("status") in ("done", "failed", "cancelled")
+        return M.TaskCalcs(
+            present=False,
+            reason=(
+                "this run finished and deleted its checkpoint; its SCF lines are in its record"
+                if done
+                else "this run has not written its first SCF line yet"
+            ),
+        )
+    rows, torn = [], 0
+    for text in read_tail(path, lines).splitlines():
+        if not text.strip():
+            continue
+        try:
+            r = json.loads(text)
+        except ValueError:  # a write cut short by a kill: skipped and counted, never reported as a crash
+            torn += 1
+            continue
+        if not isinstance(r, dict):
+            torn += 1
+            continue
+        rows.append(
+            M.TaskCalc(
+                candidate=_text(r.get("candidate")),
+                pose=_whole(r.get("pose")),
+                leg=_text(r.get("leg")),
+                rung=_whole(r.get("rung")),
+                seconds=_number(r.get("seconds")),
+                converged=bool(r["converged"]) if "converged" in r else None,
+                # only a leg served from the store carries `reused_from`, so this is the line's own answer
+                served="reused_from" in r,
+            )
+        )
+    return M.TaskCalcs(present=True, calcs=rows, torn=torn)
+
+
+def _text(v: Any) -> str | None:
+    return None if v is None else str(v)
+
+
+def _whole(v: Any) -> int | None:
+    try:
+        return int(v)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+def _number(v: Any) -> float | None:
+    try:
+        f = float(v)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return f if f == f else None  # a NaN second is not a duration; JSON has no NaN either
 
 
 @router.post("/tasks/{task_id}/cancel", response_model=M.Task)
