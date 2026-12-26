@@ -6,7 +6,7 @@ import { cutOutcome, groupLabel, groupSizes } from "../components/cut";
 import { PlotlyFigure } from "../components/PlotlyFigure";
 import { useScheme } from "../styles/scheme";
 import { PoseExplorer } from "../components/PoseExplorer";
-import { Writable } from "../components/ReadOnly";
+import { Discussable } from "../components/ReadOnly";
 import { ProposeForm } from "../components/ProposeForm";
 import { Limits } from "../components/Limits";
 import { Shell } from "../components/Shell";
@@ -147,7 +147,7 @@ export function Report() {
               />
             </section>
           ) : null}
-          <Writable>
+          <Discussable>
             <ProposeForm runId={runId} />
             {/* A proposal is recorded and then goes quiet: the store only adds and lists, so nothing marks one
                 accepted, rejected or seen, and no notification goes anywhere. Saying where it landed and that the
@@ -159,7 +159,7 @@ export function Report() {
               into a next round. Nothing here reports back when they do: the queue records who proposed what, and
               not what was decided about it, so ask them if you need to know.
             </p>
-          </Writable>
+          </Discussable>
           <section aria-label="Discussion">
             <h2>Discussion</h2>
             <CommentThread runId={runId} anchor="run" title="this run" />

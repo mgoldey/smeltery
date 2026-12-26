@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useCanWrite } from "../api/capabilities";
+import { useCanDiscuss } from "../api/capabilities";
 import { api, unwrap } from "../api/client";
 import { stamp } from "./time";
 import { commentsQuery } from "../api/queries";
@@ -16,7 +16,7 @@ export function CommentThread({
   title: string;
 }) {
   const qc = useQueryClient();
-  const canWrite = useCanWrite();
+  const canWrite = useCanDiscuss(); // a read-only Bench takes a comment
   const all = useQuery(commentsQuery(runId));
   const [body, setBody] = useState("");
   const add = useMutation({

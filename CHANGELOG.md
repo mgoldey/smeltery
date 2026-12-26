@@ -31,6 +31,16 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   funnel parse *failing* rather than by its own marker, so the day `load_run` learns to read one every benchmark
   would have appeared as a screen with no candidates; and the benchmark table's summary rows were misaligned,
   because a column wide enough for the entry names was not wide enough for "mean |error|".
+- **A read-only Bench takes a comment and a proposal, and still nothing else.** `--read-only` refused every unsafe
+  method, so a shared demo could be read and not discussed: the comment box and the proposal form were hidden on
+  exactly the server they are for, and a reader could read a discussion without joining it. Three writes are now
+  allowed and listed in one place (`security.READ_ONLY_WRITES`): a comment, marking comments read, and a proposal.
+  Each only records what a reader said about a run, none touches the task queue, the pipeline store, the record or
+  the stage store, and the read state is keyed by reader, so one reader marking a run read leaves another's unread
+  count alone. Everything else stays refused, a POST that only computes (an edit preview, a structure lookup, an
+  impact estimate) included, so a demo still cannot be made to fetch or compute on a visitor's say-so. The test
+  walks the OpenAPI schema and holds every write route that is not one of the three to the 403, so a write added
+  later is refused until somebody puts it on that list on purpose.
 - **A benchmark, a ladder or a reaction path can be started and run from Bench.** The landing page offered eight
   examples; `smeltery new --from <name>` has always resolved a name against the prebuilts *and* the workflow
   examples, so the three that ask a question about a method could be copied by somebody who knew a name and by
