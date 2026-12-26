@@ -28,6 +28,47 @@ def execution_order() -> tuple[str, ...]:
     return _order()
 
 
+def _as_run(placed: list[str]) -> list[str]:
+    """`placed` in the order `smeltery run` will execute it.
+
+    The registry's order, except among the gates: `[gates] order` carries their arrangement, so a pipeline that
+    only moves one gate past another runs as it is drawn and needs no note telling the user otherwise. Every
+    other move is still the registry's to decide, and still gets the note.
+    """
+    runs = sorted(placed, key=_exec_rank)
+    slots = [i for i, k in enumerate(runs) if method(k).gate_key]
+    for slot, key in zip(slots, [k for k in placed if method(k).gate_key], strict=True):
+        runs[slot] = key
+    return runs
+
+
+def _apply_gate_order(p: Pipeline, listed: list[str], by_gate: dict[str, str]) -> None:
+    """Arrange `p`'s gate stages as `[gates] order` listed them, leaving every other stage where it is.
+
+    `add` places a stage where the registry would execute it, so reading the gates in the config's order is not
+    enough: the gate stages are permuted within the slots they already occupy. A gate the list does not name
+    keeps its registered place after the ones it does, which is the same rule `planning.gate_order` applies.
+    """
+    if not listed:
+        return
+    keys = p.keys()
+    slots = [i for i, k in enumerate(keys) if method(k).gate_key]
+    if len(slots) < 2:
+        return
+    want = [by_gate[g] for g in listed if by_gate.get(g) in keys]
+    want += [keys[i] for i in slots if keys[i] not in want]
+    stages = {s.method: s for s in p.stages}
+    for slot, key in zip(slots, want, strict=True):
+        p.stages[slot] = stages[key]
+
+
+def _default_gate_order() -> tuple[str, ...]:
+    """`planning.default_gate_order`, imported late: this module is read by tools that never plan a run."""
+    from ..planning import default_gate_order
+
+    return default_gate_order()
+
+
 def __getattr__(name: str):
     if name == "EXECUTION_ORDER":  # derived on every read, so a registration made later is in it
         return execution_order()
@@ -225,7 +266,7 @@ class Pipeline:
                 provided.add("parent_poses")
         order = execution_order()
         placed = [k for k in known if k in order]
-        runs = sorted(placed, key=_exec_rank)
+        runs = _as_run(placed)
         if placed != runs and not issues:
             issues.append(Issue("note", None, "smeltery run executes these in the order " + " -> ".join(runs)))
         return issues
@@ -260,6 +301,20 @@ class Pipeline:
             out.append(Issue("note", "forcefield", "strain is recorded; no pose is rejected without max_strain_kcal"))
         if "gfn2" in known:
             out.append(Issue("note", "gfn2", "GFN2 energies are recorded, never ranked on"))
+        # The one gate arrangement that costs something. A rejected pose is not measured by whatever runs after
+        # it, so whichever gate comes first is the one that meets a bad pose. PoseBusters names the unrelaxed
+        # core-substituent junction and the knob that fixes it; the force field's own pose check reports the
+        # same junction as "not this molecule", which is the same refusal said less plainly.
+        gates = [k for k in known if method(k).gate_key]
+        if "forcefield" in gates and "posebusters" in gates and gates.index("forcefield") < gates.index("posebusters"):
+            out.append(
+                Issue(
+                    "warning",
+                    "forcefield",
+                    "with the force field before PoseBusters, a bad pose is reported by the force field instead, "
+                    "and poses PoseBusters would reject are strained first and recorded",
+                )
+            )
         # an excited-state pipeline's floor depends on its settings; the config validator says when it is unmeasured
         excited = EXCITED in known
         if "cut" in known and not excited and "floor" not in self.stage("cut").params and self._tier_floor() is None:
@@ -324,6 +379,12 @@ class Pipeline:
                 cfg[m.section] = params
         if gates:
             cfg["gates"] = gates
+            # The order the editor shows the gates in, written out only when it differs from the registered one.
+            # Which gate runs first changes what is measured, because a pose a gate rejects is not measured by
+            # whatever comes after it, so the arrangement is part of the config rather than a drawing of it.
+            placed = [m.gate_key for m in (s.info for s in self.stages) if m.gate_key]
+            if placed != [k for k in _default_gate_order() if k in placed]:
+                cfg["gates"]["order"] = placed
         if self.decisions is not None:
             cfg["decisions"] = dict(self.decisions)
         if self.run is not None:
@@ -362,6 +423,7 @@ class Pipeline:
             alternative = any(method(o).section in cfg for o in m.exclusive)
             if section in cfg or (m.required and not alternative) or (key == "docking" and "structure" in cfg):
                 p.add(key, dict(cfg.get(section, {})))
+        listed = [k for k in gates.pop("order", []) if isinstance(k, str)]
         for gate, key in by_gate.items():
             if gates.pop(gate, False):
                 p.add(key)
@@ -369,6 +431,7 @@ class Pipeline:
             if "forcefield" not in p.keys():
                 p.add("forcefield")
             p.set("forcefield", max_strain_kcal=gates.pop("max_strain_kcal"))
+        _apply_gate_order(p, listed, by_gate)
         return p
 
     @classmethod

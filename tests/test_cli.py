@@ -453,6 +453,38 @@ def test_later_gates_do_not_run_on_poses_posebusters_rejected(tmp_path, monkeypa
     assert set(json.loads((out / "gates.json").read_text())) == {"field_clash", "posebusters"}
 
 
+def test_the_gate_order_decides_which_gate_reports_a_bad_pose(tmp_path, monkeypatch, capsys):
+    """The mirror of the test above, and the reason `[gates] order` is the user's to set.
+
+    Same two gates and the same unrelaxed poses, the order reversed. With PoseBusters first the run stops at
+    PoseBusters, which names `relax_unmapped` and what to do. With the force field first it stops there
+    instead, on the force field's own pose-geometry check, which reports the same junction as "not this
+    molecule". Both refuse the run; one explains it better. Which gate meets a bad pose first is the order's
+    doing, so the order is a decision the config records rather than one the runner makes.
+    """
+    _stub_posebusters(monkeypatch, {"propanol": ("bond_lengths",)})
+    text = GATED_UNRELAXED + 'forcefield = true\nmax_strain_kcal = 1000.0\norder = ["forcefield", "posebusters"]\n'
+    out = tmp_path / "out"
+    assert main(["run", str(write(tmp_path, text)), "--out", str(out)]) == 3
+    err = capsys.readouterr().err
+    assert "stage 'forcefield' failed" in err and "stage 'posebusters'" not in err
+    assert "relax_unmapped" in err  # it still says what to do, in the force field's own words
+
+
+def test_reordering_the_gates_changes_the_digest_and_spelling_the_default_out_does_not(monkeypatch):
+    """A reordered run is a different measurement, so it gets its own identity; a config that only writes the
+    shipped order down is the same run it always was, and keeps the digest it had."""
+    _stub_posebusters(monkeypatch, {})  # every pose passes: this test is about the digest, not the gate
+    base = cfg_of(SMALL.format(floor=0.0))
+    base["gates"] = {"forcefield": True, "posebusters": True}
+    spelled = copy.deepcopy(base)
+    spelled["gates"]["order"] = ["posebusters", "forcefield"]
+    moved = copy.deepcopy(base)
+    moved["gates"]["order"] = ["forcefield", "posebusters"]
+    assert digest(spelled) == digest(base)
+    assert digest(moved) != digest(base)
+
+
 def test_no_gates_json_without_out_and_none_when_the_gates_pass(tmp_path, monkeypatch):
     _stub_posebusters(monkeypatch, {"propanol": ("bond_lengths",)})
     p = write(tmp_path, GATED_UNRELAXED)

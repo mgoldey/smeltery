@@ -541,10 +541,26 @@ def _validate_gates(cfg: dict) -> None:
     if not isinstance(g, dict):
         raise ConfigError("[gates] must be a table")
     switches = gate_keys()
-    _check_keys("[gates]", g, switches | gate_option_keys())
+    _check_keys("[gates]", g, switches | gate_option_keys() | {"order"})
     bad = sorted(k for k, v in g.items() if k in switches and not isinstance(v, bool))
     if bad:
         raise ConfigError(f"[gates] {bad} must be true or false")
+    if "order" in g:
+        # Which gate runs first is the user's to decide, because a rejected pose is not measured by whatever
+        # comes after it (`planning._run_gates`). The list may name only some of the gates: the rest keep their
+        # registered places after the listed ones, so switching a gate on does not mean rewriting the list.
+        order = g["order"]
+        if not isinstance(order, list) or not all(isinstance(k, str) for k in order):
+            raise ConfigError("[gates] order must be a list of gate names")
+        unknown = sorted(set(order) - switches)
+        if unknown:
+            raise ConfigError(f"[gates] order names {unknown}, which are not gates; gates: {sorted(switches)}")
+        twice = sorted({k for k in order if order.count(k) > 1})
+        if twice:
+            raise ConfigError(f"[gates] order lists {twice} more than once: a gate runs at one place")
+        off = sorted(k for k in order if not g.get(k))
+        if off:
+            raise ConfigError(f"[gates] order places {off}, which {'is' if len(off) == 1 else 'are'} not switched on")
     if "max_strain_kcal" in g:
         v = g["max_strain_kcal"]
         if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:

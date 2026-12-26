@@ -85,3 +85,42 @@ def test_the_provisional_conformer_is_in_AddHs_order(client_for):
     assert p["symbols"] == expect
     mb = Chem.MolFromMolBlock(p["molblock"], removeHs=False)
     assert [a.GetSymbol() for a in mb.GetAtoms()] == expect
+
+
+def test_a_gate_moves_past_another_gate_and_the_text_says_so(client_for):
+    """The editor's own reordering: the one arrangement the run honours, written into the user's config.
+
+    Every other stage's place is fixed by the artefacts it needs, so a move is refused for one of those rather
+    than silently doing nothing.
+    """
+    c, _ = client_for()
+    assert c.post("/api/pipelines", json={"name": "p", "from_prebuilt": "docking"}).status_code == 201
+    text = c.get("/api/pipelines/p").json()["toml"]
+    assert "order" not in text  # the shipped order writes nothing
+
+    got = c.post("/api/pipelines/edit", json={"toml": text, "op": "move", "key": "forcefield", "params": {"at": 0}})
+    assert got.status_code == 200, got.text
+    moved = got.json()["toml"]
+    assert 'order = ["forcefield", "posebusters"]' in moved
+
+    back = c.post("/api/pipelines/edit", json={"toml": moved, "op": "move", "key": "forcefield", "params": {"at": 1}})
+    assert back.status_code == 200, back.text
+    assert "order" not in back.json()["toml"]  # back where it started, so the key goes again
+
+
+def test_moving_a_stage_that_is_not_a_gate_is_refused_with_the_reason(client_for):
+    c, _ = client_for()
+    c.post("/api/pipelines", json={"name": "p", "from_prebuilt": "docking"})
+    text = c.get("/api/pipelines/p").json()["toml"]
+    got = c.post("/api/pipelines/edit", json={"toml": text, "op": "move", "key": "pocket", "params": {"at": 0}})
+    assert got.status_code == 400, got.text  # the same refusal any impossible edit gets
+    assert "not a gate" in got.json()["reason"]
+
+
+def test_a_move_with_no_place_to_move_to_is_refused(client_for):
+    c, _ = client_for()
+    c.post("/api/pipelines", json={"name": "p", "from_prebuilt": "docking"})
+    text = c.get("/api/pipelines/p").json()["toml"]
+    got = c.post("/api/pipelines/edit", json={"toml": text, "op": "move", "key": "forcefield", "params": {"at": 7}})
+    assert got.status_code == 400, got.text
+    assert "which gate place to take" in got.json()["reason"]
