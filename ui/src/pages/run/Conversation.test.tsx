@@ -45,8 +45,15 @@ vi.mock("../../api/client", async (orig) => {
               : [];
     return { data, response: new Response(null, { status: 200 }) };
   };
-  return { ...real, api: { GET } };
+  const POST = async (path: string, init?: { params?: unknown; body?: unknown }) => {
+    posted.push({ path, params: init?.params, body: init?.body });
+    return { data: { read_through: "c-three", unread: 0, moved: true }, response: new Response(null, { status: 200 }) };
+  };
+  return { ...real, api: { GET, POST } };
 });
+
+/** What the page asked the server to write, so a press can be checked against the request it makes. */
+const posted: { path: string; params?: unknown; body?: unknown }[] = [];
 
 /** The 2D depiction loads RDKit from a wasm bundle, which jsdom has no business running. */
 vi.mock("../../components/Structure2D", () => ({
@@ -67,8 +74,15 @@ function proposal(smiles: string) {
   };
 }
 
-function comment(body: string) {
-  return { id: `c-${body}`, anchor: "run", author: "bench-chemist", body, created_at: "2026-03-01T11:00:00Z" };
+function comment(body: string, read = false) {
+  return {
+    id: `c-${body}`,
+    anchor: "run",
+    author: "bench-chemist",
+    body,
+    created_at: "2026-03-01T11:00:00Z",
+    read,
+  };
 }
 
 function renderAt(ui: React.ReactNode) {
@@ -161,6 +175,49 @@ describe("what a colleague sent back", () => {
     );
     await waitFor(() => expect(screen.getByTestId("proposals-waiting").textContent).toBe("4"));
     expect(screen.getByRole("link", { name: "Proposals, 4 waiting" })).toBeTruthy();
+  });
+
+  it("offers to mark unread comments read, and says how many", async () => {
+    // A press rather than something that happens because the page rendered: a thread shows one anchor's comments
+    // and the mark covers the run, so rendering this thread is no evidence the rest were read.
+    posted.length = 0;
+    comments = [comment("one", true), comment("two"), comment("three")];
+    proposals = [];
+    renderAt(<Proposals />);
+    const button = await screen.findByTestId("mark-read");
+    expect(button.textContent).toBe("Mark 2 unread comments read");
+    button.click();
+    await waitFor(() => expect(posted.length).toBeGreaterThan(0));
+    expect(posted[0]?.path).toBe("/api/runs/{run_id}/comments/read");
+  });
+
+  it("offers no mark when every comment has been read", async () => {
+    comments = [comment("one", true)];
+    proposals = [];
+    renderAt(<Proposals />);
+    await waitFor(() => expect(screen.getByText("one")).toBeTruthy());
+    expect(screen.queryByTestId("mark-read")).toBeNull();
+  });
+
+  it("stops counting a comment once it has been read", async () => {
+    // The badge used to count every comment, so it said five were waiting when five had been read and answered. A
+    // signal that is wrong once is not read again.
+    comments = [comment("one", true), comment("two", true), comment("three")];
+    proposals = [proposal("Cc1ccccc1")];
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/run/r1/proposals"]}>
+          <Routes>
+            <Route path="/run/:runId" element={<RunLayout />}>
+              <Route path="proposals" element={<p>the queue</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    // one unread comment and one proposal, not three comments and one proposal
+    await waitFor(() => expect(screen.getByTestId("proposals-waiting").textContent).toBe("2"));
   });
 
   it("says nothing on the tab when nothing is waiting", async () => {

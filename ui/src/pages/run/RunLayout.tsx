@@ -52,13 +52,18 @@ export function useRunId(): string {
  *
  * Nothing is reported while either read is in flight or has failed: a tab that says "0" because a fetch broke
  * would be a worse signal than a tab that says nothing.
+ *
+ * Comments count while they are unread, which each one now says of itself (`POST /runs/{id}/comments/read` moves
+ * the mark). Counting every comment made the badge say five were waiting when five had been read and answered.
  */
 function useWaiting(runId: string | undefined): number | undefined {
   const { digest } = useRunDigest(runId);
   const proposals = useQuery({ ...proposalsQuery(digest), enabled: digest !== undefined });
   const comments = useQuery({ ...commentsQuery(runId), enabled: runId !== undefined });
   if (proposals.data === undefined || comments.data === undefined) return undefined;
-  return proposals.data.length + comments.data.length;
+  // Unread comments, not every comment: a badge that kept counting notes you had already read would be telling
+  // you something waits when nothing does, and a signal that is wrong once is not read again.
+  return proposals.data.length + comments.data.filter((c) => !c.read).length;
 }
 
 export function RunLayout() {

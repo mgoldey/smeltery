@@ -31,6 +31,14 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   counted rather than shown as a crash or silently dropped, and `present` is false with a reason for each way there
   is nothing to read: not a run, no line written yet, or finished and its checkpoint deleted. The work panel reads
   the last line under its SCF bar, and says nothing there when there is nothing to say.
+- **A comment can be read.** `CommentOut` carried no read state, so "unread" could not honestly be shown to anyone,
+  and the run tab's badge counted every comment as waiting: five waiting when five had been read and answered.
+  `comment_reads` records how far a reader has read one run's comments, each comment says `read` of itself,
+  `POST /api/runs/{id}/comments/read` moves the mark, and the thread carries a button saying how many are unread.
+  The mark is a comment id rather than a time, because `created_at` has one-second resolution and a time would read
+  two comments written in the same second when the reader had seen one; `for_run` now orders by `created_at, rowid`
+  so that "before" is defined rather than left to the store. It is keyed by reader as well as run: a Bench serves
+  one person, but the identity is already there and keying on it leaves a second reader nothing to migrate.
 - **A block can pin its own engine build.** `require_engine` in a method's own section
   (`[field_interaction] require_engine = "0.1.0rc15"`, or a table where a stage drives more than one engine) pins
   that stage's build, where `[run] require_engines` pins every stage that drives the engine. A funnel's engines move

@@ -295,8 +295,20 @@ Not owned by a component above, and each a few lines:
     the last line and says which candidate and pose the run is on, which the SCF bar above it cannot answer: a
     candidate with six poses and one with two are not half the run each. An expected finish is still not offered,
     because a mean SCF time over a mixed ladder would be a guess dressed as an estimate.
-16. A read state for comments. `CommentOut` carries none and the store is keyed by the run's input digest rather
-    than by a reader, so "unread" cannot honestly be shown to anyone.
+16. ~~A read state for comments.~~ Done: `comment_reads` records how far a reader has read one run's comments,
+    `CommentOut` says `read` of itself, and `POST /api/runs/{id}/comments/read` moves the mark, with a button on
+    the thread that says how many are unread. The run tab's badge counted every comment as waiting, so it said five
+    were waiting when five had been read and answered; it counts the unread ones now.
+
+    Two choices in it, both deliberate. The mark is a comment id rather than a time: `created_at` has one-second
+    resolution, so two comments written in the same second share one and a mark stored as a time would read both
+    when the reader had seen one. `for_run` therefore orders by `created_at, rowid` -- a total order rather than a
+    sorted one -- because the mark asks which comment came before which.
+
+    And it is keyed by reader as well as by run, though this entry assumed one reader and a Bench serves one
+    person. The identity is already there, being the one a comment's author comes from, so keying on it cost
+    nothing and leaves a second reader on the same store nothing to migrate. With one reader it behaves exactly as
+    a per-run mark would.
 
 A seventeenth was listed here and is wrong: that `catalog()['gfn2'].quantity` reads `dE_int` where GFN2 produces a
 total energy. It did, and the measure-and-rank split had already fixed it before this list was written. On main the

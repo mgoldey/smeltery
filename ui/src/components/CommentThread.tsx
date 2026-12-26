@@ -32,7 +32,13 @@ export function CommentThread({
       return qc.invalidateQueries({ queryKey: ["comments", runId] });
     },
   });
+  const markRead = useMutation({
+    mutationFn: () =>
+      unwrap(api.POST("/api/runs/{run_id}/comments/read", { params: { path: { run_id: runId } }, body: {} })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["comments", runId] }),
+  });
   const mine = (all.data ?? []).filter((c) => c.anchor === anchor);
+  const unread = (all.data ?? []).filter((c) => !c.read).length;
   const id = `comment-${anchor.replace(/[^a-zA-Z0-9]/g, "-")}`;
   return (
     <div className="thread" data-thread={anchor}>
@@ -48,6 +54,22 @@ export function CommentThread({
             </li>
           ))}
         </ul>
+      ) : null}
+      {/*
+        Marking is a press rather than something that happens because the page rendered. A thread shows one
+        anchor's comments and the mark covers the whole run, so rendering this one is not evidence that the rest
+        were read; the count says how many, so the press is an answer to a number the reader can see.
+      */}
+      {unread > 0 ? (
+        <button
+          type="button"
+          className="link-button"
+          data-testid="mark-read"
+          onClick={() => markRead.mutate()}
+          disabled={markRead.isPending}
+        >
+          {markRead.isPending ? "Marking…" : `Mark ${unread} unread comment${unread === 1 ? "" : "s"} read`}
+        </button>
       ) : null}
       {canWrite ? (
         <form

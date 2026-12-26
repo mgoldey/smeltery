@@ -940,11 +940,53 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Comments */
+        /**
+         * List Comments
+         * @description This run's comments, oldest first, each saying whether this reader has read it.
+         *
+         *     `read` compares the comment's own `created_at` with how far this reader has read the run. A run nobody has
+         *     marked reads as unread throughout, which is the honest default: a comment someone left you is unread until you
+         *     say otherwise, and the opposite default would hide the thing the mark exists to surface.
+         */
         get: operations["list_comments_api_runs__run_id__comments_get"];
         put?: never;
         /** Add Comment */
         post: operations["add_comment_api_runs__run_id__comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/comments/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Comments Read
+         * @description Record how far this reader has read this run's comments, and say what is left.
+         *
+         *     With `through`, the id of the last comment they saw; without one, the newest comment on the run, which is what
+         *     "mark all read" means. The mark is stored as that comment's `created_at` rather than its id, because an id
+         *     cannot be compared with anything and the question each comment is asked is whether it came after the mark.
+         *
+         *     The mark only ever moves forward. Two tabs on one Bench answer out of order often enough that a later answer
+         *     would otherwise unread what an earlier one read, so a mark behind the stored one is dropped and `moved` says
+         *     so rather than reporting a change that did not happen.
+         *
+         *     Keyed by reader as well as by run. A Bench serves one person, so this behaves exactly as a per-run mark would;
+         *     the identity is already there, being the one a comment's author comes from, so keying on it costs nothing and
+         *     leaves a second reader on the same store nothing to migrate.
+         *
+         *     409 when `through` names a comment that is not on this run: marking a run read through another run's comment
+         *     would store a time with no relation to this run's.
+         */
+        post: operations["mark_comments_read_api_runs__run_id__comments_read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2116,7 +2158,14 @@ export interface components {
             /** Body */
             body: string;
         };
-        /** CommentOut */
+        /**
+         * CommentOut
+         * @description One comment on a run, and whether this reader has read it.
+         *
+         *     `read` compares the comment's `created_at` with how far this reader has read the run (`POST .../comments/read`).
+         *     A run nobody has marked reads as unread rather than read, because the honest default for a comment someone left
+         *     you is that you have not seen it.
+         */
         CommentOut: {
             /** Anchor */
             anchor: string;
@@ -2128,6 +2177,41 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
+            /**
+             * Read
+             * @default false
+             */
+            read: boolean;
+        };
+        /**
+         * CommentsRead
+         * @description How far the reader has read one run's comments, after marking.
+         *
+         *     `read_through` is the id of the last comment they have seen, and `unread` counts what comes after it in the
+         *     run's own order. A mark behind the stored one is dropped rather than applied, so `read_through` may name a
+         *     later comment than the one just marked; `moved` says whether this call changed anything.
+         */
+        CommentsRead: {
+            /**
+             * Moved
+             * @default false
+             */
+            moved: boolean;
+            /** Read Through */
+            read_through?: string | null;
+            /**
+             * Unread
+             * @default 0
+             */
+            unread: number;
+        };
+        /**
+         * CommentsReadIn
+         * @description Which comment the reader has read through. Omitted, or null, means the newest on the run.
+         */
+        CommentsReadIn: {
+            /** Through */
+            through?: string | null;
         };
         /**
          * CompareRow
@@ -6823,6 +6907,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mark_comments_read_api_runs__run_id__comments_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CommentsReadIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentsRead"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Validation Error */

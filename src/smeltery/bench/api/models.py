@@ -330,11 +330,38 @@ class CommentIn(BaseModel):
 
 
 class CommentOut(BaseModel):
+    """One comment on a run, and whether this reader has read it.
+
+    `read` compares the comment's `created_at` with how far this reader has read the run (`POST .../comments/read`).
+    A run nobody has marked reads as unread rather than read, because the honest default for a comment someone left
+    you is that you have not seen it.
+    """
+
     id: str
     anchor: str
     author: str
     body: str
     created_at: str
+    read: bool = False
+
+
+class CommentsReadIn(BaseModel):
+    """Which comment the reader has read through. Omitted, or null, means the newest on the run."""
+
+    through: str | None = None
+
+
+class CommentsRead(BaseModel):
+    """How far the reader has read one run's comments, after marking.
+
+    `read_through` is the id of the last comment they have seen, and `unread` counts what comes after it in the
+    run's own order. A mark behind the stored one is dropped rather than applied, so `read_through` may name a
+    later comment than the one just marked; `moved` says whether this call changed anything.
+    """
+
+    read_through: str | None = None
+    unread: int = 0
+    moved: bool = False
 
 
 class ProposalIn(BaseModel):
