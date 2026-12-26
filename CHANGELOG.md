@@ -20,6 +20,17 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   took nothing looked exactly like one whose store took everything. Each cacheable stage in `results.reuse` now
   carries `published`: `written`, `already_present`, or `failed: <reason>`. A stage nothing can store carries none,
   rather than claiming a write that never happened.
+- **A benchmark, a ladder or a reaction path can be read in Bench.** These runs answer a question about a method
+  rather than ranking candidates, so every column of the Runs table is empty for them, and they were left out of
+  the listing with a comment saying why. Leaving them out was right; leaving them nowhere was not, since a run
+  that computes for minutes and then cannot be read in the app is the gap the run screen exists to close. They
+  now have their own table under Runs and a page showing what the run answered, what it computed and reused, and
+  the files it wrote. The table on that page is rendered by the workflow that wrote the run, so the app and
+  `smeltery run` cannot disagree about what it answered, and a record this build cannot lay out still serves its
+  answer and says what it could not render. Two things found on the way: a workflow run was classified by a
+  funnel parse *failing* rather than by its own marker, so the day `load_run` learns to read one every benchmark
+  would have appeared as a screen with no candidates; and the benchmark table's summary rows were misaligned,
+  because a column wide enough for the entry names was not wide enough for "mean |error|".
 - **The cache key and the run record cannot disagree about which build ran, and a test says so.** They were listed
   as one fact with two owners. They are not: `engines.key_identity` is a projection of the `identity` the record
   writes, not a second reader of the same registry. The test pins both halves of that -- every field the key

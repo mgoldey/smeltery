@@ -324,11 +324,24 @@ def build(cfg: dict) -> BenchmarkPlan:
     return BenchmarkPlan(reference, levels)
 
 
+#: The rows under the table: the statistic in the record, and what to call it. Named here rather than inline
+#: because the column width has to be wide enough for these labels too.
+_SUMMARY_ROWS: tuple[tuple[str, str], ...] = (
+    ("mae", "mean |error|"),
+    ("mean_error", "mean error"),
+    ("rmsd", "RMSD"),
+    ("max_abs_error", "max"),
+)
+
+
 def format_results(results: dict) -> str:
     b = results[SECTION]
     unit = b["set"]["unit"]
     labels = [s["level"] for s in b["levels"]]
-    width = max(len("entry"), *(len(r["name"]) for r in b["entries"]))
+    # Wide enough for the summary labels below as well as the entry names, or a label longer than the longest
+    # name pushes its own row's numbers out of the column: "mean |error|" is twelve characters and an entry name
+    # is often six, which left the averages a few spaces right of the figures they average.
+    width = max(len("entry"), *(len(r["name"]) for r in b["entries"]), *(len(n) for _, n in _SUMMARY_ROWS))
     cols = [max(len(x), 10) for x in labels]
     head = f"{'entry':{width}s} {'reference':>10s}  " + "  ".join(f"{x:>{c}s}" for x, c in zip(labels, cols))
     lines = [f"{b['set']['title']} ({unit}); errors are computed minus reference", "", head]
@@ -340,12 +353,7 @@ def format_results(results: dict) -> str:
         errs = "  ".join(cell(r["errors"][x], c) for x, c in zip(labels, cols))
         lines.append(f"{r['name']:{width}s} {r['reference']:10.2f}  {errs}")
     lines.append("")
-    for key, name in (
-        ("mae", "mean |error|"),
-        ("mean_error", "mean error"),
-        ("rmsd", "RMSD"),
-        ("max_abs_error", "max"),
-    ):
+    for key, name in _SUMMARY_ROWS:
         vals = "  ".join(cell(s[key], c) for s, c in zip(b["levels"], cols))
         lines.append(f"{name:{width}s} {'':10s}  {vals}")
     for p in b["comparisons"]:

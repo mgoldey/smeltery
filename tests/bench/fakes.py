@@ -105,6 +105,9 @@ class FakeRunStore:
     def list_runs(self, root=None):
         return self._store.list_runs(root)
 
+    def list_workflow_runs(self, root=None):
+        return self._store.list_workflow_runs(root)
+
     def read_run(self, path):
         return self._store.read_run(path)
 
