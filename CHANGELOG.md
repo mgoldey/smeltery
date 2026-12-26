@@ -43,6 +43,14 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   registry does not key, and docking and rescoring follow the provider. The editor reads the engine's build through
   `smeltery.engines.identity`, the ladder the run record uses, so a binary on PATH now shows the version the record
   would carry. No cache key moved: `CACHEABLE_TIERS` is the two ferric tiers and both declare `ferric` on the tier.
+- **A finished run record cannot be overwritten, on either backend.** A record is named for its config's input
+  digest and the write that ends a run replaces whatever sits at that path, so launching into a directory that
+  already holds one destroys it. The in-process path refused that; the durable path did not, and a durable run
+  would have overwritten a finished record at the end of however long it took. Both refuse it now, before anything
+  is written. `write_staged` is the same hole one level down, reached by `smeltery run --out` without passing the
+  launch guard at all: it now refuses to replace a `config.toml` whose bytes a finished record beside it names,
+  because the record's own account of what it ran would stop being true and nothing afterwards could tell. Writing
+  the same bytes again is not a change, so relaunching an unchanged config still works.
 - **A live run says which candidate it is measuring.** `GET /api/tasks/{id}/calcs` serves the tail of the run's own
   checkpoint, so per-candidate progress is read off the run rather than worked out from `done`, `total` and
   `reused`, which cannot answer it: a candidate with six poses and one with two are not half the run each. Each
