@@ -48,9 +48,15 @@ test("nothing on the report edits the method or starts work", async ({ page }) =
     for (const v of values) await sel.selectOption(v);
   }
   for (const ta of await page.locator("main textarea").all()) await ta.fill("checking controls");
-  // Controls can disable or disappear once used (a submitted comment form); click each that is still enabled.
-  for (const b of await page.locator("main button").all()) {
-    if ((await b.count()) && (await b.isVisible()) && (await b.isEnabled())) await b.click({ timeout: 5_000 });
+  // Controls can disable or disappear once used: a submitted comment form, or a mark-read button once there is
+  // nothing left to mark. Removing one renumbers every button after it, so each is resolved fresh by index and one
+  // that has gone is skipped rather than waited for. `isEnabled` waits for an element to attach, so on an index
+  // that no longer exists it spends the whole test timeout, which is how this test failed.
+  const buttons = await page.locator("main button").count();
+  for (let i = 0; i < buttons; i++) {
+    const b = page.locator("main button").nth(i);
+    const live = await b.isEnabled({ timeout: 2_000 }).catch(() => false);
+    if (live && (await b.isVisible())) await b.click({ timeout: 5_000 });
   }
   await page.waitForLoadState("networkidle");
   expect(forbidden).toEqual([]);

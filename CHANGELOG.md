@@ -23,6 +23,11 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   first one's entry. Per-SCF reuse is not wired on that path yet; its legs run in their own activities. The store
   survives the stage checkpoints, which is what lets the measurement see it, and a payload from an execution
   started before the field decodes with it unset, as that run behaved.
+- **The report's control sweep no longer depends on the order it clicks in.** The browser test that checks nothing
+  on the report edits the method or starts work clicks every button on the page, from a list taken before the first
+  click. Clicking one can remove it -- a submitted comment form, or a mark-read button with nothing left to mark --
+  which renumbers every button after it, and `isEnabled` on an index that no longer exists waits for it to attach
+  until the test times out. Each button is now resolved fresh and a bound separates "gone" from "stuck".
 - **A live run says which candidate it is measuring.** `GET /api/tasks/{id}/calcs` serves the tail of the run's own
   checkpoint, so per-candidate progress is read off the run rather than worked out from `done`, `total` and
   `reused`, which cannot answer it: a candidate with six poses and one with two are not half the run each. Each
