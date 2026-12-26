@@ -3395,6 +3395,12 @@ export interface components {
              * @description what it takes, in words
              */
             takes: string[];
+            /**
+             * Unavailable
+             * @description why no run on this machine could use it, or "" when one could; it is still listed and addable
+             * @default
+             */
+            unavailable: string;
             /** @description null when no place is chosen: a verdict never floats */
             verdict: components["schemas"]["BlockVerdict"] | null;
         };

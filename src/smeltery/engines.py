@@ -229,6 +229,28 @@ def key_identities(names) -> dict[str, dict]:
     return {n: key_identity(n) for n in sorted(set(names))}
 
 
+def installed(name: str) -> str | None:
+    """Why engine `name` cannot run on THIS machine, or None when it can.
+
+    A narrower question than `refusal`, and deliberately so: that one asks whether a build can be NAMED, so it
+    turns down a dirty or unverified build that runs perfectly well. A palette asking "could this block run here"
+    must not grey such a block, because it can; it simply could not key a cached result.
+    """
+    ident = identity(name)
+    if ident["kind"] == "binary":
+        return None if ident.get("path") else f"{ident['binary']} is not on PATH"
+    return None if ident.get("version") else f"the {ENGINES[name].dist} distribution is not installed"
+
+
+def unavailable(names) -> str | None:
+    """Why a block declaring these engines cannot run here, naming the first that is missing, or None."""
+    for name in sorted(set(names)):
+        why = installed(name)
+        if why:
+            return f"{name} is not available here: {why}"
+    return None
+
+
 def refusal(names) -> str | None:
     """Why stages declaring these engines may not be reused or stored, or None. The same question
     `smeltery.reuse.refusal` asks of ferric: can this build be named?"""

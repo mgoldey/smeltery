@@ -25,6 +25,7 @@ export function paletteBlock(over: Partial<PaletteBlock> = {}): PaletteBlock {
     placed: false,
     verdict: null,
     geometry: "changes no geometry",
+    unavailable: "",
     ...over,
   };
 }

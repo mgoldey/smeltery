@@ -82,6 +82,7 @@ function PaletteEntry({
       data-block={block.key}
       data-placed={block.placed || undefined}
       data-fits={block.verdict ? String(fits) : undefined}
+      data-unavailable={block.unavailable ? "true" : undefined}
     >
       <button
         type="button"
@@ -105,6 +106,16 @@ function PaletteEntry({
         <dt>Geometry</dt>
         <dd data-testid={`geometry-${block.key}`}>{block.geometry || "not stated"}</dd>
       </dl>
+      {/*
+        A block whose engine is absent stays listed and stays addable: a pipeline is a document, and whether it runs
+        on this machine is a different question from whether it is worth writing. Hiding it would answer "where did
+        that block go?" with silence.
+      */}
+      {block.unavailable ? (
+        <p className="verdict-line" data-testid={`unavailable-${block.key}`} data-fits="false">
+          {block.unavailable}
+        </p>
+      ) : null}
       {block.verdict ? (
         <p className="verdict-line" data-testid={`verdict-${block.key}`} data-fits={String(fits)}>
           {block.verdict.text}
