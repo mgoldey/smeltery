@@ -28,7 +28,12 @@ export async function pipelineForRun(runId: string, runs: RunSummary[]): Promise
   const got = await api.GET("/api/pipelines/{name}", { params: { path: { name } } });
   if (got.response.ok) return { name, id: run.id };
   if (got.response.status !== 404) throw new ApiError(got.response.status, describeReason(got.response.status, got.response.statusText, got.error));
-  const made = await api.POST("/api/pipelines", { body: { name, from_run: run.id } });
+  // A rebuild is asked for here, and refused on the home screen's fork, because the two are different questions.
+  // "Open the pipeline that made this" asks to see a run as a pipeline; for a run Bench launched the pipeline
+  // already exists and is reopened above, and for one it did not, the alternative to a reconstruction is a dead
+  // tab. A fork asks to change one thing and compare, which a silent reconstruction would quietly undermine.
+  // Either way the rebuild is recorded as one, so the pipeline and any run from it say so.
+  const made = await api.POST("/api/pipelines", { body: { name, from_run: run.id, rebuild_from_record: true } });
   if (made.response.ok) return { name, id: run.id };
   throw new ApiError(made.response.status, describeReason(made.response.status, made.response.statusText, made.error));
 }

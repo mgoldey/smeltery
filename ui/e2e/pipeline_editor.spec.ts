@@ -100,14 +100,15 @@ test("a run whose config was not kept offers the rebuild rather than a dead end"
   // the button appears on the refusal itself and asks for the rebuild the run's record can still support.
   await page.goto("/bench");
   const name = `rb-${Date.now().toString(36)}`;
-  await page.getByLabel("Pipeline name").fill(name);
-  const picker = page.getByLabel("Start from run");
-  await picker.selectOption({ index: 1 });
-  await page.getByRole("button", { name: "New pipeline", exact: true }).click();
+  // The home screen has two forms with a "Pipeline name" field; this is the one that forks from a finished run.
+  const form = page.locator('[data-way="from-run"]');
+  await form.getByLabel("Pipeline name").fill(name);
+  await form.getByLabel("Start from run").selectOption({ index: 1 });
+  await form.getByRole("button", { name: "New pipeline", exact: true }).click();
 
-  const rebuild = page.getByRole("button", { name: "Rebuild it from the record" });
+  const rebuild = form.getByRole("button", { name: "Rebuild it from the record" });
   await expect(rebuild).toBeVisible();
-  await expect(page.locator(".field-error")).toContainText("cannot be copied");
+  await expect(form.locator(".field-error")).toContainText("cannot be copied");
   await rebuild.click();
   await expect(page).toHaveURL(new RegExp(`/pipelines/${name}`));
 });
