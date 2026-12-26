@@ -918,6 +918,10 @@ class PaletteBlock(BaseModel):
         default="",
         description='what it does to the geometry it is handed; "" where the code does not say, shown as not stated',
     )
+    unavailable: str = Field(
+        default="",
+        description='why no run on this machine could use it, or "" when one could; it is still listed and addable',
+    )
 
 
 class PaletteGroup(BaseModel):
@@ -1073,6 +1077,7 @@ def pipeline_palette(body: PaletteRequest) -> PaletteOut:
                     placed=b.placed,
                     verdict=(BlockVerdict(fits=b.verdict.fits, text=b.verdict.text) if b.verdict is not None else None),
                     geometry=b.geometry,
+                    unavailable=b.unavailable,
                 )
                 for b in g.blocks
             ],

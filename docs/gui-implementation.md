@@ -127,7 +127,7 @@ Each section below gives the interface, the change, the tests, and what it may n
 
 **Interface.** `GET /api/capabilities` gains a per-tier `available` with a reason; `WhoAmI` returns `{can_read, can_annotate, can_mutate}`; each route declares `intent in {read, annotate, mutate}`, defaulting to `mutate`.
 
-**Change.** `--read-only` refuses `mutate` only, so a reader can comment and the editor can still compute a preview; `--no-annotate` covers the public demo. The tier probe calls the existing `xtb_path`, `pdb2pqr_exe` and a `vina` spec check, and the palette renders `available=False` the way it already renders `wired=False` with a reason.
+**Change.** `--read-only` refuses `mutate` only, so a reader can comment and the editor can still compute a preview; `--no-annotate` covers the public demo. ~~The tier probe calls the existing `xtb_path`, `pdb2pqr_exe` and a `vina` spec check~~ — the probe is done, and three bespoke checks turned out to be unnecessary: a block declares its engines now, and `engines.installed` answers for any of them through the same reader the run record uses, so the probe is one function over the declarations. The palette renders it with a reason, and the block stays listed and addable. Still to do: the permission half, which is the route intents and the two flags.
 
 **Tests.** A read-only server returns 200 for the editor's preview POSTs, 403 for a launch, and 200 for a comment; with `--no-annotate`, 403 for the comment. A probe on a machine without xtb reports the xTB tier unavailable with the reason, and the summary says so.
 

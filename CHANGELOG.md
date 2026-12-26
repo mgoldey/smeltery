@@ -28,6 +28,12 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   first one's entry. Per-SCF reuse is not wired on that path yet; its legs run in their own activities. The store
   survives the stage checkpoints, which is what lets the measurement see it, and a payload from an execution
   started before the field decodes with it unset, as that run behaved.
+- **The palette says which blocks this machine could not run.** A block whose declared engine is absent now carries
+  the reason, naming the engine and what is missing, and stays listed and addable: a pipeline is a document, and
+  whether it runs here is a different question from whether it is worth writing. `engines.installed` answers it
+  through the same reader the run record uses, which replaced the three bespoke checks the plan called for, now
+  that every block declares its engines. It is kept apart from `engines.refusal` on purpose: that one turns down a
+  build it cannot NAME, including a dirty one that runs perfectly well, and greying such a block would be wrong.
 - **A block says what it does to the geometry it is handed.** An analogue's pose is paired to its parent's by
   copying the common core exactly, so pose noise cancels in a difference, and whether a later block keeps that core
   fixed decides whether the cancellation survives it. Three blocks treated it three ways and nothing said so:
