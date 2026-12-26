@@ -40,6 +40,7 @@ TOOLS = {
     "estimate_cost",
     # the workflows' (tests/test_mcp_workflows.py drives them on the real engine)
     "benchmark_method",
+    "find_reaction_path",
     "refine_geometry",
     "run_result",
 }
@@ -441,6 +442,7 @@ GLOSSES = {
     "RI": "integral",
     "AO": "orbital",
     "SEM": "standard error",
+    "XYZ": "one line per atom",
 }
 #: Not chemistry jargon: ordinary computing words an agent reads every day.
 ALLOWED = {"CPU", "MCP", "API", "JSON", "PDB", "TOML", "PQR", "SDF"}

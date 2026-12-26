@@ -129,6 +129,7 @@ does name levels of theory here (`"pbe-d3bj/def2-tzvp"`), because which one is g
 |---|---|---|
 | `benchmark_method` | `(levels, reference_set="alkane-conformers", campaign=None, out_dir=None, dry_run=False, confirm=False)` | Runs each level over a set of known values: errors per entry and overall, and whether the set can tell two levels apart. |
 | `refine_geometry` | `(levels, molecules=None, start=None, charge=None, conformers=None, window=None, keep=None, campaign=None, out_dir=None, dry_run=False, confirm=False)` | Optimizes many geometries of a molecule through levels from cheap to dear, passing on only what is worth it. `start` is an XYZ file or the text of one, in place of `molecules`. |
+| `find_reaction_path` | `(reactant, product, level, search=None, energies=None, catalyst=None, reactant_with_catalyst=None, product_with_catalyst=None, catalyst_name=None, charge=None, catalyst_charge=None, campaign=None, out_dir=None, dry_run=False, confirm=False)` | Finds the transition state between two geometries and the barrier, and with a catalyst how far it drops. Each geometry is an XYZ file or the text of one. |
 | `run_result` | `(handle)` | A finished workflow's answer in a sentence, its numbers with units, the detail behind them and the files it wrote. Refused for a run that is not finished, and for a screen. |
 
 `run_status` follows them like any screen, counting calculations finished against calculations planned. They have no

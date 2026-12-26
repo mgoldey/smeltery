@@ -54,6 +54,7 @@ SMELTERY_TOOLS = {
     "explain_drop",
     "estimate_cost",
     "benchmark_method",
+    "find_reaction_path",
     "refine_geometry",
     "run_result",
 }

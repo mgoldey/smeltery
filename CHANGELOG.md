@@ -122,6 +122,15 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   says what it means for this cut: a difference floor is the kind the paired cut compares, an absolute one bounds a
   single value and is conservative here by roughly sqrt(n). An absolute floor is allowed and labelled rather than
   refused, because a deliberately conservative floor is a choice someone may want to make on purpose.
+- **A reaction's transition state can be found with one config, with and without a catalyst.** `[reaction]` takes a
+  reactant and a product and does what is done by hand: a relaxed scan of the bonds that change for the guess
+  (`smeltery.workflows.scan`, which is new; ferric has the saddle search and the walk down, and nothing to start them
+  from), the climb to the transition state, and the walk down both sides, which must end at the reactant and product
+  given, isomer included, or the run fails and says what it found. `[catalyst]` runs the same reaction with the
+  catalyst there and compares. The example, `smeltery new --from proton-relay`, has a water molecule lower the barrier
+  of formamide's proton transfer from 46.2 to 19.5 kcal/mol at B3LYP/6-31G(d,p), the two published values, in 3 minutes
+  on 4 cores. `smeltery mcp` gains `find_reaction_path`. The engine vocabulary gains two tasks, `transition_state` and
+  `reaction_path`.
 - **Geometries can be optimized through a ladder of methods with one config.** `[refine]` embeds a molecule's
   conformers, or takes yours from an XYZ file, optimizes them at the cheapest level, and hands each dearer level only
   what stands within a window of the lowest, starting from the geometry the last one left. Duplicates are merged, a

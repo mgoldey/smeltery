@@ -155,3 +155,51 @@ def test_an_agent_refines_a_molecule_and_a_geometry_it_writes_itself(agent):
 def test_a_refinement_that_cannot_run_is_refused_before_a_job(agent, arguments, why):
     with pytest.raises(Exception, match=why):
         agent.call("refine_geometry", **arguments)
+
+
+def test_an_agent_finds_a_reaction_path_from_two_geometries_it_writes(agent):
+    ends = {
+        "reactant": "3\nHCN\nC 0 0 0\nN 0 0 1.15\nH 0 0 -1.07\n",
+        "product": "3\nHNC\nC 0 0 0\nN 0 0 1.17\nH 0 0.1 2.16\n",
+    }
+    plan = agent.call("find_reaction_path", **ends, level="hf/sto-3g", dry_run=True)
+    assert plan["submitted"] is False and "transition state" in plan["does"]
+    out = agent.call("find_reaction_path", **ends, level="hf/sto-3g")
+    assert agent.wait(out["handle"])["state"] == "complete"
+    got = agent.call("run_result", handle=out["handle"])
+    assert got["workflow"] == "reaction" and "The barrier is" in got["answer"]
+    numbers = {n["name"]: n for n in got["numbers"]}
+    assert numbers["reaction.forward"]["value"] > 30 and numbers["reaction.forward"]["unit"] == "kcal/mol"
+    assert {Path(f).name for f in got["files"]} >= {"uncatalysed-transition-state.xyz", "uncatalysed-path.xyz"}
+    assert all(Path(f).is_file() for f in got["files"])
+    with pytest.raises(Exception, match="all three"):
+        agent.call("find_reaction_path", **ends, level="hf/sto-3g", catalyst="3\n\nO 0 0 0\nH 0 0 1\nH 1 0 0\n")
+    with pytest.raises(Exception, match="same atoms"):
+        agent.call("find_reaction_path", reactant=ends["reactant"], product="1\n\nHe 0 0 0\n", level="hf/sto-3g")
+
+
+def test_an_agent_asks_what_a_catalyst_does(agent):
+    """The shipped example's geometries, by path, with Hartree-Fock in a minimal basis: submitted, followed and
+    answered over the protocol."""
+    from smeltery import workflows
+
+    d = Path(workflows.__file__).parent / "examples" / "proton-relay"
+    out = agent.call(
+        "find_reaction_path",
+        reactant=str(d / "reactant.xyz"),
+        product=str(d / "product.xyz"),
+        level="hf/sto-3g",
+        catalyst=str(d / "water.xyz"),
+        reactant_with_catalyst=str(d / "reactant-water.xyz"),
+        product_with_catalyst=str(d / "product-water.xyz"),
+        catalyst_name="water",
+    )
+    assert "with and without water" in out["does"]
+    assert agent.wait(out["handle"])["state"] == "complete"
+    got = agent.call("run_result", handle=out["handle"])
+    assert got["answer"].startswith("Water lowers the barrier")
+    c = got["details"]["catalyst"]["barriers"]["HF/sto-3g"]
+    assert c["from_complex"] < c["uncatalysed"] - 20
+    assert c["from_apart"] == pytest.approx(c["from_complex"] + c["binding"])
+    names = {(n["name"], n["labels"]["path"]) for n in got["numbers"]}
+    assert ("reaction.forward", "catalysed") in names and ("reaction.forward_from_apart", "catalysed") in names

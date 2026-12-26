@@ -7,6 +7,7 @@ pocket; these ask something else, so they have no parent, pocket or cut.
 |---|---|---|
 | Run a method over a benchmark set and see how far off it is | [`[benchmark]`](#benchmark-a-method) | `alkane-benchmark` |
 | Optimize geometries with one method after another, each dearer than the last | [`[refine]`](#optimize-through-a-ladder-of-methods) | `conformer-ladder` |
+| Find the transition state between a reactant and a product, and what a catalyst does to the barrier | [`[reaction]`](#find-a-reaction-path) | `proton-relay` |
 
 Start from an example and change it:
 
@@ -148,3 +149,66 @@ Then it prints how far above the lowest each survivor stood at every level, and 
   stood 2.3 kcal/mol up at HF/STO-3G against a window of 2.5: widen it, or use a better middle level.
 * **Two geometries are one conformer** when their interatomic distances agree, mirror images included.
 * **A geometry whose bonds changed is dropped and named:** a proton that moved made it another molecule.
+
+## Find a reaction path
+
+```toml
+campaign = "proton-relay"
+
+[reaction]
+reactant = "reactant.xyz"
+product = "product.xyz"
+search = "hf/sto-3g"
+level = "b3lyp/6-31g(d,p)"
+
+[catalyst]
+name = "water"
+molecule = "water.xyz"
+reactant = "reactant-water.xyz"
+product = "product-water.xyz"
+```
+
+You draw the two ends, roughly, with the same atoms in the same order. The run finds what is between them, once
+without the catalyst and once with it. The example takes 3 min 8 s on 4 cores and needs only the base install:
+
+```
+Water lowers the barrier: 46.2 kcal/mol without it, 19.5 with it, counted from the reactant and water together, or
+6.0 counted from the two apart (B3LYP/6-31g(d,p)). The reaction energy is +12.7. Each transition state was followed
+downhill both ways, to the given reactant and product.
+```
+
+The published values at the same level are the same: barriers of 46.2 and 19.5, reaction energies of 12.6 and 10.1, and
+13.5 for the water's grip on formamide (R. L. Bell, D. L. Taveras, T. N. Truong, J. Simons, Int. J. Quantum Chem. 63,
+861 (1997), Table III).
+
+What it does, for each path:
+
+1. **Guess.** Both ends are optimized at `search`. Then the bonds that are made or broken are driven from one end's
+   lengths to the other's in small steps, everything else relaxing, until the energy has passed its top.
+2. **Climb.** From that top to the transition state, at `search` and then at `level`. A stationary point
+   with any number of downhill directions but one is refused.
+3. **Walk down, both ways,** and optimize where that ends up. The run succeeds only when the two geometries reached
+   are bonded, atom for atom, as the reactant and product you gave, and are the same isomers. Otherwise it fails and
+   says what the transition state does join.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `reactant`, `product` | required | one XYZ geometry each, same atoms, same order |
+| `level` | required | finds the transition state: Hartree-Fock, or a functional without dispersion |
+| `search` | `hf/sto-3g` | the cheap method for the guess; `gfn2` works too and suits bigger systems |
+| `energies` | none | levels to recompute the barrier with, at the geometries found |
+| `charge` | 0 | of the reactant; `[catalyst] charge` is the catalyst's own |
+| `max_steps`, `downhill` | 100, 25 | the most steps of an optimization or a climb, and the steps walked down each side |
+
+`[catalyst]` is optional, and needs `molecule` (the catalyst alone) and both ends with it there. Before anything runs,
+the ends are checked to hold exactly the uncatalysed end plus the catalyst, so the catalyst comes out as it went in.
+
+The run writes three files for each path: the transition state, the path (reactant, transition state, product and
+where the walk down ended), and the scan.
+
+* **A transition state between your two ends, not always the lowest.** Two shapes of the same molecule can lead over
+  different ones. Try the ends in other shapes before you trust a barrier; `[refine]` finds them.
+* **One step only.** For a mechanism with an intermediate, give each step its own `[reaction]`.
+* **Two barriers with a catalyst.** Counted from the reactant and catalyst held together, and from the two apart. The
+  higher one is what has to be climbed. In a small basis the second is flattered by basis-set superposition error.
+* **Electronic energies.** No zero-point energy, temperature or entropy, and tying up a second molecule costs entropy.
