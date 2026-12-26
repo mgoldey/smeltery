@@ -23,6 +23,14 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   first one's entry. Per-SCF reuse is not wired on that path yet; its legs run in their own activities. The store
   survives the stage checkpoints, which is what lets the measurement see it, and a payload from an execution
   started before the field decodes with it unset, as that run behaved.
+- **A live run says which candidate it is measuring.** `GET /api/tasks/{id}/calcs` serves the tail of the run's own
+  checkpoint, so per-candidate progress is read off the run rather than worked out from `done`, `total` and
+  `reused`, which cannot answer it: a candidate with six poses and one with two are not half the run each. Each
+  line says its candidate, pose, leg, rung, seconds and whether it converged, and whether it was served from the
+  store, which reads the line's own `reused_from`. A torn line -- a write cut short by a kill -- is skipped and
+  counted rather than shown as a crash or silently dropped, and `present` is false with a reason for each way there
+  is nothing to read: not a run, no line written yet, or finished and its checkpoint deleted. The work panel reads
+  the last line under its SCF bar, and says nothing there when there is nothing to say.
 - **A comment can be read.** `CommentOut` carried no read state, so "unread" could not honestly be shown to anyone,
   and the run tab's badge counted every comment as waiting: five waiting when five had been read and answered.
   `comment_reads` records how far a reader has read one run's comments, each comment says `read` of itself,

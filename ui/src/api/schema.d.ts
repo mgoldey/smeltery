@@ -1656,6 +1656,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{task_id}/calcs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Calcs
+         * @description What this run has finished so far, line by line, from its own checkpoint (`OUT/calcs.partial.jsonl`).
+         *
+         *     `GET /tasks` gives `done`, `total` and `reused`, three numbers over the whole run. Per-candidate and per-pose
+         *     progress was derived in the browser from them, which is arithmetic over an average rather than a fact: a run
+         *     whose first candidate has six poses and whose second has two is not half done when half its SCFs are. These are
+         *     the lines themselves, so a panel can say which candidate is being measured now and which poses are left.
+         *
+         *     `present` is False with a reason when there is nothing to read: the task is not a run, it has not written its
+         *     first line yet, or it finished and deleted the checkpoint. A finished run's lines are in its record rather than
+         *     here, so this says which of those it is instead of answering an empty list to all of them.
+         *
+         *     The tail, oldest first, bounded by `lines`. A line that will not parse is skipped and counted in `torn`: a
+         *     write cut short by a kill is a torn line, not a crash, but silently showing fewer lines would hide it.
+         */
+        get: operations["task_calcs_api_tasks__task_id__calcs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}/cancel": {
         parameters: {
             query?: never;
@@ -4371,6 +4403,66 @@ export interface components {
             started_at?: string | null;
             /** Status */
             status: string;
+        };
+        /**
+         * TaskCalc
+         * @description One finished SCF of a live run, as its checkpoint line holds it.
+         *
+         *     The fields a progress panel needs and no more: which candidate and pose, which leg (vacuum or field), the rung,
+         *     how long it took, whether it converged, and whether the line was served from the store rather than computed
+         *     here. The line carries the measurement itself too; this route is about progress, so the energy stays in the
+         *     record.
+         *
+         *     `served` reads the line's own `reused_from`, which only a served leg carries, so it is a fact about the line
+         *     rather than a guess: a served leg has no `seconds` of its own, because nothing ran for it in this run.
+         *     `converged` is absent on a served line for the same reason, and on any line written before it was recorded.
+         */
+        TaskCalc: {
+            /** Candidate */
+            candidate?: string | null;
+            /** Converged */
+            converged?: boolean | null;
+            /** Leg */
+            leg?: string | null;
+            /** Pose */
+            pose?: number | null;
+            /** Rung */
+            rung?: number | null;
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Served
+             * @default false
+             */
+            served: boolean;
+        };
+        /**
+         * TaskCalcs
+         * @description What a live run has finished so far, line by line, from its own checkpoint.
+         *
+         *     `present` is False with a `reason` when there is no checkpoint to read: the task is not a run, it has not
+         *     written its first line, or it finished and deleted the file. A finished run's lines are in its record, not
+         *     here, so an empty list and a missing file are different facts and this says which.
+         *
+         *     `calcs` is the tail, oldest first, bounded by `lines`. `torn` counts lines that would not parse: a write cut
+         *     short by a kill is skipped rather than reported as a crash, and saying how many were skipped is better than
+         *     quietly showing fewer.
+         */
+        TaskCalcs: {
+            /**
+             * Calcs
+             * @default []
+             */
+            calcs: components["schemas"]["TaskCalc"][];
+            /** Present */
+            present: boolean;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Torn
+             * @default 0
+             */
+            torn: number;
         };
         /** TaskLog */
         TaskLog: {
@@ -8281,6 +8373,48 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    task_calcs_api_tasks__task_id__calcs_get: {
+        parameters: {
+            query?: {
+                lines?: number;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskCalcs"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
