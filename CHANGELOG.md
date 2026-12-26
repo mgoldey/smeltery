@@ -137,6 +137,10 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   geometry that failed or whose bonds changed is dropped by name, and the record keeps every survivor's height at every
   level, so a window that nearly dropped a winner says so. `smeltery new --from conformer-ladder` takes 40 geometries
   of 2-aminoethanol to 7 at PBE-D3(BJ)/def2-SVP in under 3 minutes on 4 cores; `smeltery mcp` gains `refine_geometry`.
+- **The benchmark example's data is credited and its licence stated.** Its geometries and reference values are the ACONF
+  subset of GMTKN55, which its authors publish under CC BY 4.0. docs/licensing.md had called the terms unknown. The
+  file now carries the copyright line, the licence and what was changed, as that licence asks, and was compared with the
+  authors' own copy: every geometry and value is the same.
 - **A method can be benchmarked with one config.** Running a method over a reference set and working out its errors was
   a script everybody wrote. `[benchmark]` is the first of the workflows (`smeltery.workflows`, docs/workflows.md):
   configs `smeltery run` takes that ask something other than which analogue wins, so they have no parent, pocket or

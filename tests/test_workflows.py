@@ -158,6 +158,17 @@ def test_the_shipped_set_is_the_published_one():
     assert r.shared == 14  # every entry but butane's shares its all-trans chain with another
 
 
+def test_the_shipped_set_carries_its_credit_and_licence_wherever_it_is_copied(tmp_path):
+    """CC BY 4.0 asks for the credit, the licence and what was changed; `smeltery new` hands the file on."""
+    from smeltery.pipeline_new import main as new
+
+    assert new([str(tmp_path / "mine"), "--from", "alkane-benchmark"]) == 0
+    text = (tmp_path / "mine" / "aconf.toml").read_text()
+    for owed in ("(c) 2017 Lars Goerigk", "https://creativecommons.org/licenses/by/4.0/", "Changed here", "C7CP04913G"):
+        assert owed in text
+    assert "CC BY 4.0" in benchmark_set.load_set(ACONF).source
+
+
 @pytest.mark.parametrize(
     ("text", "why"),
     [

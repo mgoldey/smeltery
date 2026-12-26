@@ -229,3 +229,6 @@ Measured limits, with sizes and sources: [docs/limits.md](docs/limits.md).
 ## License
 
 Licensed under either of [MIT](https://github.com/mgoldey/smeltery/blob/main/LICENSE-MIT) or [Apache-2.0](https://github.com/mgoldey/smeltery/blob/main/LICENSE-APACHE), at your option.
+
+One file is not ours to license: the benchmark example's data (`aconf.toml`, from [GMTKN55](https://github.com/grimme-lab/GMTKN55)) is
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), which allows any use with credit. The file carries its notice.

@@ -1,11 +1,18 @@
-# ACONF: how much energy it costs to kink a butane, pentane or hexane chain, from the GMTKN database.
+# ACONF: how much energy it costs to kink a butane, pentane or hexane chain. A subset of the GMTKN55 database.
+#
+# (c) 2017 Lars Goerigk, Andreas Hansen, Christoph Bauer, Stephan Ehrlich, Asim Najibi, Stefan Grimme, and co-authors.
+# Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ -- this file, unlike the rest of smeltery, is
+# under that licence: keep this notice and the citations below with any copy, and say what you changed.
+# From https://github.com/grimme-lab/GMTKN55 (folder ACONF). Changed here: the 18 geometries and 15 reference values are
+# gathered into one file in smeltery's format, and the coordinates are rounded to 8 decimals. No value was altered.
 schema = "smeltery.reference-set/1"
 name = "aconf"
 title = "Alkane conformer energies relative to the all-trans chain"
 unit = "kcal/mol"
-source = """W1h-val coupled-cluster values: D. Gruzman, A. Karton, J. M. L. Martin, J. Phys. Chem. A 113, 11974 \
-(2009), doi:10.1021/jp903640h. Geometries: the ACONF subset of GMTKN30, L. Goerigk, S. Grimme, J. Chem. Theory \
-Comput. 7, 291 (2011), doi:10.1021/ct100466k."""
+source = """The ACONF subset of GMTKN55: L. Goerigk, A. Hansen, C. Bauer, S. Ehrlich, A. Najibi, S. Grimme, \
+Phys. Chem. Chem. Phys. 19, 32184 (2017), doi:10.1039/C7CP04913G, CC BY 4.0. Its W1h-val coupled-cluster values at \
+MP2/cc-pVTZ geometries: D. Gruzman, A. Karton, J. M. L. Martin, J. Phys. Chem. A 113, 11974 (2009), \
+doi:10.1021/jp903640h."""
 
 [[structure]]
 name = "B_T"
