@@ -739,13 +739,81 @@ def export_sdf(request: Request, run_id: str) -> Response:
 
 @router.get("/runs/{run_id}/comments", response_model=list[M.CommentOut])
 def list_comments(request: Request, run_id: str) -> list[M.CommentOut]:
+    """This run's comments, oldest first, each saying whether this reader has read it.
+
+    `read` compares the comment's own `created_at` with how far this reader has read the run. A run nobody has
+    marked reads as unread throughout, which is the honest default: a comment someone left you is unread until you
+    say otherwise, and the opposite default would hide the thing the mark exists to surface.
+    """
+    st = ports(request)
     digest = record(request, run_id).get("input_digest", "")
+    comments = st.comment_store.for_run(digest)
+    cutoff = _read_cutoff(comments, st.comment_store.read_through(digest, st.identity.current()))
     return [
         M.CommentOut(
-            id=c.id, anchor=c.anchor_text or "run", author=c.author, body=c.body, created_at=utc_iso(c.created_at)
+            id=c.id,
+            anchor=c.anchor_text or "run",
+            author=c.author,
+            body=c.body,
+            created_at=utc_iso(c.created_at),
+            read=i <= cutoff,
         )
-        for c in ports(request).comment_store.for_run(digest)
+        for i, c in enumerate(comments)
     ]
+
+
+def _read_cutoff(comments: list, marked: str | None) -> int:
+    """How far into `comments` the mark reaches, as an index; -1 where it reaches nothing.
+
+    The mark is a comment id, and `for_run`'s order says what came before it, so this is a position in that order
+    rather than a time. A mark naming a comment the run no longer lists reaches nothing, which reads as unread:
+    saying a comment was read on the strength of a mark that cannot be placed would be a guess.
+    """
+    if marked is None:
+        return -1
+    return next((i for i, c in enumerate(comments) if c.id == marked), -1)
+
+
+@router.post("/runs/{run_id}/comments/read", response_model=M.CommentsRead, responses={409: {"model": M.Problem}})
+def mark_comments_read(request: Request, run_id: str, body: M.CommentsReadIn | None = None) -> Any:
+    """Record how far this reader has read this run's comments, and say what is left.
+
+    With `through`, the id of the last comment they saw; without one, the newest comment on the run, which is what
+    "mark all read" means. The mark is stored as that comment's `created_at` rather than its id, because an id
+    cannot be compared with anything and the question each comment is asked is whether it came after the mark.
+
+    The mark only ever moves forward. Two tabs on one Bench answer out of order often enough that a later answer
+    would otherwise unread what an earlier one read, so a mark behind the stored one is dropped and `moved` says
+    so rather than reporting a change that did not happen.
+
+    Keyed by reader as well as by run. A Bench serves one person, so this behaves exactly as a per-run mark would;
+    the identity is already there, being the one a comment's author comes from, so keying on it costs nothing and
+    leaves a second reader on the same store nothing to migrate.
+
+    409 when `through` names a comment that is not on this run: marking a run read through another run's comment
+    would store a time with no relation to this run's.
+    """
+    st = ports(request)
+    digest = record(request, run_id).get("input_digest", "")
+    comments = st.comment_store.for_run(digest)
+    reader = st.identity.current()
+    before = st.comment_store.read_through(digest, reader)
+    wanted = (body.through if body else None) or None
+    if wanted is not None and not any(c.id == wanted for c in comments):
+        return JSONResponse(
+            status_code=409,
+            content={"reason": f"comment {wanted} is not on this run, so it cannot say how far it was read"},
+        )
+    if not comments:
+        return M.CommentsRead(read_through=before, unread=0, moved=False)
+    target = wanted if wanted is not None else comments[-1].id
+    # Forward only. Two tabs on one Bench answer out of order often enough that a later answer would otherwise
+    # unread what an earlier one read, and an index in `for_run`'s order is what "forward" means here.
+    if _read_cutoff(comments, target) > _read_cutoff(comments, before):
+        st.comment_store.mark_read(digest, reader, target)
+    after = st.comment_store.read_through(digest, reader)
+    unread = len(comments) - 1 - _read_cutoff(comments, after)
+    return M.CommentsRead(read_through=after, unread=unread, moved=after != before)
 
 
 @router.post("/runs/{run_id}/comments", response_model=M.CommentOut, status_code=201)

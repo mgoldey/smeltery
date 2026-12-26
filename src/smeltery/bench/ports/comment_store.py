@@ -42,7 +42,11 @@ class CommentStore(Protocol):
         ...
 
     def for_run(self, run: str) -> List[Comment]:
-        """The comments on `run`, oldest first; empty for an unknown run."""
+        """The comments on `run`, oldest first, in a total order; empty for an unknown run.
+
+        Two comments written in the same second tie on `created_at`, so the order among them is still defined
+        rather than left to the store: the read mark asks which came before which.
+        """
         ...
 
     def list(
@@ -52,3 +56,17 @@ class CommentStore(Protocol):
     ) -> List[Comment]: ...
 
     def get(self, comment_id: str) -> Comment | None: ...
+
+    def mark_read(self, run: str, reader: str, read_through: str) -> None:
+        """Record that `reader` has read `run`'s comments through comment `read_through`, stored as given.
+
+        An id rather than a time: `created_at` has one-second resolution, so two comments written in the same
+        second share one and a time would read both when the reader had seen one. Whether a mark is forward of the
+        stored one is a question about `for_run`'s order, which the caller holds, so the caller decides.
+        """
+        ...
+
+    def read_through(self, run: str, reader: str) -> str | None:
+        """The id of the comment this reader has read `run` through, or None where they have read none of it. None
+        is not the same as a run with no comments: nobody has read it, which is why "unread" can be said at all."""
+        ...
