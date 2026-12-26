@@ -23,6 +23,14 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   first one's entry. Per-SCF reuse is not wired on that path yet; its legs run in their own activities. The store
   survives the stage checkpoints, which is what lets the measurement see it, and a payload from an execution
   started before the field decodes with it unset, as that run behaved.
+- **A finished run record cannot be overwritten, on either backend.** A record is named for its config's input
+  digest and the write that ends a run replaces whatever sits at that path, so launching into a directory that
+  already holds one destroys it. The in-process path refused that; the durable path did not, and a durable run
+  would have overwritten a finished record at the end of however long it took. Both refuse it now, before anything
+  is written. `write_staged` is the same hole one level down, reached by `smeltery run --out` without passing the
+  launch guard at all: it now refuses to replace a `config.toml` whose bytes a finished record beside it names,
+  because the record's own account of what it ran would stop being true and nothing afterwards could tell. Writing
+  the same bytes again is not a change, so relaunching an unchanged config still works.
 - **A live run says which candidate it is measuring.** `GET /api/tasks/{id}/calcs` serves the tail of the run's own
   checkpoint, so per-candidate progress is read off the run rather than worked out from `done`, `total` and
   `reused`, which cannot answer it: a candidate with six poses and one with two are not half the run each. Each

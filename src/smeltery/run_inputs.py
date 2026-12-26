@@ -105,15 +105,45 @@ def staged_sha256(text: str, config_dir: Path) -> str:
     return hashlib.sha256(staged.encode()).hexdigest()
 
 
+def record_naming(config: Path) -> Path | None:
+    """A finished record beside `config` whose `results.config.sha256` is this file's bytes, or None.
+
+    A record says which config it ran with by hashing the copy staged next to it, so replacing those bytes leaves
+    the record pointing at a config that never produced it. Nothing afterwards can tell: the hash in the record and
+    the file on disk simply disagree, with no way to say which was the run. A record that cannot be read, or that
+    names another file, is not one of these and is passed over rather than guessed about.
+    """
+    if not config.is_file():
+        return None
+    here = hashlib.sha256(config.read_bytes()).hexdigest()
+    for rec in sorted(config.parent.glob("run-*.json")):
+        try:
+            got = json.loads(rec.read_text(encoding="utf-8")).get("results", {}).get("config", {})
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(got, dict) and got.get("file") == config.name and got.get("sha256") == here:
+            return rec
+    return None
+
+
 def write_staged(text: str, config_dir: Path, out_dir: Path) -> tuple[Path, str, dict[str, dict]]:
     """Stage `text` into `out_dir` (`stage_inputs`) and write it as `out_dir/config.toml`, only when that file does not
     already hold exactly it (a live run reads it). Returns (that path, the staged text, the staged inputs). Whether
-    anything may be written into `out_dir` at all is the caller's to decide first."""
+    anything may be written into `out_dir` at all is the caller's to decide first.
+
+    Refused (OutGuardRefused) when it would replace a config whose bytes a finished record beside it names: the
+    record's own account of what it ran would stop being true, and writing the same bytes again is not a change.
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     staged, inputs = stage_inputs(text, Path(config_dir), out_dir)
     dest = out_dir / "config.toml"
     if not dest.is_file() or dest.read_text(encoding="utf-8") != staged:
+        if (rec := record_naming(dest)) is not None:
+            raise OutGuardRefused(
+                f"{dest} is the config {rec.name} says it ran with, and this would replace it; run in another "
+                f"directory, or move {rec.name} aside if that record is not wanted"
+            )
         dest.write_text(staged, encoding="utf-8")
     return dest, staged, inputs
 

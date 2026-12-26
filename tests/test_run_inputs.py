@@ -207,3 +207,47 @@ def test_a_generation_file_is_staged_into_the_run_so_it_replays_from_its_own_dir
     assert (tmp_path / "out" / staged["generation.file"]["copy"]).read_bytes() == (
         src / "data" / "gen.json"
     ).read_bytes()
+
+
+def test_staging_refuses_to_replace_the_config_a_record_says_it_ran_with(tmp_path):
+    """A record names its config by hashing the copy beside it, so replacing those bytes makes the record wrong.
+
+    Nothing afterwards can tell: the record's hash and the file on disk simply disagree, with no way to say which
+    was the run. The in-process launch path refused a directory holding a record, but `smeltery run --out` reached
+    `write_staged` directly, so the guard belongs here, where every caller passes.
+    """
+    from smeltery.config import OutGuardRefused
+    from smeltery.run_inputs import write_staged
+
+    out = tmp_path / "out"
+    out.mkdir()
+    first = 'campaign = "x"\n'
+    dest, staged, _ = write_staged(first, tmp_path, out)
+    sha = hashlib.sha256(dest.read_bytes()).hexdigest()
+    (out / "run-abc123.json").write_text(
+        json.dumps({"results": {"config": {"file": "config.toml", "sha256": sha}}}), encoding="utf-8"
+    )
+
+    # The same bytes again are not a change, so a relaunch of an unchanged config still works.
+    write_staged(first, tmp_path, out)
+    assert dest.read_text(encoding="utf-8") == staged
+
+    with pytest.raises(OutGuardRefused, match="run-abc123.json"):
+        write_staged('campaign = "y"\n', tmp_path, out)
+    assert dest.read_text(encoding="utf-8") == staged, "the config the record names is untouched"
+
+
+def test_a_record_that_names_another_config_or_cannot_be_read_does_not_block_staging(tmp_path):
+    """Only a record naming THESE bytes is a reason to refuse. One that cannot be parsed is passed over rather than
+    guessed about, because refusing on an unreadable file would make any stray JSON in a directory a blocker."""
+    from smeltery.run_inputs import write_staged
+
+    out = tmp_path / "out"
+    out.mkdir()
+    write_staged('campaign = "x"\n', tmp_path, out)
+    (out / "run-broken.json").write_text("not json", encoding="utf-8")
+    (out / "run-other.json").write_text(
+        json.dumps({"results": {"config": {"file": "config.toml", "sha256": "0" * 64}}}), encoding="utf-8"
+    )
+    dest, staged, _ = write_staged('campaign = "y"\n', tmp_path, out)
+    assert dest.read_text(encoding="utf-8") == staged

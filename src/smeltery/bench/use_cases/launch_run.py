@@ -163,7 +163,12 @@ class LaunchRun:
         source = text if text is not None else pipeline.to_toml()
         temporal = command is None and uses_temporal(self.task_queue)
         self._guard(out_dir, source, base, temporal=temporal)
-        if command is None and not temporal and (done := sorted(out_dir.glob("run-*.json"))):
+        # On BOTH backends. A record is named for its config's input digest, and the write that ends a run replaces
+        # whatever is at that path, so launching into a directory that already holds one destroys it. The
+        # in-process path refused this; the durable path did not, and a durable run would have overwritten a
+        # finished record at the end of however long it took. A live run cannot be here: its marker would say so,
+        # and `_guard` has already refused or cleared it.
+        if command is None and (done := sorted(out_dir.glob("run-*.json"))):
             raise LiveRunRefused(f"{out_dir} already holds the run record {done[0].name}; pick another out folder")
         write_staged(source, base, out_dir)  # an unchanged config is not rewritten (a live run reads it)
         per_calc = None if uses_temporal(self.task_queue) else predicted_memory_gb(source, base, preview_dir)
