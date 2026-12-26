@@ -20,7 +20,7 @@ from smeltery.cli import main
 from smeltery.config import ConfigError, validate_config
 from smeltery.model import HARTREE_TO_KCAL
 from smeltery.tiers import xtb_energy_gradient, xtb_path
-from smeltery.workflows import benchmark_set, levels, refine
+from smeltery.workflows import benchmark_set, levels, neb, refine
 from smeltery.workflows.levels import CalculationError, Calculator, Geometry, Level, parse_xyz
 
 EXAMPLES = Path(workflows.__file__).parent / "examples"
@@ -509,3 +509,200 @@ def test_gfn2_optimizes_to_its_own_minimum():
     _, g = xtb_energy_gradient(geom.symbols, geom.coords)
     assert out["steps"] >= 1 and np.max(np.abs(g)) < 1e-3
     assert out["energy_hartree"] < levels._energy(Level.parse("gfn2"), WATER, "w")["energy_hartree"]
+
+
+# ---- the reaction path -----------------------------------------------------------------------------------------
+
+RELAY = EXAMPLES / "proton-relay"
+HCN = Geometry.of(("C", "N", "H"), [[0, 0, 0], [0, 0, 1.15], [0, 0, -1.07]])
+HNC = Geometry.of(("C", "N", "H"), [[0, 0, 0], [0, 0, 1.17], [0, 0.1, 2.16]])
+
+
+def hydrogen_exchange(x: np.ndarray) -> tuple[float, np.ndarray]:
+    """H + H2 -> H2 + H on the London-Eyring-Polanyi-Sato surface (Hartree, Angstrom), gradient by differences. Its
+    saddle is where symmetry puts it, with both bonds equal."""
+
+    def energy(y: np.ndarray) -> float:
+        coulomb, exchange = [], []
+        for i, j, d, s in ((0, 1, 4.746, 0.05), (1, 2, 4.746, 0.05), (0, 2, 3.445, 0.05)):
+            e = math.exp(-1.942 * (float(np.linalg.norm(y[i] - y[j])) - 0.742))
+            coulomb.append(d / 2 * (1.5 * e * e - e) / (1 + s))
+            exchange.append(d / 4 * (e * e - 6 * e) / (1 + s))
+        a, b, c = exchange
+        return (sum(coulomb) - math.sqrt(a * a + b * b + c * c - a * b - b * c - a * c)) / 27.2114
+
+    g = np.zeros_like(x)
+    for k in np.ndindex(*x.shape):
+        up, down = x.copy(), x.copy()
+        up[k] += 1e-4
+        down[k] -= 1e-4
+        g[k] = (energy(up) - energy(down)) / 2e-4
+    return energy(x), g
+
+
+def test_images_between_two_geometries_keep_atoms_apart_and_reach_both_ends():
+    """Three atoms in a row trading places at the ends of a line: straight lines would put two on one spot."""
+    start = np.array([[0.0, 0, 0], [0, 0, 1.0], [0.3, 0, 2.5]])
+    end = np.array([[0.0, 0, 0], [0, 0, 2.4], [0.3, 0, 1.0]])
+    images = neb.interpolate(start, end, 7)
+    assert len(images) == 7 and np.allclose(images[0], start)
+
+    def distances(x: np.ndarray) -> np.ndarray:
+        return np.array([np.linalg.norm(x[i] - x[j]) for i, j in ((0, 1), (0, 2), (1, 2))])
+
+    assert np.allclose(distances(images[-1]), distances(end))
+    assert min(distances(x).min() for x in images) > 0.7
+    assert np.allclose(neb.superpose(end @ np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1.0]]) + 3, end), end)
+
+
+def test_a_band_settles_onto_the_path_and_its_top_is_near_the_saddle():
+    start = np.array([[0, 0, 0], [0, 0, 0.742], [0, 0.4, 2.4]])
+    end = np.array([[0, 0.4, -1.658], [0, 0, 0], [0, 0, 0.742]])
+    ends = (hydrogen_exchange(start)[0], hydrogen_exchange(end)[0])
+    reach = np.full((3, 3), 0.62)
+    band = neb.settle(neb.interpolate(start, end, 9), hydrogen_exchange, ends, 40, reach)
+    assert 3 <= band.rounds <= 40
+    a, b = (float(np.linalg.norm(band.guess[i] - band.guess[1])) for i in (0, 2))
+    assert a == pytest.approx(b, abs=0.08)
+    line = [hydrogen_exchange(np.array([[0, 0, -r], [0, 0, 0], [0, 0, r]]))[0] for r in np.linspace(0.8, 1.2, 81)]
+    assert (
+        hydrogen_exchange(band.guess)[0] - min(line) < 3 / HARTREE_TO_KCAL
+    )  # the lowest symmetric point is the saddle
+
+
+def test_the_top_is_crossed_again_holding_only_the_reacting_bonds():
+    """From a band whose top is far off the path (its middle atom pushed aside), the scan still finds the saddle."""
+    ends = [np.array([[0, 0, -r], [0, 0, 0], [0, 0, s]]) for r, s in ((0.76, 1.3), (1.3, 0.76))]
+    bent = np.array([[0, 0, -0.93], [0.35, 0, 0], [0, 0, 0.93]])
+    images = [ends[0], bent, ends[1]]
+    energies = [hydrogen_exchange(x)[0] for x in images]
+    band = neb.Band([ends[0] * 1.5, *images, ends[1] * 1.5], [-1.0, *energies, -1.0], 1)
+    assert band.top == 2
+    x = neb.climb(band, [(0, 1), (1, 2)], hydrogen_exchange, np.full((3, 3), 0.62), 8)
+    a, b = (float(np.linalg.norm(x[i] - x[1])) for i in (0, 2))
+    assert a == pytest.approx(b, abs=0.08)
+    line = [hydrogen_exchange(np.array([[0, 0, -r], [0, 0, 0], [0, 0, r]]))[0] for r in np.linspace(0.8, 1.2, 81)]
+    assert hydrogen_exchange(x)[0] - min(line) < 1.5 / HARTREE_TO_KCAL < hydrogen_exchange(bent)[0] - min(line)
+
+
+def test_the_top_of_a_band_is_read_between_its_images():
+    images = [np.array([[0.0, 0, 0], [0, 0, z]]) for z in (1.0, 2.0, 3.0)]
+    assert neb.Band(images, [0.0, 1.0, 0.0], 1).guess[1, 2] == pytest.approx(2.0)
+    leaning = neb.Band(images, [0.0, 1.0, 0.8], 1).guess  # a parabola through these peaks a third of the way on
+    assert np.linalg.norm(leaning[1] - leaning[0]) == pytest.approx(2.0 + 0.4 / 1.2, abs=1e-6)
+
+
+def test_a_molecule_is_named_by_its_bonds_and_a_held_water_stays_a_water():
+    [held] = levels.read_xyz(RELAY / "reactant-water.xyz")
+    [alone], [water] = levels.read_xyz(RELAY / "reactant.xyz"), levels.read_xyz(RELAY / "water.xyz")
+    assert levels.molecules(held) == levels.molecules(alone) + levels.molecules(water)
+    assert levels.molecules(HCN) != levels.molecules(HNC)
+
+
+def reaction_config(d: Path, body: str = "", catalyst: str = "", ends=(HCN, HNC)) -> Path:
+    d.mkdir(parents=True, exist_ok=True)
+    for name, g in zip(("a.xyz", "b.xyz"), ends, strict=True):
+        (d / name).write_text(g.xyz())
+    for name in ("water.xyz", "reactant-water.xyz", "product-water.xyz"):
+        (d / name).write_text((RELAY / name).read_text())
+    body = body if "level" in body.replace("levels", "") else body + '\nlevel = "hf/sto-3g"'
+    cfg = d / "pipeline.toml"
+    cfg.write_text(f'campaign = "r"\n[reaction]\nreactant = "a.xyz"\nproduct = "b.xyz"\n{body}\n{catalyst}')
+    return cfg
+
+
+@pytest.mark.needs_ferric
+@pytest.mark.parametrize(
+    ("body", "catalyst", "ends", "why"),
+    [
+        ('level = "pbe-d3bj/def2-svp"', "", (HCN, HNC), "without dispersion"),
+        ('level = "rimp2/cc-pvdz"', "", (HCN, HNC), "without dispersion"),
+        ('search = "mmff94"', "", (HCN, HNC), "'gfn2'"),
+        ("images = 2", "", (HCN, HNC), "at least 3"),
+        ('energies = ["hf/sto-3g"]', "", (HCN, HNC), "already"),
+        ("charge = 1", "", (HCN, HNC), "closed-shell"),
+        ("", "", (HCN, HCN), "nothing reacts"),
+        ("", "", (HCN, Geometry.of(("N", "C", "H"), HNC.coords)), "same order"),
+        ("", '[catalyst]\nmolecule = "water.xyz"', (HCN, HNC), "needs `reactant`"),
+        (
+            "",
+            '[catalyst]\nmolecule = "water.xyz"\nreactant = "reactant-water.xyz"\nproduct = "product-water.xyz"',
+            (HCN, HNC),
+            "different reactions",
+        ),
+    ],
+)
+def test_a_path_that_cannot_be_found_is_refused_before_any_work(body, catalyst, ends, why, tmp_path, capsys):
+    assert main(["run", str(reaction_config(tmp_path, body, catalyst, ends)), "--plan"]) == 2
+    assert why in capsys.readouterr().err
+
+
+@pytest.mark.needs_ferric
+def test_a_path_ends_at_a_transition_state_that_joins_the_two_ends(tmp_path, capsys):
+    import ferric
+
+    cfg = reaction_config(tmp_path / "p", 'energies = ["hf/6-31g"]')
+    store = ["--stage-cache", str(tmp_path / "store")]
+    assert main(["run", str(cfg), "--out", str(tmp_path / "a"), *store]) == 0
+    assert "followed downhill both ways" in capsys.readouterr().out
+    rec = record_in(tmp_path / "a")
+    path = rec["results"]["reaction"]["paths"]["uncatalysed"]
+    g = path["geometries"]["transition_state"]
+    [ts] = parse_xyz((tmp_path / "a" / "uncatalysed-transition-state.xyz").read_text())
+    assert np.allclose(ts.array, g["coords"], atol=1e-9)
+    freq = ferric.run_frequencies(levels._molecule(ts, "ts"), "sto-3g")
+    assert sum(f < -100 for f in freq.frequencies) == 1
+    b = path["barriers"]["HF/sto-3g"]
+    assert b["forward"] > 30 and b["forward"] - b["reverse"] == pytest.approx(b["reaction"])
+    assert set(path["barriers"]) == {"HF/sto-3g", "HF/6-31g"}
+    assert {(d["atoms"], d["what"]) for d in path["distances"]} == {("C1-H3", "breaks"), ("N2-H3", "forms")}
+    assert len(parse_xyz((tmp_path / "a" / "uncatalysed-path.xyz").read_text())) == 5
+    assert {b["task"] for b in rec["blocks"]} == {
+        "geometry_optimization",
+        "reaction_path",
+        "transition_state",
+        "single_point",
+    }
+    assert main(["run", str(cfg), "--out", str(tmp_path / "b"), *store]) == 0
+    calcs = record_in(tmp_path / "b")["results"]["calculations"]
+    assert calcs["reused"] == calcs["total"] > 10
+
+
+@pytest.mark.needs_ferric
+def test_a_transition_state_of_something_else_fails_the_run_and_is_named(tmp_path, monkeypatch, capsys):
+    def nowhere(level, geom, label, mode, max_steps):  # both sides slide back to the reactant
+        end = {"coords": [list(r) for r in HCN.coords], "energy_hartree": 0.0, "steps": 1}
+        return {"energy_hartree": 0.0, "ends": [end, end]}
+
+    monkeypatch.setattr(levels, "_downhill", nowhere)
+    assert main(["run", str(reaction_config(tmp_path / "p")), "--out", str(tmp_path / "a")]) == 3
+    err = capsys.readouterr().err
+    assert "joins" in err and "as given" in err and "Traceback" not in err
+
+
+@pytest.mark.needs_ferric
+def test_a_saddle_search_is_judged_without_the_force_that_only_turns_the_molecule(monkeypatch):
+    """ferric's own test counts it, and on a functional's grid it never goes away (`levels._saddle`)."""
+    turn = np.cross([0, 0, 1.0], WATER.array - WATER.array.mean(0))
+    assert np.abs(turn).max() > 0.1
+    from rdkit import Chem
+
+    m = np.array([Chem.GetPeriodicTable().GetAtomicWeight(s) for s in WATER.symbols])[:, None]
+    centred = WATER.array - (m * WATER.array).sum(0) / m.sum()
+    torque = m * np.cross([0, 0, 1.0], centred)  # a mass-weighted turn: what no internal step can remove
+    stretch = np.array([[0, 0, -1.0], [0, 0, 1.0], [0, 0, 0]])
+    assert np.abs(levels._internal(torque, WATER)).max() < 1e-9
+    assert np.allclose(levels._internal(torque + stretch, WATER), levels._internal(stretch, WATER))
+    assert np.abs(levels._internal(stretch, WATER)).max() > 0.5
+
+
+@pytest.mark.skipif(xtb_path() is None, reason="needs the xtb binary")
+@pytest.mark.needs_ferric
+def test_gfn2_can_make_the_guess(tmp_path):
+    cfg = reaction_config(tmp_path / "p", 'search = "gfn2"')
+    assert main(["run", str(cfg), "--out", str(tmp_path / "a")]) == 0
+    b = record_in(tmp_path / "a")["results"]["reaction"]["paths"]["uncatalysed"]["barriers"]["HF/sto-3g"]
+    ref = reaction_config(tmp_path / "q")
+    assert main(["run", str(ref), "--out", str(tmp_path / "b")]) == 0
+    other = record_in(tmp_path / "b")["results"]["reaction"]["paths"]["uncatalysed"]["barriers"]["HF/sto-3g"]
+    assert b["forward"] == pytest.approx(other["forward"], abs=0.05)

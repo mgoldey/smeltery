@@ -61,6 +61,11 @@ def test_the_input_paths_are_the_ones_the_run_reads():
         ("generation", "file"),
         ("benchmark", "set"),  # the workflows' (smeltery.workflows)
         ("refine", "start"),
+        ("reaction", "reactant"),
+        ("reaction", "product"),
+        ("catalyst", "molecule"),
+        ("catalyst", "reactant"),
+        ("catalyst", "product"),
     )
 
 

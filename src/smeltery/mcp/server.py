@@ -15,6 +15,7 @@ enough is the question being asked:
 
     benchmark_method(levels, reference_set, ...)   how far off each level is over a set of known values
     refine_geometry(levels, molecules, ...)        a molecule's low-energy shapes, through a ladder of levels
+    find_reaction_path(reactant, product, level, ...)  a reaction's transition state, barrier and catalyst effect
     run_result(handle)                             a finished workflow's answer, numbers and files
 
 There is deliberately no catch-all tool: a question none of these answers should come back as a refusal naming what
@@ -260,8 +261,9 @@ def build_server(ctx: ToolContext | None = None) -> MCPServer:
             "Find a molecule's low-energy shapes (conformers) by optimizing many starting geometries with a cheap "
             "method, then only the promising ones with each dearer method in turn, and return a handle immediately. "
             "Give either `molecules`, which maps a name to its SMILES string (the plain text form of a molecule, e.g. "
-            "'CCO' for ethanol), or `start`: an XYZ file of geometries of one molecule or complex, or the text of "
-            "one, in Angstrom, with its `charge`. `levels` lists the methods from cheapest to dearest. "
+            "'CCO' for ethanol), or `start`: an XYZ file (one line per atom) of geometries of one molecule or "
+            "complex, or the text of one, in Angstrom, with its `charge`. `levels` lists the "
+            "methods from cheapest to dearest. "
             + LEVEL_HELP
             + " With `molecules` the first one can also be 'mmff94', a force field that is nearly free. `window` is "
             "how many kcal/mol above the lowest a shape may stand and still be passed on: one number, or one for "
@@ -291,11 +293,73 @@ def build_server(ctx: ToolContext | None = None) -> MCPServer:
         return submit(cfg, {} if start is None else {("refine", "start"): start}, out_dir, dry_run, confirm)
 
     @server.tool(
+        name="find_reaction_path",
+        description=(
+            "Find the transition state between a reactant and a product, the energy barrier of the reaction, and, when "
+            "a catalyst is given, how much it lowers that barrier; returns a handle immediately. `reactant` and "
+            "`product` are XYZ files (a count, a title, then one line per atom: element and position in Angstrom), or "
+            "the text of one. Both must list the same atoms in the same order, because an atom is followed by its "
+            "place in the list; roughly drawn geometries are enough. For a "
+            "catalyst, give all three of `catalyst` (the catalyst alone), `reactant_with_catalyst` and "
+            "`product_with_catalyst` (each end with the catalyst beside it, again with matching atom order); the "
+            "catalyst must come out as it went in. `level` is the method that finds the transition state. "
+            + LEVEL_HELP
+            + " Here `level` must be Hartree-Fock or a density functional with no dispersion added; `search` is a "
+            "cheaper method for the first guess ('hf/sto-3g' unless you say otherwise, or 'gfn2'), and `energies` "
+            "lists any better methods to recompute the barrier with at the geometries found. Only one step is "
+            "followed: a reaction with an intermediate needs one call per step. Once run_status says complete, "
+            "run_result gives the barriers in kcal/mol and the geometries. The run fails, and says what it found "
+            "instead, unless the transition state leads down to the given reactant and product. The energies leave "
+            "out temperature and entropy. " + SUBMIT_HELP
+        ),
+    )
+    @_guard
+    def find_reaction_path(
+        reactant: str,
+        product: str,
+        level: str,
+        search: str | None = None,
+        energies: list[str] | None = None,
+        catalyst: str | None = None,
+        reactant_with_catalyst: str | None = None,
+        product_with_catalyst: str | None = None,
+        catalyst_name: str | None = None,
+        charge: int | None = None,
+        catalyst_charge: int | None = None,
+        campaign: str | None = None,
+        out_dir: str | None = None,
+        dry_run: bool = False,
+        confirm: bool = False,
+    ) -> Submitted:
+        def table(**given) -> dict:
+            return {k: v for k, v in given.items() if v is not None}
+
+        cfg: dict = {
+            "campaign": campaign or "reaction",
+            "reaction": table(level=level, search=search, energies=energies, charge=charge),
+        }
+        given = {("reaction", "reactant"): reactant, ("reaction", "product"): product}
+        three = {
+            "molecule": catalyst,
+            "reactant": reactant_with_catalyst,
+            "product": product_with_catalyst,
+        }
+        if any(v is not None for v in (*three.values(), catalyst_name, catalyst_charge)):
+            if any(v is None for v in three.values()):
+                raise Refusal(
+                    "a catalyst needs all three of `catalyst`, `reactant_with_catalyst` and `product_with_catalyst`"
+                )
+            cfg["catalyst"] = table(name=catalyst_name, charge=catalyst_charge)
+            given |= {("catalyst", k): v for k, v in three.items() if v is not None}
+        return submit(cfg, given, out_dir, dry_run, confirm)
+
+    @server.tool(
         name="run_result",
         description=(
-            "The answer of a finished benchmark_method or refine_geometry run, read from that run's own record: a "
-            "sentence or two in plain words, the final numbers with their units, the full detail behind them, the "
-            "files the run wrote, and how many calculations it did, reused from an earlier identical one, or lost. "
+            "The answer of a finished benchmark_method, refine_geometry or find_reaction_path run, read from "
+            "that run's own record: a sentence or two in plain words, the final numbers with their units, the full "
+            "detail behind them, the files the run wrote, and how many calculations it did, reused from an earlier "
+            "identical one, or lost. "
             "`handle` is what the tool that started the run returned. A run that is still going, or that failed, is "
             "refused with its state; a screen is refused, because explain_drop answers for those."
         ),
@@ -351,8 +415,8 @@ INSTRUCTIONS = (
     "estimate_cost or screen_candidates(dry_run=True) to see what a screen would cost, then screen_candidates to "
     "submit it, run_status to poll, and explain_drop to ask why a molecule did not survive. Nothing here waits "
     "for a calculation, and no tool invents a number it could not compute. A second family answers questions about "
-    "methods and molecules on their own, with no pocket: benchmark_method or refine_geometry, then run_status, then "
-    "run_result."
+    "methods and molecules on their own, with no pocket: benchmark_method, refine_geometry or find_reaction_path, "
+    "then run_status, then run_result."
 )
 
 
