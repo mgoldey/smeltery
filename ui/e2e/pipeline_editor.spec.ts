@@ -94,3 +94,20 @@ test("the inspector names the engine and labels every count it took from an earl
   await expect(page.getByTestId("reuse-label")).toHaveText("(kept config)");
   await expect(page.getByTestId("inspector-reuse")).toContainText("stages would start from an earlier result");
 });
+
+test("a run whose config was not kept offers the rebuild rather than a dead end", async ({ page }) => {
+  // The refusal says a rebuild is possible. Saying that with nowhere to ask would be worse than not saying it, so
+  // the button appears on the refusal itself and asks for the rebuild the run's record can still support.
+  await page.goto("/bench");
+  const name = `rb-${Date.now().toString(36)}`;
+  await page.getByLabel("Pipeline name").fill(name);
+  const picker = page.getByLabel("Start from run");
+  await picker.selectOption({ index: 1 });
+  await page.getByRole("button", { name: "New pipeline", exact: true }).click();
+
+  const rebuild = page.getByRole("button", { name: "Rebuild it from the record" });
+  await expect(rebuild).toBeVisible();
+  await expect(page.locator(".field-error")).toContainText("cannot be copied");
+  await rebuild.click();
+  await expect(page).toHaveURL(new RegExp(`/pipelines/${name}`));
+});

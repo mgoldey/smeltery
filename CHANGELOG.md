@@ -28,7 +28,8 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   then recorded as one, from the pipeline's parent through `--rebuilt-from-record` into
   `results.lineage.parent_run`, and `/api/compare/config` says which side was rebuilt: the rebuilt file is an
   ordinary config with ordinary settings, so without the mark a diff against the parent reads every dropped comment
-  as an edit somebody made.
+  as an edit somebody made. The home screen offers the rebuild on the refusal itself, since saying a
+  rebuild is possible with nowhere to ask for one would be worse than not saying it.
 - **A durable run reuses the stage store and records what it reused.** `--stage-cache` reached the argv and nothing
   else: the workflow's plan activity built its stage bookkeeping with no store, so the flag was accepted, did
   nothing, and left no `results.reuse` in the record to say so -- a run that reused nothing and a run that reused
