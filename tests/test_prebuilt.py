@@ -7,8 +7,8 @@ import importlib.util
 import json
 import re
 import subprocess
-import tomllib
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
