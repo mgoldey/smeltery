@@ -297,3 +297,72 @@ def test_the_funnel_carries_the_seconds_of_every_stage_including_one_that_logs_n
     assert "parity" not in {e["stage"] for e in plan.stage_log}
     assert rows["parity"]["seconds"] == plan.stage_seconds["parity"]
     assert rows["poses"]["seconds"] == plan.stage_log[0]["seconds"]
+
+
+def test_a_fetched_structure_is_staged_beside_the_run_and_read_back_with_no_network(tmp_path):
+    """The difference between a record that says what ran and one that can run again.
+
+    `stage_inputs` can only stage what is already a file, so a PDB id is left alone: at staging time there is
+    nothing on disk. The bytes arrive when the structure stage fetches them, and the only thing kept until now was
+    the cleaned receptor, which is not the same file -- re-running from it would skip the chain selection and the
+    cleaning that made it.
+    """
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        return (DATA / "pocket_pep5.pdb").read_bytes()
+
+    first = obtain_structure("1ABC", "pdb", tmp_path, True, fetch, tmp_path)
+    assert len(calls) == 1 and first.kind == "EXPERIMENTAL"
+    staged = next(tmp_path.glob("inputs/*/1ABC.pdb"))
+    assert staged.read_text() == (DATA / "pocket_pep5.pdb").read_text()
+
+    # The same run directory, no network allowed and a fetch that would fail the test if it ran.
+    def boom(url):  # pragma: no cover - called only if the staged copy was ignored
+        raise AssertionError(f"fetched {url} when a staged copy was beside the run")
+
+    again = obtain_structure("1ABC", "pdb", tmp_path, False, boom, tmp_path)
+    assert len(calls) == 1, "the second call must not have fetched"
+    assert again.text == first.text
+    # The source stays the spec, not the path of the copy: what both runs used is that structure, and two runs of
+    # the same structure must read as the same input.
+    # The source is the one the first run recorded, the URL it was fetched from, not the path of the copy: two
+    # runs of the same structure must read as the same input.
+    assert again.source == first.source and again.fetch_record().get("staged") == "1ABC.pdb"
+
+    # The whole point: the re-run must hash to the same inputs as the run it reproduces. `fetch_info` is kept out
+    # of `to_dict()` for exactly this reason, so noting the copy must not leak into the digest.
+    assert again.to_dict() == first.to_dict()
+
+
+def test_without_an_out_dir_a_fetch_is_not_staged_and_nothing_is_read_back(tmp_path):
+    """Staging is a property of running into a directory. `pocket_preview` asks for a structure with no run
+    directory at all, and must keep fetching rather than quietly reading some other run's copy."""
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        return (DATA / "pocket_pep5.pdb").read_bytes()
+
+    obtain_structure("1ABC", "pdb", tmp_path, True, fetch, tmp_path)
+    assert list(tmp_path.glob("inputs/*/1ABC.pdb"))
+
+    # No out_dir: the copy beside tmp_path is not consulted, and the network opt-in is still required.
+    with pytest.raises(PrepConfigError, match="set allow_network"):
+        obtain_structure("1ABC", "pdb", tmp_path, False, fetch)
+    assert len(calls) == 1
+
+
+def test_a_staged_copy_whose_bytes_changed_is_not_served(tmp_path):
+    """A hash directory whose contents no longer hash to it is not what the run used, and serving it would be
+    worse than fetching afresh: the run would silently continue from bytes nobody recorded."""
+
+    def fetch(url):
+        return (DATA / "pocket_pep5.pdb").read_bytes()
+
+    obtain_structure("1ABC", "pdb", tmp_path, True, fetch, tmp_path)
+    next(tmp_path.glob("inputs/*/1ABC.pdb")).write_text("ATOM      1  N   ALA A   1       0.0   0.0   0.0\n")
+
+    with pytest.raises(PrepConfigError, match="set allow_network"):
+        obtain_structure("1ABC", "pdb", tmp_path, False, fetch, tmp_path)

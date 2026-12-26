@@ -650,7 +650,14 @@ def _prepare_structure(cfg: dict, out_dir: Path | None, fetch, log: list, extra:
     result = _stage(
         "structure",
         lambda: guarded(
-            lambda: obtain_structure(s["spec"], s.get("provider", "pdb"), base, s.get("allow_network", False), fetch)
+            lambda: obtain_structure(
+                s["spec"],
+                s.get("provider", "pdb"),
+                base,
+                s.get("allow_network", False),
+                fetch,
+                out_dir,  # so a fetch is kept beside the run, and a re-run from that directory needs no network
+            )
         ),
     )
     prepared = _stage("structure", lambda: guarded(lambda: prepare_target_from_structure(s, result, size, out_dir)))

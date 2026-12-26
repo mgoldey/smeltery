@@ -30,11 +30,13 @@ from __future__ import annotations
 
 import contextlib
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
+from . import run_inputs
 from .pdb_records import WATER_RESIDUES, PdbRecordError, iter_atoms
 from .pocket import load_pocket
 from .providers.structure import AfdbProvider, PdbProvider, StructureResult, is_pdb_id
@@ -147,8 +149,35 @@ def _nearest(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 _sha = file_sha256
 
 
-def obtain_structure(spec: str, provider: str, base: Path, allow_network: bool, fetch=None) -> StructureResult:
-    """The structure for `spec`. A local file never needs the network; an id or accession needs `allow_network`."""
+def obtain_structure(
+    spec: str, provider: str, base: Path, allow_network: bool, fetch=None, out_dir: Path | None = None
+) -> StructureResult:
+    """The structure for `spec`. A local file never needs the network; an id or accession needs `allow_network`.
+
+    When `out_dir` holds a staged copy of a previous fetch of this same spec, that copy is read instead of the
+    network, and `allow_network` is not required. That is what makes a finished run re-runnable from its own
+    directory: reproducing a run must use the bytes that ran, not whatever the id resolves to today, and the copy
+    is only offered when its own bytes still hash to what the manifest recorded for it.
+    """
+    found = run_inputs.find_fetched(spec, out_dir) if out_dir is not None else None
+    if found is not None:
+        staged, fetched_from = found
+        prov: Any = PdbProvider()
+        result = prov.predict(str(staged))
+        if result is None:
+            raise PrepError(f"stage 'structure' failed reading the staged copy of {spec!r}: {prov.last_error}")
+        # The source stays the spec it was fetched for, not the path of the copy: what this run used is that
+        # structure, and a reader comparing two runs should see the same source for both.
+        #
+        # `fetch_info`, not `metadata`: metadata goes into `to_dict()`, which `input_digest` hashes, so noting the
+        # copy there would give the re-run a different digest from the run it is reproducing -- which is exactly
+        # the thing this staging exists to make possible. `fetch_info` is kept out of the digest by design.
+        return replace(
+            result,
+            source=fetched_from,
+            provider=provider,
+            fetch_info={**result.fetch_info, "staged": staged.name},
+        )
     if provider == "afdb":
         if not allow_network:
             raise PrepConfigError(
@@ -171,7 +200,16 @@ def obtain_structure(spec: str, provider: str, base: Path, allow_network: bool, 
     result = prov.predict(arg)
     if result is None:
         raise PrepError(f"stage 'structure' failed: {prov.last_error}")
+    # A fetch is the one case where the bytes exist nowhere on disk yet, so this is where they are kept.
+    if out_dir is not None and result.fetched_utc is not None:
+        run_inputs.stage_fetched(result.text, spec, f"{_fetched_name(spec)}.pdb", out_dir, result.source)
     return result
+
+
+def _fetched_name(spec: str) -> str:
+    """A file name for a fetched structure: the spec with anything path-like taken out of it."""
+    safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in spec).strip("-")
+    return safe or "structure"
 
 
 def prepare_target_from_structure(

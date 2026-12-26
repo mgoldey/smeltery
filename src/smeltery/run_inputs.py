@@ -57,6 +57,71 @@ def _manifest(out_dir: Path) -> dict[str, dict]:
         return {}
 
 
+def stage_fetched(text: str, spec: str, name: str, out_dir: Path, fetched_from: str | None = None) -> dict | None:
+    """Copy a structure fetched from the network into `out_dir/inputs/<sha256>/<name>`, as a staged input.
+
+    `stage_inputs` can only stage what is already a file, so a `[structure] spec` that is a PDB id or an AFDB
+    accession is left alone: there is nothing on disk to copy at staging time. The bytes arrive later, when the
+    structure stage fetches them, and until now they were not kept. What was kept was the cleaned receptor, which
+    is not the same thing: re-running from it would skip the chain selection and the cleaning that produced it.
+
+    So the source text is staged here, after the fetch, under the same `inputs/<sha256>/<basename>` layout and in
+    the same manifest, and `find_fetched` reads it back. That is what lets a run whose structure was an id re-run
+    from its own directory with no network, which is the difference between a record that says what ran and one
+    that can run again.
+
+    `fetched_from` is what the fetch itself called the structure (for RCSB, the download URL). It is kept beside
+    the copy because the record's `inputs.structure.source` is that value, and the input digest hashes it: a re-run
+    reading the copy has to present the same source, or it would hash to different inputs from the run it is
+    reproducing, which is the one thing this staging exists to prevent.
+
+    Returns the manifest entry ({source, sha256, copy}), or None when `out_dir` cannot be written.
+    """
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    rel = f"inputs/{digest}/{name}"
+    dest = Path(out_dir) / rel
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if not dest.exists():
+            dest.write_text(text, encoding="utf-8")
+    except OSError:
+        return None
+    known = _manifest(out_dir)
+    entry: dict = {"source": spec, "sha256": digest}
+    if fetched_from and fetched_from != spec:
+        entry["fetched_from"] = fetched_from
+    known[rel] = entry
+    manifest, body = Path(out_dir) / MANIFEST, json.dumps(known, indent=2, sort_keys=True)
+    try:
+        if not manifest.is_file() or manifest.read_text(encoding="utf-8") != body:
+            manifest.write_text(body, encoding="utf-8")
+    except OSError:
+        return None
+    return {**entry, "copy": rel}
+
+
+def find_fetched(spec: str, out_dir: Path) -> tuple[Path, str] | None:
+    """(the staged copy of structure `spec` in `out_dir`, what the fetch called it), or None.
+
+    Matched on the manifest's `source`, which is the spec the copy was fetched for, and checked against the copy's
+    own bytes before it is offered: a hash directory whose contents no longer hash to it is not the thing the run
+    used, and serving it would be worse than fetching afresh.
+
+    The second element is the original fetch's own name for the structure, so a re-run can present the source the
+    first run recorded and therefore hash to the same inputs.
+    """
+    for rel, info in _manifest(out_dir).items():
+        if info.get("source") != spec:
+            continue
+        p = Path(out_dir) / rel
+        if not p.is_file():
+            continue
+        if info.get("sha256") and file_sha256(p) != info["sha256"]:
+            continue
+        return p, str(info.get("fetched_from") or spec)
+    return None
+
+
 def stage_inputs(text: str, config_dir: Path, out_dir: Path) -> tuple[str, dict[str, dict]]:
     """Copy each `input_paths()` value that names an existing file (relative paths resolve against `config_dir`, as
     `smeltery run` does) to `out_dir/inputs/<sha256>/<basename>` and return the config text with that value rewritten

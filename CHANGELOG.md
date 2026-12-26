@@ -20,6 +20,14 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
   took nothing looked exactly like one whose store took everything. Each cacheable stage in `results.reuse` now
   carries `published`: `written`, `already_present`, or `failed: <reason>`. A stage nothing can store carries none,
   rather than claiming a write that never happened.
+- **A run whose structure was a PDB id can be re-run from its own directory with no network.** The fetched
+  structure is now kept under `inputs/<sha256>/` like any other input and read back from there. Staging could not
+  do it before, because at staging time a PDB id names nothing on disk; the bytes arrive later, when the structure
+  stage fetches them, and the only thing kept was the cleaned receptor, which is a different file -- re-running
+  from it would skip the chain selection and cleaning that produced it. The copy is offered only when its own
+  bytes still hash to what the manifest recorded, and the source it presents is the one the first run recorded,
+  not the path of the copy, since `inputs.structure.source` is inside the input digest and a re-run must hash to
+  the same inputs as the run it reproduces.
 - **A durable run reuses the stage store and records what it reused.** `--stage-cache` reached the argv and nothing
   else: the workflow's plan activity built its stage bookkeeping with no store, so the flag was accepted, did
   nothing, and left no `results.reuse` in the record to say so -- a run that reused nothing and a run that reused
