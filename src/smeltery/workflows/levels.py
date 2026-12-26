@@ -48,8 +48,8 @@ GRID = "defgrid3"
 #: A saddle search is finished below these: the largest and the root-mean-square gradient (Hartree/bohr; ferric's own).
 SADDLE_FORCE = (4.5e-4, 3.0e-4)
 SADDLE_LEG = 15
-#: The most forces spent on each step of the scan over the top of a band (`neb.climb`).
-HELD_ROUNDS = 8
+#: The most forces spent on each step of a relaxed scan (`workflows.scan`).
+SCAN_ROUNDS = 8
 #: One bohr in Angstrom (CODATA 2018).
 BOHR = 0.529177210903
 
@@ -162,6 +162,47 @@ def molecules(geom: Geometry) -> Counter[str]:
     for i, j in bonds(geom):
         m.AddBond(i, j, Chem.BondType.SINGLE)
     return Counter(Chem.MolToSmiles(m).split("."))
+
+
+def isomer(geom: Geometry) -> tuple | None:
+    """What `bonds` cannot see: which way round the double bonds and stereocentres are. Two geometries with the same
+    bonds are the same isomer when these are equal; a mirror image counts as the same, having the same energy. None
+    when RDKit cannot tell which bonds are double.
+
+    Double bonds are read here and not left to RDKit, which takes every one in a small ring to be cis: a
+    trans-cyclohexene would pass for cyclohexene."""
+    from rdkit import Chem
+    from rdkit.Chem import rdDetermineBonds
+
+    m = Chem.MolFromXYZBlock(geom.xyz())
+    try:
+        rdDetermineBonds.DetermineBonds(m, charge=geom.charge)
+    except (ValueError, RuntimeError):
+        return None
+    x = geom.array
+    rank = list(Chem.CanonicalRankAtoms(m, breakTies=False))
+    turns = []
+    for b in m.GetBonds():
+        if b.GetBondType() != Chem.BondType.DOUBLE:
+            continue
+        ends = []
+        for at, other in ((b.GetBeginAtom(), b.GetEndAtomIdx()), (b.GetEndAtom(), b.GetBeginAtomIdx())):
+            near = sorted((n.GetIdx() for n in at.GetNeighbors() if n.GetIdx() != other), key=lambda i: rank[i])
+            if near and len({rank[i] for i in near}) == len(near):  # else swapping them changes nothing
+                ends.append((at.GetIdx(), near[-1]))
+        if len(ends) == 2:
+            (i, a), (j, c) = ends
+            axis = x[j] - x[i]
+            u, v = (w - axis * (w @ axis) / (axis @ axis) for w in (x[a] - x[i], x[c] - x[j]))
+            turns.append((*sorted((rank[i], rank[j])), "cis" if u @ v > 0 else "trans"))
+    names = []
+    for flip in (1.0, -1.0):
+        conf = m.GetConformer()
+        for i, r in enumerate(x):
+            conf.SetAtomPosition(i, [float(r[0]), float(r[1]), float(flip * r[2])])
+        Chem.AssignStereochemistryFrom3D(m)
+        names.append(Chem.MolToSmiles(m))
+    return min(names), tuple(sorted(turns))
 
 
 def closed_shell_problem(geom: Geometry) -> str | None:
@@ -400,8 +441,8 @@ def _optimize_gfn2(geom: Geometry, label: str, max_steps: int) -> dict:
 
 
 def _force(level: Level, geom: Geometry, label: str) -> tuple[float, np.ndarray]:
-    """Energy (Hartree) and gradient (Hartree/Angstrom) for a band of images: ferric's own SCF defaults and grid,
-    since a band is a guess that later steps finish."""
+    """Energy (Hartree) and gradient (Hartree/Angstrom) for a scan: ferric's own SCF defaults and grid, since
+    a scan is a guess that later steps finish."""
     try:
         if level.method == "gfn2":
             from ..tiers import xtb_energy_gradient
@@ -422,26 +463,24 @@ def _force(level: Level, geom: Geometry, label: str) -> tuple[float, np.ndarray]
     return float(res.energy), np.asarray(res.gradient(), dtype=float) / BOHR
 
 
-def _band(level: Level, start: Geometry, end: Geometry, label: str, images: int, rounds: int, ends) -> dict:
-    from . import neb
+def _scan(level: Level, start: Geometry, end: Geometry, label: str, energy: float) -> dict:
+    from . import scan
 
     n = 0
 
     def forces(x: np.ndarray) -> tuple[float, np.ndarray]:
         nonlocal n
         n += 1
-        return _force(level, Geometry.of(start.symbols, x, start.charge), f"{label} image")
+        return _force(level, Geometry.of(start.symbols, x, start.charge), label)
 
     r = covalent_radii(start.symbols)
-    reach = r[:, None] + r[None]
-    band = neb.settle(neb.interpolate(start.array, end.array, images), forces, ends, rounds, reach)
     reacting = sorted(bonds(start) ^ bonds(end))
+    out = scan.scan(start.array, end.array, reacting, energy, forces, r[:, None] + r[None], SCAN_ROUNDS)
     return {
-        "coords": neb.climb(band, reacting, forces, reach, HELD_ROUNDS).tolist(),
-        "energy_hartree": band.energies[band.top],
-        "images": [x.tolist() for x in band.images],
-        "energies": band.energies,
-        "rounds": band.rounds,
+        "coords": out.guess.tolist(),
+        "energy_hartree": out.energies[out.top],
+        "images": [x.tolist() for x in out.images],
+        "energies": out.energies,
         "gradients": n,
     }
 
@@ -600,12 +639,13 @@ class Calculator:
         run = functools.partial(_optimize, level, geom, label, max_steps, mol)
         return self.item("optimize", "geometry_optimization", level, geom, label, extra, run)
 
-    def band(self, level: Level, start: Geometry, end: Geometry, ends, label: str, images: int, rounds: int) -> dict:
-        """A path between two minima (energies `ends`) and the geometry at its top (`neb`): `{"coords", "images",
-        "energies", "rounds", "gradients"}`. A guess, never a barrier."""
-        extra = {"end": end.digest, "ends": list(ends), "images": images, "rounds": rounds}
-        run = functools.partial(_band, level, start, end, label, images, rounds, ends)
-        return self.item("band", "reaction_path", level, start, label, extra, run)
+    def scan(self, level: Level, start: Geometry, end: Geometry, energy: float, label: str) -> dict:
+        """Drive the bonds that differ from `start` (a minimum, at `energy`) to `end`, everything else relaxing
+        (`workflows.scan`): `{"coords" of the highest point, "images", "energies", "gradients"}`. A guess, never a
+        barrier."""
+        extra = {"end": end.digest, "energy": energy}
+        run = functools.partial(_scan, level, start, end, label, energy)
+        return self.item("scan", "reaction_path", level, start, label, extra, run)
 
     def saddle(self, level: Level, geom: Geometry, label: str, max_steps: int) -> dict:
         """The transition state near `geom`: `{"coords", "energy_hartree", "steps", "mode"}`. Raises unless the search

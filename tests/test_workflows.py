@@ -20,7 +20,7 @@ from smeltery.cli import main
 from smeltery.config import ConfigError, validate_config
 from smeltery.model import HARTREE_TO_KCAL
 from smeltery.tiers import xtb_energy_gradient, xtb_path
-from smeltery.workflows import benchmark_set, levels, neb, refine
+from smeltery.workflows import benchmark_set, levels, reaction, refine, scan
 from smeltery.workflows.levels import CalculationError, Calculator, Geometry, Level, parse_xyz
 
 EXAMPLES = Path(workflows.__file__).parent / "examples"
@@ -540,56 +540,39 @@ def hydrogen_exchange(x: np.ndarray) -> tuple[float, np.ndarray]:
     return energy(x), g
 
 
-def test_images_between_two_geometries_keep_atoms_apart_and_reach_both_ends():
-    """Three atoms in a row trading places at the ends of a line: straight lines would put two on one spot."""
-    start = np.array([[0.0, 0, 0], [0, 0, 1.0], [0.3, 0, 2.5]])
-    end = np.array([[0.0, 0, 0], [0, 0, 2.4], [0.3, 0, 1.0]])
-    images = neb.interpolate(start, end, 7)
-    assert len(images) == 7 and np.allclose(images[0], start)
-
-    def distances(x: np.ndarray) -> np.ndarray:
-        return np.array([np.linalg.norm(x[i] - x[j]) for i, j in ((0, 1), (0, 2), (1, 2))])
-
-    assert np.allclose(distances(images[-1]), distances(end))
-    assert min(distances(x).min() for x in images) > 0.7
-    assert np.allclose(neb.superpose(end @ np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1.0]]) + 3, end), end)
+def test_driven_bonds_move_together_in_small_steps():
+    """One bond breaks while the other forms: halfway, both are the same amount too long."""
+    start, end = np.array([1.0, 2.6]), np.array([2.4, 1.0])
+    steps = scan.lengths_between(start, end)
+    assert np.allclose(steps[-1], end)
+    path = np.array([start, *steps])
+    assert np.abs(np.diff(path, axis=0)).max() <= scan.LENGTH_STEP + 1e-9
+    assert (np.diff(path[:, 0]) > 0).all() and (np.diff(path[:, 1]) < 0).all()
+    middle = path[np.argmin(np.abs(path[:, 0] - path[:, 1]))]
+    assert middle == pytest.approx([1.2, 1.2], abs=0.06)  # 0.3 ln 2 past a full bond
 
 
-def test_a_band_settles_onto_the_path_and_its_top_is_near_the_saddle():
+def test_a_scan_passes_over_the_saddle_and_stops():
     start = np.array([[0, 0, 0], [0, 0, 0.742], [0, 0.4, 2.4]])
     end = np.array([[0, 0.4, -1.658], [0, 0, 0], [0, 0, 0.742]])
-    ends = (hydrogen_exchange(start)[0], hydrogen_exchange(end)[0])
-    reach = np.full((3, 3), 0.62)
-    band = neb.settle(neb.interpolate(start, end, 9), hydrogen_exchange, ends, 40, reach)
-    assert 3 <= band.rounds <= 40
-    a, b = (float(np.linalg.norm(band.guess[i] - band.guess[1])) for i in (0, 2))
-    assert a == pytest.approx(b, abs=0.08)
+    energy, reach = hydrogen_exchange(start)[0], np.full((3, 3), 0.62)
+    out = scan.scan(start, end, [(0, 1), (1, 2)], energy, hydrogen_exchange, reach, 8)
+    assert out.top < len(out.images) - 1 and np.allclose(out.images[0], start)
+    a, b = (float(np.linalg.norm(out.guess[i] - out.guess[1])) for i in (0, 2))
+    assert a == pytest.approx(b, abs=0.12)
     line = [hydrogen_exchange(np.array([[0, 0, -r], [0, 0, 0], [0, 0, r]]))[0] for r in np.linspace(0.8, 1.2, 81)]
-    assert (
-        hydrogen_exchange(band.guess)[0] - min(line) < 3 / HARTREE_TO_KCAL
-    )  # the lowest symmetric point is the saddle
+    assert abs(hydrogen_exchange(out.guess)[0] - min(line)) < 2 / HARTREE_TO_KCAL
 
 
-def test_the_top_is_crossed_again_holding_only_the_reacting_bonds():
-    """From a band whose top is far off the path (its middle atom pushed aside), the scan still finds the saddle."""
-    ends = [np.array([[0, 0, -r], [0, 0, 0], [0, 0, s]]) for r, s in ((0.76, 1.3), (1.3, 0.76))]
+def test_only_the_driven_bonds_are_held():
+    """A bent H3 with both bonds held straightens, which is where the surface wants it."""
     bent = np.array([[0, 0, -0.93], [0.35, 0, 0], [0, 0, 0.93]])
-    images = [ends[0], bent, ends[1]]
-    energies = [hydrogen_exchange(x)[0] for x in images]
-    band = neb.Band([ends[0] * 1.5, *images, ends[1] * 1.5], [-1.0, *energies, -1.0], 1)
-    assert band.top == 2
-    x = neb.climb(band, [(0, 1), (1, 2)], hydrogen_exchange, np.full((3, 3), 0.62), 8)
-    a, b = (float(np.linalg.norm(x[i] - x[1])) for i in (0, 2))
-    assert a == pytest.approx(b, abs=0.08)
-    line = [hydrogen_exchange(np.array([[0, 0, -r], [0, 0, 0], [0, 0, r]]))[0] for r in np.linspace(0.8, 1.2, 81)]
-    assert hydrogen_exchange(x)[0] - min(line) < 1.5 / HARTREE_TO_KCAL < hydrogen_exchange(bent)[0] - min(line)
-
-
-def test_the_top_of_a_band_is_read_between_its_images():
-    images = [np.array([[0.0, 0, 0], [0, 0, z]]) for z in (1.0, 2.0, 3.0)]
-    assert neb.Band(images, [0.0, 1.0, 0.0], 1).guess[1, 2] == pytest.approx(2.0)
-    leaning = neb.Band(images, [0.0, 1.0, 0.8], 1).guess  # a parabola through these peaks a third of the way on
-    assert np.linalg.norm(leaning[1] - leaning[0]) == pytest.approx(2.0 + 0.4 / 1.2, abs=1e-6)
+    want = np.array([0.93, 0.93])
+    energy, x = scan.relax_held(bent, [(0, 1), (1, 2)], want, hydrogen_exchange, np.full((3, 3), 0.62), 25)
+    assert [np.linalg.norm(x[i] - x[1]) for i in (0, 2)] == pytest.approx([0.93, 0.93], abs=0.03)
+    assert np.linalg.norm(x[0] - x[2]) == pytest.approx(1.86, abs=0.05)
+    assert energy == pytest.approx(hydrogen_exchange(x)[0])  # the springs are not in it
+    assert energy < hydrogen_exchange(bent)[0]
 
 
 def test_a_molecule_is_named_by_its_bonds_and_a_held_water_stays_a_water():
@@ -597,6 +580,49 @@ def test_a_molecule_is_named_by_its_bonds_and_a_held_water_stays_a_water():
     [alone], [water] = levels.read_xyz(RELAY / "reactant.xyz"), levels.read_xyz(RELAY / "water.xyz")
     assert levels.molecules(held) == levels.molecules(alone) + levels.molecules(water)
     assert levels.molecules(HCN) != levels.molecules(HNC)
+
+
+TRANS_CYCLOHEXENE = """\
+16
+trans-cyclohexene, optimized at HF/STO-3G
+C -1.06 1.20 0.13
+C 0.38 0.82 0.42
+C 0.86 -0.02 -0.50
+C 0.64 -1.46 -0.11
+C -0.95 -1.47 -0.23
+C -1.71 -0.23 0.39
+H -1.51 1.93 0.80
+H -1.21 1.51 -0.90
+H 0.54 0.55 1.46
+H 0.60 0.18 -1.53
+H 0.94 -1.67 0.92
+H 1.06 -2.21 -0.77
+H -1.19 -1.54 -1.29
+H -1.35 -2.37 0.24
+H -1.78 -0.37 1.46
+H -2.73 -0.24 0.00
+"""
+
+
+def embedded(smiles: str) -> Geometry:
+    from rdkit import Chem
+    from rdkit.Chem import AllChem
+
+    m = Chem.AddHs(Chem.MolFromSmiles(smiles))
+    assert AllChem.EmbedMolecule(m, randomSeed=1) == 0
+    return Geometry.of([a.GetSymbol() for a in m.GetAtoms()], m.GetConformer().GetPositions())
+
+
+def test_isomers_with_the_same_bonds_are_told_apart_and_mirror_images_are_not():
+    [twisted] = parse_xyz(TRANS_CYCLOHEXENE)
+    ring = embedded("C1=CCCCC1")
+    assert levels.molecules(twisted) == levels.molecules(ring)
+    assert levels.isomer(twisted) != levels.isomer(ring)
+    assert levels.isomer(embedded("C/C=C/C")) != levels.isomer(embedded("C/C=C\\C"))
+    right, left, meso = (embedded(s) for s in ("C[C@H](O)[C@H](O)C", "C[C@@H](O)[C@@H](O)C", "C[C@H](O)[C@@H](O)C"))
+    assert levels.isomer(right) == levels.isomer(left) != levels.isomer(meso)
+    assert levels.isomer(embedded("CCO")) == levels.isomer(embedded("OCC"))
+    assert levels.isomer(h2(3.0)) is None  # two lone atoms: nothing to say, not a wrong answer
 
 
 def reaction_config(d: Path, body: str = "", catalyst: str = "", ends=(HCN, HNC)) -> Path:
@@ -618,7 +644,7 @@ def reaction_config(d: Path, body: str = "", catalyst: str = "", ends=(HCN, HNC)
         ('level = "pbe-d3bj/def2-svp"', "", (HCN, HNC), "without dispersion"),
         ('level = "rimp2/cc-pvdz"', "", (HCN, HNC), "without dispersion"),
         ('search = "mmff94"', "", (HCN, HNC), "'gfn2'"),
-        ("images = 2", "", (HCN, HNC), "at least 3"),
+        ("images = 9", "", (HCN, HNC), "unknown key"),
         ('energies = ["hf/sto-3g"]', "", (HCN, HNC), "already"),
         ("charge = 1", "", (HCN, HNC), "closed-shell"),
         ("", "", (HCN, HCN), "nothing reacts"),
@@ -678,6 +704,16 @@ def test_a_transition_state_of_something_else_fails_the_run_and_is_named(tmp_pat
     assert main(["run", str(reaction_config(tmp_path / "p")), "--out", str(tmp_path / "a")]) == 3
     err = capsys.readouterr().err
     assert "joins" in err and "as given" in err and "Traceback" not in err
+
+
+@pytest.mark.needs_ferric
+def test_a_path_to_another_isomer_fails_the_run(tmp_path, monkeypatch, capsys):
+    """Butadiene and ethylene numbered crosswise lead to trans-cyclohexene, 77 kcal/mol above the cyclohexene given."""
+    answers = iter(["cis", "cis", "trans", "cis"])  # each foot, then the end it should be
+    monkeypatch.setattr(reaction, "isomer", lambda geom: next(answers))
+    assert main(["run", str(reaction_config(tmp_path / "p")), "--out", str(tmp_path / "a")]) == 3
+    err = capsys.readouterr().err
+    assert "another isomer of the product" in err and "Traceback" not in err
 
 
 @pytest.mark.needs_ferric

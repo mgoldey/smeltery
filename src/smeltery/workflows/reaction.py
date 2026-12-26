@@ -16,15 +16,15 @@
 
 Each path is found the way it is by hand:
 
-1. optimize both ends at `search`, and join them with a band of images that settles onto the path (`neb`);
-2. cross the top of the band again in small steps of the bonds that are changing, everything else relaxing, and climb
-   from its highest point to the transition state at `search`, then at `level` (one downhill direction, or it is
+1. optimize both ends at `search`, and drive the bonds that change from one end's lengths to the other's in small
+   steps, everything else relaxing (`scan`);
+2. from the highest point, climb to the transition state at `search`, then at `level` (one downhill direction, or it is
    refused);
 3. walk downhill from it both ways, and optimize where that ends up.
 
 **Step 3 is what makes it this reaction's transition state.** A saddle point is easy to find and easy to mistake: it
 can belong to a methyl group turning. So the two geometries downhill of it must be bonded, atom for atom, as the given
-reactant and product are. If they are not, the run fails and says what the saddle point does join.
+reactant and product are, and be the same isomers. If they are not, the run fails and says what it found.
 
 With a catalyst, two more things are checked before anything runs: the catalysed ends hold exactly the reactant (or
 product) plus the catalyst, so the catalyst is given back; and the barrier is reported twice, from the reactant held
@@ -50,7 +50,17 @@ from ..model import HARTREE_TO_KCAL
 from ..record import file_sha256
 from . import check_keys, input_file, metric, positive_int, stage_row
 from .benchmark_set import parse_levels
-from .levels import CalculationError, Calculator, Geometry, Level, bonds, closed_shell_problem, molecules, read_xyz
+from .levels import (
+    CalculationError,
+    Calculator,
+    Geometry,
+    Level,
+    bonds,
+    closed_shell_problem,
+    isomer,
+    molecules,
+    read_xyz,
+)
 
 SECTION = "reaction"
 CATALYST = "catalyst"
@@ -62,9 +72,9 @@ INPUTS = (
     (CATALYST, "reactant"),
     (CATALYST, "product"),
 )
-KEYS = ("reactant", "product", "charge", "search", "level", "energies", "images", "rounds", "max_steps", "downhill")
+KEYS = ("reactant", "product", "charge", "search", "level", "energies", "max_steps", "downhill")
 CATALYST_KEYS = ("name", "molecule", "reactant", "product", "charge")
-SEARCH, IMAGES, ROUNDS, MAX_STEPS, DOWNHILL = "hf/sto-3g", 9, 20, 100, 25
+SEARCH, MAX_STEPS, DOWNHILL = "hf/sto-3g", 100, 25
 #: Two energies of one geometry are the same minimum within this (kcal/mol).
 SAME = 0.1
 
@@ -90,11 +100,9 @@ def validate(cfg: dict) -> None:
                 raise ConfigError(f"[{SECTION}] energies: MMFF94 has no energy for a molecule with half-made bonds")
             if level == Level.parse(sec["level"]):
                 raise ConfigError(f"[{SECTION}] energies: {level.label} is already `level`")
-    for key in ("images", "rounds", "max_steps", "downhill"):
+    for key in ("max_steps", "downhill"):
         if key in sec:
             positive_int(SECTION, key, sec[key])
-    if sec.get("images", IMAGES) < 3:
-        raise ConfigError(f"[{SECTION}] images counts both ends, so it is at least 3")
     if CATALYST in cfg:
         check_keys(CATALYST, cfg[CATALYST], CATALYST_KEYS)
         _need(CATALYST, cfg[CATALYST], ("molecule", "reactant", "product"))
@@ -149,8 +157,6 @@ class ReactionPlan:
     search: Level
     level: Level
     energies: list[Level]
-    images: int
-    rounds: int
     max_steps: int
     downhill: int
     paths: list[Path_]
@@ -172,7 +178,7 @@ class ReactionPlan:
     def tiers(self) -> list[dict]:
         s, lv = self.search.settings(), self.level.settings()
         return [
-            {"name": "band", "task": "reaction_path", "images": self.images, "rounds": self.rounds, **s},
+            {"name": "scan", "task": "reaction_path", **s},
             {"name": "saddle", "task": "transition_state", "max_steps": self.max_steps, **lv},
             {"name": "downhill", "task": "reaction_path", "max_steps": self.downhill, **lv},
             *({"name": "energy", "task": "single_point", **e.settings()} for e in self.energies),
@@ -217,13 +223,13 @@ class ReactionPlan:
             ends[side] = self._relax(calc, self.search, geom, f"{p.name} {side}", bonds(geom))
         a, b = ends["reactant"], ends["product"]
         label = f"{p.name} transition state"
-        band = calc.band(self.search, a[0], b[0], (a[1], b[1]), f"{p.name} band", self.images, self.rounds)
-        guess = Geometry.of(a[0].symbols, band["coords"], a[0].charge)
+        scan = calc.scan(self.search, a[0], b[0], a[1], f"{p.name} scan")
+        guess = Geometry.of(a[0].symbols, scan["coords"], a[0].charge)
         if self.search.method != "gfn2" and self.search != self.level:
             try:  # its second derivatives are cheap, and it leaves `level` a few steps
                 got = calc.saddle(self.search, guess, label, self.max_steps)
                 guess = Geometry.of(guess.symbols, got["coords"], guess.charge)
-            except CalculationError:  # the cheap surface may have none here; the band's own top is still a guess
+            except CalculationError:  # the cheap surface may have none here; the scan's own top is still a guess
                 pass
         saddle = calc.saddle(self.level, guess, label, self.max_steps)
         ts = Geometry.of(guess.symbols, saddle["coords"], guess.charge)
@@ -247,6 +253,17 @@ class ReactionPlan:
             side: self._relax(calc, self.level, ends[side][0], f"{p.name} {side}", want[k])
             for k, side in enumerate(("reactant", "product"))
         }
+        for k, side in enumerate(("reactant", "product")):
+            here, given = isomer(feet[k][0]), isomer(minima[side][0])
+            if here is not None and given is not None and here != given:
+                up = (feet[k][1] - minima[side][1]) * HARTREE_TO_KCAL
+                raise StageError(
+                    f"[{SECTION}] {p.name}: the transition state found leads to another isomer of the {side}, "
+                    f"{abs(up):.1f} kcal/mol {'above' if up > 0 else 'below'} the one given: a double bond or a "
+                    "stereocentre is the other way round. Check which hydrogen is which in the two files: two of them "
+                    "swapped on one atom ask for a different reaction",
+                    stage=SECTION,
+                )
         points = {"reactant": minima["reactant"][0], "transition_state": ts, "product": minima["product"][0]}
         levels = [self.level, *self.energies]
         energy = {lv.label: {k: calc.energy(lv, g, f"{p.name} {k}") for k, g in points.items()} for lv in levels}
@@ -265,10 +282,9 @@ class ReactionPlan:
                 for lv, e in energy.items()
             },
             "energies_hartree": energy,
-            "band": {
-                "above_reactant": [(e - a[1]) * HARTREE_TO_KCAL for e in band["energies"]],
-                "rounds": band["rounds"],
-                "gradients": band["gradients"],
+            "scan": {
+                "above_reactant": [(e - a[1]) * HARTREE_TO_KCAL for e in scan["energies"]],
+                "gradients": scan["gradients"],
             },
             "saddle_steps": saddle["steps"],
             # what the walk down found, against the minimum the given end relaxed to: 0 is the same shape
@@ -296,9 +312,9 @@ class ReactionPlan:
                 g.xyz(f"{what} {(x - e) * HARTREE_TO_KCAL:.2f} ({note})") for what, g, x in order
             ),
             f"{p.name}-transition-state.xyz": ts.xyz(f"transition state {main['transition_state']:.8f} Ha {note}"),
-            f"{p.name}-band.xyz": "".join(
-                Geometry.of(ts.symbols, x, ts.charge).xyz(f"band image {k} {h:.2f} ({self.search.label})")
-                for k, (x, h) in enumerate(zip(band["images"], block["band"]["above_reactant"], strict=True))
+            f"{p.name}-scan.xyz": "".join(
+                Geometry.of(ts.symbols, x, ts.charge).xyz(f"scan step {k} {h:.2f} ({self.search.label})")
+                for k, (x, h) in enumerate(zip(scan["images"], block["scan"]["above_reactant"], strict=True))
             ),
         }
         return block, texts
@@ -408,8 +424,6 @@ def build(cfg: dict) -> ReactionPlan:
         search,
         level,
         energies,
-        sec.get("images", IMAGES),
-        sec.get("rounds", ROUNDS),
         sec.get("max_steps", MAX_STEPS),
         sec.get("downhill", DOWNHILL),
         paths,

@@ -169,7 +169,7 @@ product = "product-water.xyz"
 ```
 
 You draw the two ends, roughly, with the same atoms in the same order. The run finds what is between them, once
-without the catalyst and once with it. The example takes 3 min 21 s on 4 cores and needs only the base install:
+without the catalyst and once with it. The example takes 3 min 8 s on 4 cores and needs only the base install:
 
 ```
 Water lowers the barrier: 46.2 kcal/mol without it, 19.5 with it, counted from the reactant and water together, or
@@ -183,14 +183,13 @@ The published values at the same level are the same: barriers of 46.2 and 19.5, 
 
 What it does, for each path:
 
-1. **Guess.** Both ends are optimized at `search` and joined by a band of images, which slides down until its highest
-   image stops falling. The top is then crossed once more in small steps of the bonds
-   being made and broken, with everything else relaxing.
-2. **Climb.** From the top of the band to the transition state, at `search` and then at `level`. A stationary point
+1. **Guess.** Both ends are optimized at `search`. Then the bonds that are made or broken are driven from one end's
+   lengths to the other's in small steps, everything else relaxing, until the energy has passed its top.
+2. **Climb.** From that top to the transition state, at `search` and then at `level`. A stationary point
    with any number of downhill directions but one is refused.
 3. **Walk down, both ways,** and optimize where that ends up. The run succeeds only when the two geometries reached
-   are bonded, atom for atom, as the reactant and product you gave. Otherwise it fails and names what the transition
-   state does join.
+   are bonded, atom for atom, as the reactant and product you gave, and are the same isomers. Otherwise it fails and
+   says what the transition state does join.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -199,14 +198,13 @@ What it does, for each path:
 | `search` | `hf/sto-3g` | the cheap method for the guess; `gfn2` works too and suits bigger systems |
 | `energies` | none | levels to recompute the barrier with, at the geometries found |
 | `charge` | 0 | of the reactant; `[catalyst] charge` is the catalyst's own |
-| `images`, `rounds` | 9, 20 | the band's geometries, both ends included, and the most rounds it may take |
 | `max_steps`, `downhill` | 100, 25 | the most steps of an optimization or a climb, and the steps walked down each side |
 
 `[catalyst]` is optional, and needs `molecule` (the catalyst alone) and both ends with it there. Before anything runs,
 the ends are checked to hold exactly the uncatalysed end plus the catalyst, so the catalyst comes out as it went in.
 
 The run writes three files for each path: the transition state, the path (reactant, transition state, product and
-where the walk down ended), and the band.
+where the walk down ended), and the scan.
 
 * **A transition state between your two ends, not always the lowest.** Two shapes of the same molecule can lead over
   different ones. Try the ends in other shapes before you trust a barrier; `[refine]` finds them.
