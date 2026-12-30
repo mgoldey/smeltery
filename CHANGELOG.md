@@ -7,6 +7,10 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.0] - 2026-12-30
+
 - **The dye docs say what a first run costs and needs.** The `azo-dyes` example counted eight geometry optimizations;
   it does 35, because its 27 reference dyes are computed too, and its run time is now given as an estimate (14 to 26
   hours) and called one. The pages say that a dye run started from a terminal keeps finished molecules only with
