@@ -311,3 +311,18 @@ test("the selected step shows its view", async ({ page }) => {
   await step(page, "cut").click();
   await expect(page.locator('[data-panel="cut"] [data-view="cut"]')).toBeVisible();
 });
+
+test("a method run is listed under Runs and opens on what it answered", async ({ page }) => {
+  // A benchmark, a ladder or a path answers a question about a method rather than ranking candidates, so it has
+  // its own table here: in the Runs table above it, parent, candidates and verdict would all be empty, which
+  // reads as a broken run rather than a different kind of one.
+  await page.goto("/bench");
+  const rows = page.locator("[data-workflow-run]");
+  if ((await rows.count()) === 0) test.skip(true, "this fixture holds no method runs");
+  const answer = (await rows.first().innerText()).trim();
+  await rows.first().getByRole("link").click();
+  await expect(page).toHaveURL(/\/workflow-run\//);
+  await expect(page.getByTestId("workflow-answer")).toBeVisible();
+  await expect(page.getByTestId("workflow-table")).toBeVisible();
+  expect(answer.length).toBeGreaterThan(0);
+});

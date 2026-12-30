@@ -24,7 +24,7 @@ from .tiers import FieldDftInteraction, FieldInteraction, check_remedies
 #: Top-level keys that are inputs of the pipeline, not a method's section (the Ligands step, and the gate switches).
 OWN_TOP_KEYS = {"campaign", "parent", "candidates", "gates", "decisions", "generation", "run"}
 #: `[run]`: how the run executes, not what it measures (not an input: it never moves the digest).
-RUN_KEYS = {"scf_timeout_s", "allow_mixed_builds"}
+RUN_KEYS = {"scf_timeout_s", "allow_mixed_builds", "require_engines"}
 #: `[run] scf_timeout_s` default: one SCF leg (vacuum or field, one rung) is ended after this long under `--temporal`.
 SCF_TIMEOUT_S = 14400
 DECISIONS_KEYS = {"file"}
@@ -40,6 +40,22 @@ def top_keys() -> set[str]:
 def section_keys(key: str) -> set[str]:
     """The knobs method `key`'s config section accepts (its registration's `knobs` dataclass or `params`)."""
     return set(registry()[key].knob_names())
+
+
+def check_params(section: str, table: dict, keys: tuple[str, ...]) -> None:
+    """Check each of `keys` present in `table` against the method's own `Param` (kind and declared bounds).
+
+    The bound lives on the `Param` and nowhere else, so the CLI refuses exactly what the GUI refuses
+    (`smeltery.gui.pipeline.Pipeline.check` calls the same `Param.check`). Raises `ConfigError`.
+    """
+    from .methods.catalog import method
+
+    spec = method(section)
+    for name in keys:
+        if name in table:
+            why = spec.param(name).check(table[name])
+            if why:
+                raise ConfigError(f"[{section}] {why}")
 
 
 def gate_keys() -> set[str]:
@@ -99,19 +115,30 @@ def _check_keys(where: str, got: dict, allowed: set[str]) -> None:
         raise ConfigError(f"unknown key(s) {extra} in {where}; allowed: {sorted(allowed)}")
 
 
+#: Accepted in any method section and never handed to a tier: the build that section's engine must be, written as
+#: a version or `sha256:<hex>`. A block's own pin, as against `[run] require_engines`, which covers every stage.
+#: It is stripped before a tier is built and before a section goes into the inputs, so it never moves the digest.
+ENGINE_PIN_KEY = "require_engine"
+
+
+def _without_pin(section: dict) -> dict:
+    """`section` without the engine pin, which is not a knob of any tier."""
+    return {k: v for k, v in section.items() if k != ENGINE_PIN_KEY}
+
+
 def _knobs(cfg: dict, section: str, cls: type) -> dict:
     got = cfg.get(section, {})
     if not isinstance(got, dict):
         raise ConfigError(f"[{section}] must be a table")
     internal = {"name", "field_provenance", "scaffold_maps"}  # state the tiers fill in themselves, not knobs
     allowed = {f.name for f in dataclasses.fields(cls) if f.init and f.name not in internal}
-    _check_keys(f"[{section}]", got, allowed)
-    return got
+    _check_keys(f"[{section}]", got, allowed | {ENGINE_PIN_KEY})
+    return _without_pin(got)
 
 
 def load_config(path: Path) -> dict:
     try:
-        cfg = tomllib.loads(Path(path).read_text())
+        cfg = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as e:
         raise ConfigError(f"cannot read {path}: {e}") from e
     cfg = validate_config(cfg)
@@ -124,6 +151,10 @@ def validate_config(cfg: dict) -> dict:
 
     The top-level keys and every method section's rules come from the method registry: each registration's
     `validate`, or the generic section check (`_validate_section`) for one that declares only its knobs."""
+    from . import workflows  # late: a workflow module raises this module's ConfigError
+
+    if workflows.kind_of(cfg) is not None:  # a benchmark, a path, a refinement: no parent, pocket or cut to check
+        return workflows.validate(cfg)
     _check_keys("the top level", cfg, top_keys())
     for key in ("campaign", "parent", "candidates"):
         if key not in cfg:
@@ -141,6 +172,11 @@ def validate_config(cfg: dict) -> dict:
             spec.validate(cfg)
         else:
             _validate_section(spec, cfg)
+    # Every section's engine pin, whoever validates the rest of that section: a method with its own `validate` does
+    # not go through `_validate_section`, and a pin nobody checks is a pin nothing enforces.
+    for spec in registry().values():
+        if spec.section is not None and isinstance(cfg.get(spec.section), dict):
+            _check_engine_pin(spec, cfg[spec.section])
     measures = [s for s in by_slot("measure") if s.section in cfg]
     if len(measures) > 1:
         names = " and ".join(f"[{s.section}]" for s in measures)
@@ -168,7 +204,11 @@ def validate_config(cfg: dict) -> dict:
 
 def _validate_run(cfg: dict) -> None:
     """[run]: execution settings. `scf_timeout_s` (seconds, > 0) bounds one SCF leg (one rung) under `--temporal`;
-    `allow_mixed_builds` (bool) lets a --temporal run whose SCFs ran under different builds be finalized."""
+    `allow_mixed_builds` (bool) lets a --temporal run whose SCFs ran under different builds be finalized;
+    `require_engines` (a table, engine name = version or `sha256:<hex>`) refuses the run unless the installed engine
+    is that build (`smeltery.engines.enforce`). A pin here covers every stage that drives that engine; a block that
+    wants its own writes `require_engine` in its own section (`block_engine_pins`). Neither moves the digest: which
+    build answers is not part of what the run was asked to compute."""
     if "run" not in cfg:
         return
     r = cfg["run"]
@@ -180,12 +220,98 @@ def _validate_run(cfg: dict) -> None:
         raise ConfigError(f"[run] scf_timeout_s must be a positive number of seconds, got {t!r}")
     if not isinstance(r.get("allow_mixed_builds", False), bool):
         raise ConfigError(f"[run] allow_mixed_builds must be true or false, got {r['allow_mixed_builds']!r}")
+    pins = r.get("require_engines", {})
+    if not isinstance(pins, dict):
+        raise ConfigError("[run] require_engines must be a table of engine = version (or 'sha256:<hex>')")
+    from .engines import known
+
+    for name, want in pins.items():
+        if name not in known():
+            raise ConfigError(f"[run] require_engines names {name!r}, which smeltery does not drive; one of {known()}")
+        if not isinstance(want, str) or not want:
+            raise ConfigError(f"[run] require_engines {name} must be a version or 'sha256:<hex>', got {want!r}")
 
 
 def allow_mixed_builds(cfg: dict) -> bool:
     """`[run] allow_mixed_builds`: a --temporal run whose calcs.jsonl rows name more than one (ferric, smeltery) build
     is finalized (recorded as mixed in results.builds) instead of refused."""
     return bool((cfg.get("run") or {}).get("allow_mixed_builds", False))
+
+
+def require_engines(cfg: dict) -> dict[str, str]:
+    """`[run] require_engines`: the builds this pipeline declares, `{engine: version or 'sha256:<hex>'}`."""
+    return dict((cfg.get("run") or {}).get("require_engines") or {})
+
+
+def _check_engine_pin(spec, section: dict) -> None:
+    """`require_engine` in a method's own section: one build for the engine that section's stage drives.
+
+    Written as a bare string where the stage drives one engine, or as a table where it drives several. A stage that
+    drives none cannot pin anything, and naming an engine the stage does not drive is refused rather than ignored,
+    because a pin nothing enforces reads as protection and is none.
+    """
+    want = section.get(ENGINE_PIN_KEY)
+    if want is None:
+        return
+    from .engines import known
+
+    drives = _section_engines(spec)
+    where = f"[{spec.section}] {ENGINE_PIN_KEY}"
+    if not drives:
+        raise ConfigError(f"{where}: {spec.label} drives no engine of its own, so it has no build to pin")
+    if isinstance(want, str):
+        if not want:
+            raise ConfigError(f"{where} must be a version or 'sha256:<hex>'")
+        if len(drives) > 1:
+            raise ConfigError(
+                f"{where}: {spec.label} drives {sorted(drives)}, so write it as a table, engine = version"
+            )
+        return
+    if not isinstance(want, dict):
+        raise ConfigError(f"{where} must be a version, 'sha256:<hex>', or a table of engine = version")
+    for name, v in want.items():
+        if name not in known():
+            raise ConfigError(f"{where} names {name!r}, which smeltery does not drive; one of {known()}")
+        if name not in drives:
+            raise ConfigError(f"{where} names {name!r}, which {spec.label} does not drive; it drives {sorted(drives)}")
+        if not isinstance(v, str) or not v:
+            raise ConfigError(f"{where} {name} must be a version or 'sha256:<hex>', got {v!r}")
+
+
+def _section_engines(spec) -> set[str]:
+    """The engines `spec`'s tier declares it drives, read off the class. A tier whose engines follow from how it was
+    built answers for the class alone here, which is the most a config can be checked against before anything runs."""
+    from .reuse import declared_engines
+    from .tier_registry import registered_tiers
+
+    if spec.tier is None:
+        return set()
+    cls = registered_tiers().get(spec.tier)
+    if cls is None:
+        return set()
+    try:
+        return set(declared_engines(cls))
+    except ValueError:  # a tier naming an engine smeltery does not know: its own error, raised where it is read
+        return set()
+
+
+def block_engine_pins(cfg: dict) -> dict[str, dict[str, str]]:
+    """`{section: {engine: version or 'sha256:<hex>'}}` for every method section that pins its own build."""
+    from .methods import registry
+
+    out: dict[str, dict[str, str]] = {}
+    for spec in registry().values():
+        if spec.section is None or spec.section not in cfg:
+            continue
+        got = cfg[spec.section]
+        want = got.get(ENGINE_PIN_KEY) if isinstance(got, dict) else None
+        if want is None:
+            continue
+        if isinstance(want, str):
+            out[spec.section] = {next(iter(_section_engines(spec))): want}
+        else:
+            out[spec.section] = dict(want)
+    return out
 
 
 def scf_timeout_s(cfg: dict) -> float:
@@ -207,7 +333,8 @@ def _validate_section(spec: MethodSpec, cfg: dict) -> None:
     got = cfg[spec.section]
     if not isinstance(got, dict):
         raise ConfigError(f"[{spec.section}] must be a table")
-    _check_keys(f"[{spec.section}]", got, set(spec.knob_names()))
+    _check_keys(f"[{spec.section}]", got, set(spec.knob_names()) | {ENGINE_PIN_KEY})
+    _check_engine_pin(spec, got)
     for other in _exclusive_with(spec):
         if other.section is not None and other.section in cfg:
             raise ConfigError(f"[{spec.section}] ({spec.label}) cannot be combined with [{other.section}]; keep one")
@@ -273,9 +400,11 @@ def _validate_cut(cfg: dict) -> None:
     n_analogues = len(cfg["candidates"]) - 1
     if not isinstance(cut_cfg.get("keep"), int) or not 1 <= cut_cfg["keep"] <= n_analogues:
         raise ConfigError(f"[cut] keep must be an integer in 1..{n_analogues} (the number of analogues)")
-    mp = cut_cfg.get("min_pairs")
-    if mp is not None and (not isinstance(mp, int) or isinstance(mp, bool) or mp < 2):
-        raise ConfigError("[cut] min_pairs must be an integer >= 2 (one pair has no standard error)")
+    # z, floor and min_pairs are bounded by their own `Param`s: a cut whose floor is negative or whose z is near
+    # zero resolves every pair, so it cannot refuse to rank, which is the one answer the cut must be able to give.
+    check_params("cut", cut_cfg, ("z", "floor", "min_pairs", "floor_applies_to"))
+    if "floor_applies_to" in cut_cfg and "floor" not in cut_cfg:
+        raise ConfigError("[cut] floor_applies_to says what kind the explicit floor is, so it needs [cut] floor")
 
 
 def _validate_pocket(cfg: dict) -> None:
@@ -412,10 +541,26 @@ def _validate_gates(cfg: dict) -> None:
     if not isinstance(g, dict):
         raise ConfigError("[gates] must be a table")
     switches = gate_keys()
-    _check_keys("[gates]", g, switches | gate_option_keys())
+    _check_keys("[gates]", g, switches | gate_option_keys() | {"order"})
     bad = sorted(k for k, v in g.items() if k in switches and not isinstance(v, bool))
     if bad:
         raise ConfigError(f"[gates] {bad} must be true or false")
+    if "order" in g:
+        # Which gate runs first is the user's to decide, because a rejected pose is not measured by whatever
+        # comes after it (`planning._run_gates`). The list may name only some of the gates: the rest keep their
+        # registered places after the listed ones, so switching a gate on does not mean rewriting the list.
+        order = g["order"]
+        if not isinstance(order, list) or not all(isinstance(k, str) for k in order):
+            raise ConfigError("[gates] order must be a list of gate names")
+        unknown = sorted(set(order) - switches)
+        if unknown:
+            raise ConfigError(f"[gates] order names {unknown}, which are not gates; gates: {sorted(switches)}")
+        twice = sorted({k for k in order if order.count(k) > 1})
+        if twice:
+            raise ConfigError(f"[gates] order lists {twice} more than once: a gate runs at one place")
+        off = sorted(k for k in order if not g.get(k))
+        if off:
+            raise ConfigError(f"[gates] order places {off}, which {'is' if len(off) == 1 else 'are'} not switched on")
     if "max_strain_kcal" in g:
         v = g["max_strain_kcal"]
         if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:

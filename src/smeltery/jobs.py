@@ -240,10 +240,10 @@ def write_config(run_dir: Path, config: dict) -> Path:
 
     dest = run_dir / "config.toml"
     with contextlib.suppress(OSError, tomllib.TOMLDecodeError):
-        if tomllib.loads(dest.read_text()) == config:
+        if tomllib.loads(dest.read_text(encoding="utf-8")) == config:
             return dest
     run_dir.mkdir(parents=True, exist_ok=True)
-    dest.write_text(tomlkit.dumps(config))
+    dest.write_text(tomlkit.dumps(config), encoding="utf-8")
     return dest
 
 
@@ -269,7 +269,7 @@ def campaign_spec(
     run_dir = Path(run_dir).resolve()
     _refuse_existing(run_dir)  # before staging: never rewrite a finished run's config
     staged, _ = stage_config(Path(config), run_dir)
-    cfg = tomllib.loads(staged.read_text())
+    cfg = tomllib.loads(staged.read_text(encoding="utf-8"))
     return JobSpec(
         run_id=run_id or uuid.uuid4().hex[:12],
         family=cfg.get("campaign"),
@@ -617,7 +617,7 @@ class TemporalJobBackend:
             arm=spec.arm,  # ... and the submitter's arm and ext, at its first write (as the local backend's run does)
             ext=dict(spec.ext) or None,
         )
-        wid = tr.workflow_id(run_dir, config.read_text())
+        wid = tr.workflow_id(run_dir, config.read_text(encoding="utf-8"))
         # on disk, beside the config: whoever settles the job later (the workflow, or this class observing it)
         # rebuilds the job's spec with its arm and ext
         tr.write_job_file(run_dir, spec.arm, spec.ext)
@@ -642,14 +642,15 @@ class TemporalJobBackend:
         marker = run_dir / tr.WORK_DIR / tr.MARKER  # what `smeltery run --out` checks before re-staging (guard_out)
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text(
-            json.dumps({"workflow_id": wid, "host": host, "task_queue": self.task_queue, "config_sha": inp.config_sha})
+            json.dumps({"workflow_id": wid, "host": host, "task_queue": self.task_queue, "config_sha": inp.config_sha}),
+            encoding="utf-8",
         )
         return JobHandle(self.name, wid, spec.run_id, str(run_dir))
 
     def _spec(self, handle: JobHandle, st: StateFile) -> JobSpec:
         from .temporal_run import read_job_file
 
-        cfg = tomllib.loads((Path(handle.run_dir) / "config.toml").read_text())
+        cfg = tomllib.loads((Path(handle.run_dir) / "config.toml").read_text(encoding="utf-8"))
         arm, ext = read_job_file(handle.run_dir)
         return JobSpec(st.run_id, cfg.get("campaign"), arm, cfg, handle.run_dir, ext=ext)
 

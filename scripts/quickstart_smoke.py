@@ -104,15 +104,15 @@ def main() -> int:
     if len(installs) != 1 or not re.fullmatch(r"smeltery\[[\w,-]+\]", installs[0][-1]):
         raise SystemExit(f"expected one `pip install 'smeltery[...]'` in the README, found {installs}")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        venv, work = Path(tmp) / "venv", Path(tmp) / "work"
-        work.mkdir()
+        venv, work = Path(tmp) / "venv", Path(tmp) / "José" / "work"  # many a home folder on Windows
+        work.mkdir(parents=True)
         subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
         bindir = venv / ("Scripts" if os.name == "nt" else "bin")
         want = installs[0][-1].replace("smeltery", str(wheel), 1)
         python = str(bindir / "python")
         subprocess.run([python, "-m", "pip", "install", "--quiet", want], check=True)
         env = {k: v for k, v in os.environ.items() if not k.startswith(("SMELTERY_", "PYTHONPATH"))}
-        env |= {"PATH": f"{bindir}{os.pathsep}{env['PATH']}", "SMELTERY_BENCH_ROOT": str(Path(tmp) / "bench")}
+        env |= {"PATH": f"{bindir}{os.pathsep}{env['PATH']}", "SMELTERY_BENCH_ROOT": str(work.with_name("bench"))}
         for cmd in todo:
             if cmd[0] != "smeltery":
                 continue

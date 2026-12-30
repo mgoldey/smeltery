@@ -1,0 +1,1525 @@
+{
+  "blocks": [
+    {
+      "engines": [
+        "ferric"
+      ],
+      "stage": "optimize",
+      "task": "geometry_optimization"
+    },
+    {
+      "engines": [
+        "ferric"
+      ],
+      "stage": "scan",
+      "task": "reaction_path"
+    },
+    {
+      "engines": [
+        "ferric"
+      ],
+      "stage": "saddle",
+      "task": "transition_state"
+    },
+    {
+      "engines": [
+        "ferric"
+      ],
+      "stage": "saddle",
+      "task": "transition_state"
+    },
+    {
+      "engines": [
+        "ferric"
+      ],
+      "stage": "downhill",
+      "task": "reaction_path"
+    },
+    {
+      "engines": [
+        "ferric"
+      ],
+      "stage": "optimize",
+      "task": "geometry_optimization"
+    },
+    {
+      "engines": [
+        "ferric"
+      ],
+      "stage": "energy",
+      "task": "single_point"
+    }
+  ],
+  "campaign": "proton-relay",
+  "engines": {
+    "ferric": {
+      "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+      "dirty": false,
+      "kind": "python",
+      "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+      "source": "ferric.__build__",
+      "version": "0.1.0rc15"
+    }
+  },
+  "ferric": {
+    "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+    "dirty": false,
+    "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+    "source": "ferric.__build__",
+    "version": "0.1.0rc15"
+  },
+  "host": {
+    "node": "vm",
+    "python": "3.12.3"
+  },
+  "input_digest": "cf6fe49df265d1b2339e50c3b46fd77722d0b80f10a9c102fb8cb88c5b9d5015",
+  "inputs": {
+    "reaction": {
+      "catalysed_product": {
+        "charge": 0,
+        "name": "product-water.xyz",
+        "sha256": "ababfcae5a126efe0e693f9f00df0389b9ad3ab282f15c67f845088db112b20c"
+      },
+      "catalysed_reactant": {
+        "charge": 0,
+        "name": "reactant-water.xyz",
+        "sha256": "59d4f3cfea39d1df05a291519145295815f41f638a9521a9f852c208a46dee9c"
+      },
+      "catalyst": {
+        "charge": 0,
+        "name": "water.xyz",
+        "sha256": "632bd733567e79020586374ef84349d554d7707c6e1c4f7cef875ff8a905b857"
+      },
+      "product": {
+        "charge": 0,
+        "name": "product.xyz",
+        "sha256": "257ab39a2c0a20c6ea52ae92571e111496d2a8c142e269288c3f036457a92b25"
+      },
+      "reactant": {
+        "charge": 0,
+        "name": "reactant.xyz",
+        "sha256": "3df73a1dec282cc4cfe34b6eebb1f5c706e58e5b4c25489b5b8b89877e032d77"
+      }
+    }
+  },
+  "record_sha256": "29e9cd984fb054da823f50b920e73658b257036bbd309f5382ff3dfe44be3820",
+  "results": {
+    "answer": "Water lowers the barrier: 46.2 kcal/mol without it, 19.5 with it, counted from the reactant and water together, or 6.0 counted from the two apart (B3LYP/6-31g(d,p)). The reaction energy is +12.7. Each transition state was followed downhill both ways, to the given reactant and product.",
+    "calculations": {
+      "failed": 0,
+      "file": "calcs.jsonl",
+      "reused": 32,
+      "total": 32
+    },
+    "config": {
+      "file": "config.toml",
+      "inputs": {
+        "catalyst.molecule": {
+          "copy": "inputs/632bd733567e79020586374ef84349d554d7707c6e1c4f7cef875ff8a905b857/water.xyz",
+          "sha256": "632bd733567e79020586374ef84349d554d7707c6e1c4f7cef875ff8a905b857",
+          "source": "water.xyz"
+        },
+        "catalyst.product": {
+          "copy": "inputs/ababfcae5a126efe0e693f9f00df0389b9ad3ab282f15c67f845088db112b20c/product-water.xyz",
+          "sha256": "ababfcae5a126efe0e693f9f00df0389b9ad3ab282f15c67f845088db112b20c",
+          "source": "product-water.xyz"
+        },
+        "catalyst.reactant": {
+          "copy": "inputs/59d4f3cfea39d1df05a291519145295815f41f638a9521a9f852c208a46dee9c/reactant-water.xyz",
+          "sha256": "59d4f3cfea39d1df05a291519145295815f41f638a9521a9f852c208a46dee9c",
+          "source": "reactant-water.xyz"
+        },
+        "reaction.product": {
+          "copy": "inputs/257ab39a2c0a20c6ea52ae92571e111496d2a8c142e269288c3f036457a92b25/product.xyz",
+          "sha256": "257ab39a2c0a20c6ea52ae92571e111496d2a8c142e269288c3f036457a92b25",
+          "source": "product.xyz"
+        },
+        "reaction.reactant": {
+          "copy": "inputs/3df73a1dec282cc4cfe34b6eebb1f5c706e58e5b4c25489b5b8b89877e032d77/reactant.xyz",
+          "sha256": "3df73a1dec282cc4cfe34b6eebb1f5c706e58e5b4c25489b5b8b89877e032d77",
+          "source": "reactant.xyz"
+        }
+      },
+      "sha256": "5e628f163903eb6e83844148fc22627f66ac9a5c91036f308e6d038b95ece777"
+    },
+    "files": [
+      "catalysed-path.xyz",
+      "catalysed-scan.xyz",
+      "catalysed-transition-state.xyz",
+      "uncatalysed-path.xyz",
+      "uncatalysed-scan.xyz",
+      "uncatalysed-transition-state.xyz"
+    ],
+    "funnel": [
+      {
+        "candidates_in": 1,
+        "candidates_out": 1,
+        "kind": "path",
+        "seconds": 0.044919867999851704,
+        "stage": "uncatalysed"
+      },
+      {
+        "candidates_in": 1,
+        "candidates_out": 1,
+        "kind": "path",
+        "seconds": 0.05681905200026449,
+        "stage": "catalysed"
+      },
+      {
+        "candidates_in": 2,
+        "candidates_out": 1,
+        "kind": "analysis",
+        "seconds": 0.007786153000324703,
+        "stage": "compare"
+      }
+    ],
+    "metrics": [
+      {
+        "direction": null,
+        "labels": {
+          "level": "B3LYP/6-31g(d,p)",
+          "path": "uncatalysed"
+        },
+        "name": "reaction.forward",
+        "unit": "kcal/mol",
+        "value": 46.21145868468622
+      },
+      {
+        "direction": null,
+        "labels": {
+          "level": "B3LYP/6-31g(d,p)",
+          "path": "uncatalysed"
+        },
+        "name": "reaction.reverse",
+        "unit": "kcal/mol",
+        "value": 33.55759763450619
+      },
+      {
+        "direction": null,
+        "labels": {
+          "level": "B3LYP/6-31g(d,p)",
+          "path": "uncatalysed"
+        },
+        "name": "reaction.reaction",
+        "unit": "kcal/mol",
+        "value": 12.65386105018004
+      },
+      {
+        "direction": null,
+        "labels": {
+          "level": "B3LYP/6-31g(d,p)",
+          "path": "catalysed"
+        },
+        "name": "reaction.forward",
+        "unit": "kcal/mol",
+        "value": 19.48561571741538
+      },
+      {
+        "direction": null,
+        "labels": {
+          "level": "B3LYP/6-31g(d,p)",
+          "path": "catalysed"
+        },
+        "name": "reaction.reverse",
+        "unit": "kcal/mol",
+        "value": 9.349482565227863
+      },
+      {
+        "direction": null,
+        "labels": {
+          "level": "B3LYP/6-31g(d,p)",
+          "path": "catalysed"
+        },
+        "name": "reaction.reaction",
+        "unit": "kcal/mol",
+        "value": 10.136133152187517
+      },
+      {
+        "direction": null,
+        "labels": {
+          "level": "B3LYP/6-31g(d,p)",
+          "path": "catalysed"
+        },
+        "name": "reaction.forward_from_apart",
+        "unit": "kcal/mol",
+        "value": 6.01529728045755
+      }
+    ],
+    "reaction": {
+      "catalyst": {
+        "barriers": {
+          "B3LYP/6-31g(d,p)": {
+            "binding": -13.47031843695783,
+            "from_apart": 6.01529728045755,
+            "from_complex": 19.48561571741538,
+            "uncatalysed": 46.21145868468622
+          }
+        },
+        "name": "water"
+      },
+      "energies": [],
+      "level": "B3LYP/6-31g(d,p)",
+      "paths": {
+        "catalysed": {
+          "barriers": {
+            "B3LYP/6-31g(d,p)": {
+              "forward": 19.48561571741538,
+              "reaction": 10.136133152187517,
+              "reverse": 9.349482565227863
+            }
+          },
+          "distances": [
+            {
+              "atoms": "O2-H8",
+              "product": 0.9993159159144911,
+              "reactant": 1.8936573603299172,
+              "transition_state": 1.2187249242010731,
+              "what": "forms"
+            },
+            {
+              "atoms": "N3-H6",
+              "product": 1.9096152050271638,
+              "reactant": 1.0218835072070132,
+              "transition_state": 1.315391215499156,
+              "what": "breaks"
+            },
+            {
+              "atoms": "H6-O7",
+              "product": 0.9870557933150259,
+              "reactant": 1.9806952914473106,
+              "transition_state": 1.1934596104516408,
+              "what": "forms"
+            },
+            {
+              "atoms": "O7-H8",
+              "product": 1.730318720431117,
+              "reactant": 0.9808206330413869,
+              "transition_state": 1.2272163048529436,
+              "what": "breaks"
+            }
+          ],
+          "energies_hartree": {
+            "B3LYP/6-31g(d,p)": {
+              "product": -246.3221207985518,
+              "reactant": -246.33827375491524,
+              "transition_state": -246.30722144969465
+            }
+          },
+          "feet_above_given": {
+            "product": -0.0059293099137518665,
+            "reactant": -0.0014061012394751967
+          },
+          "geometries": {
+            "product": {
+              "charge": 0,
+              "coords": [
+                [
+                  0.03776889710493489,
+                  0.025761221715197808,
+                  -0.013837616524828157
+                ],
+                [
+                  1.3359114665808163,
+                  -0.21781685500004647,
+                  -0.13401760970729548
+                ],
+                [
+                  -0.46073567061355025,
+                  1.2019724792310067,
+                  0.06446625968364415
+                ],
+                [
+                  -0.5377203857650341,
+                  -0.9049850019660534,
+                  0.003919918459840108
+                ],
+                [
+                  -1.4739732055440309,
+                  1.1613023684260433,
+                  0.14498494287222333
+                ],
+                [
+                  1.038353040209338,
+                  2.379485221085037,
+                  -0.04879013583428097
+                ],
+                [
+                  2.0249818813403073,
+                  2.3730326293965023,
+                  -0.0770926626793648
+                ],
+                [
+                  1.8196787265771597,
+                  0.6564616714017921,
+                  -0.14946417011012267
+                ],
+                [
+                  2.295735250198286,
+                  2.644786265708333,
+                  0.8098310740408561
+                ]
+              ],
+              "symbols": [
+                "C",
+                "O",
+                "N",
+                "H",
+                "H",
+                "H",
+                "O",
+                "H",
+                "H"
+              ]
+            },
+            "reactant": {
+              "charge": 0,
+              "coords": [
+                [
+                  0.011857897525614815,
+                  -0.007944464730334899,
+                  0.02041185482661287
+                ],
+                [
+                  1.2368958142110593,
+                  -0.12039879173547231,
+                  0.012256212932904624
+                ],
+                [
+                  -0.6526772534223624,
+                  1.1649305414461284,
+                  0.031413614485494214
+                ],
+                [
+                  -0.6461889998633162,
+                  -0.8959472413636456,
+                  0.026426490711871812
+                ],
+                [
+                  -1.6582503650892289,
+                  1.1890473298971034,
+                  -0.014208045103325554
+                ],
+                [
+                  -0.09483293314767104,
+                  2.0204554298664705,
+                  -0.0022432114541969563
+                ],
+                [
+                  1.7908515188704512,
+                  2.6227053934249467,
+                  -0.07038252736266903
+                ],
+                [
+                  1.902160668269598,
+                  1.648779609656508,
+                  -0.10336669281789299
+                ],
+                [
+                  2.130183652631152,
+                  2.868372193529245,
+                  0.7996923037813358
+                ]
+              ],
+              "symbols": [
+                "C",
+                "O",
+                "N",
+                "H",
+                "H",
+                "H",
+                "O",
+                "H",
+                "H"
+              ]
+            },
+            "transition_state": {
+              "charge": 0,
+              "coords": [
+                [
+                  0.054778791621936204,
+                  0.1167618427398985,
+                  0.050906389583868575
+                ],
+                [
+                  1.3363730682680768,
+                  0.05515204619990547,
+                  -0.015360444931133418
+                ],
+                [
+                  -0.586598387822973,
+                  1.257082997031742,
+                  0.08208572973543929
+                ],
+                [
+                  -0.48298382056368133,
+                  -0.8385377852271912,
+                  0.07942776195366574
+                ],
+                [
+                  -1.5962272411615113,
+                  1.2060896943102024,
+                  0.11743219824015386
+                ],
+                [
+                  0.3442226537019124,
+                  2.183924732824245,
+                  0.012871314618247778
+                ],
+                [
+                  1.5047686871693742,
+                  2.4444220863541677,
+                  -0.08520964574730902
+                ],
+                [
+                  1.6647777567826625,
+                  1.227938183844574,
+                  -0.06023222647644727
+                ],
+                [
+                  1.82051678503766,
+                  2.8205518989714276,
+                  0.7482019219636427
+                ]
+              ],
+              "symbols": [
+                "C",
+                "O",
+                "N",
+                "H",
+                "H",
+                "H",
+                "O",
+                "H",
+                "H"
+              ]
+            }
+          },
+          "saddle_steps": 15,
+          "scan": {
+            "above_reactant": [
+              0.0,
+              0.7838914006944924,
+              3.1485933918891376,
+              7.537880821559994,
+              11.62369607494235,
+              14.203304021435653,
+              15.048862875169895,
+              13.97733355161456,
+              11.348801914617397,
+              7.906416420912372
+            ],
+            "gradients": 68
+          }
+        },
+        "uncatalysed": {
+          "barriers": {
+            "B3LYP/6-31g(d,p)": {
+              "forward": 46.21145868468622,
+              "reaction": 12.65386105018004,
+              "reverse": 33.55759763450619
+            }
+          },
+          "distances": [
+            {
+              "atoms": "O2-H6",
+              "product": 0.9725307192818927,
+              "reactant": 2.553968099603361,
+              "transition_state": 1.3280085848478307,
+              "what": "forms"
+            },
+            {
+              "atoms": "N3-H6",
+              "product": 2.2725056277308338,
+              "reactant": 1.0093346675758463,
+              "transition_state": 1.3347547877372459,
+              "what": "breaks"
+            }
+          ],
+          "energies_hartree": {
+            "B3LYP/6-31g(d,p)": {
+              "product": -169.8768852739583,
+              "reactant": -169.89705048511956,
+              "transition_state": -169.82340783812418
+            }
+          },
+          "feet_above_given": {
+            "product": 0.0015605239557478698,
+            "reactant": -0.0002465005001793833
+          },
+          "geometries": {
+            "product": {
+              "charge": 0,
+              "coords": [
+                [
+                  -0.026436690682773042,
+                  0.030576696232805574,
+                  3.471020173913138e-11
+                ],
+                [
+                  1.3206822360337362,
+                  -0.036927768473237935,
+                  -8.96355350297705e-13
+                ],
+                [
+                  -0.634540297847378,
+                  1.1424851365473494,
+                  8.094424076640248e-12
+                ],
+                [
+                  -0.45813812416233746,
+                  -0.9741961104305904,
+                  -1.530882212667057e-11
+                ],
+                [
+                  -1.6451513380606848,
+                  1.0108326898633502,
+                  -1.3201909885948957e-11
+                ],
+                [
+                  1.623584214817583,
+                  0.8872293562603139,
+                  -1.3402328703376241e-11
+                ]
+              ],
+              "symbols": [
+                "C",
+                "O",
+                "N",
+                "H",
+                "H",
+                "H"
+              ]
+            },
+            "reactant": {
+              "charge": 0,
+              "coords": [
+                [
+                  0.043312251442418084,
+                  0.01574883222119382,
+                  6.676960684960703e-11
+                ],
+                [
+                  1.2583942518244169,
+                  -0.04129739920996932,
+                  -4.634590832447529e-12
+                ],
+                [
+                  -0.6843139098634711,
+                  1.1660447026458125,
+                  1.3266474358271795e-11
+                ],
+                [
+                  -0.6029882352386454,
+                  -0.885018462581309,
+                  -5.285618158088959e-11
+                ],
+                [
+                  -1.6913956652967235,
+                  1.1512900684234406,
+                  1.7282017709689867e-11
+                ],
+                [
+                  -0.20300869286939807,
+                  2.053232258501243,
+                  -3.986949523690545e-11
+                ]
+              ],
+              "symbols": [
+                "C",
+                "O",
+                "N",
+                "H",
+                "H",
+                "H"
+              ]
+            },
+            "transition_state": {
+              "charge": 0,
+              "coords": [
+                [
+                  -0.13526649587118536,
+                  0.09166031447941245,
+                  -0.0033842819877891533
+                ],
+                [
+                  1.1002681841076047,
+                  0.4435287894802683,
+                  0.0036159084357330782
+                ],
+                [
+                  -0.8712791824619756,
+                  1.1679658924914007,
+                  0.002237418749333559
+                ],
+                [
+                  -0.45441674101811363,
+                  -0.9510788831895317,
+                  -0.012629288117062678
+                ],
+                [
+                  -1.885182681654292,
+                  1.1867649265222961,
+                  -0.001812482894375326
+                ],
+                [
+                  0.40072721728335287,
+                  1.5723404718406644,
+                  0.009397165290532068
+                ]
+              ],
+              "symbols": [
+                "C",
+                "O",
+                "N",
+                "H",
+                "H",
+                "H"
+              ]
+            }
+          },
+          "saddle_steps": 6,
+          "scan": {
+            "above_reactant": [
+              0.0,
+              1.2078941377095185,
+              4.032282117525772,
+              9.899126665415244,
+              16.823039018995523,
+              28.0529277979056,
+              39.775508508181524,
+              52.64123454619701,
+              62.08270272757065,
+              66.03243202526829,
+              62.25555772233398,
+              51.21862149882955
+            ],
+            "gradients": 62
+          }
+        }
+      },
+      "search": "HF/sto-3g"
+    },
+    "reuse": {
+      "enabled": true,
+      "engines": {
+        "ferric": {
+          "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+          "dirty": false,
+          "kind": "python",
+          "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+          "source": "ferric.__build__",
+          "version": "0.1.0rc15"
+        }
+      },
+      "identity": {
+        "ferric": {
+          "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+          "dirty": false,
+          "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+          "version": "0.1.0rc15"
+        },
+        "numpy": "2.5.3",
+        "python": "3.12.3",
+        "smeltery_source_sha256": "9b6e96f83c9e5221c5d20c962a9546712d4e0b724612a66de6712fd7e718ae08"
+      },
+      "plan_digest": null,
+      "reusable": 32,
+      "reused": 32,
+      "schema": "smeltery.reuse/1",
+      "stages": [
+        {
+          "cacheable": true,
+          "digest": "ecdc95a558ea708711fcd3dea4e1a21779aae984a250d26cbd6b0f017874a120",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed reactant HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "c82ef204ac07d1ef120414d6576e8bf0677b3e7379837d1521d1ad3017710a7e",
+          "output_digest_timeless": "d8eeebe90ce2c47002716b7442a3b68b6bbbd78f3bde43a8e38e2cf6042c26c9",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:54:16Z",
+            "digest": "ecdc95a558ea708711fcd3dea4e1a21779aae984a250d26cbd6b0f017874a120",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "980a28df07ab6b162ff6d85b7b080055a60305fdd95332a528a28dca5422a5dc",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "e8de350fb7d47b13bd88c465ef93d1298375836f5ecc22bcac68b55c541a4c7c",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed product HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "c2c7e62330d8ee6986d1cbcc035848e743badeb473b23704920bbc8dc2a7f6f0",
+          "output_digest_timeless": "89300e2a6ada6dc0e7dd8f8fadfb8861ca54a178810ab3f89380648006597184",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:54:17Z",
+            "digest": "e8de350fb7d47b13bd88c465ef93d1298375836f5ecc22bcac68b55c541a4c7c",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "6e389140750e907f49af9d99b9c9a2f3eb8b1624b26157f8b897b475b547f10e",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "d453007dd27a45e91eadbc90249dad2f407395aa5f07413fa5b136c0b382cda8",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed scan HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "7ea6887825b37adf6f99fbb595e3a9b4759753fe711675f045141ff662a7f39e",
+          "output_digest_timeless": "da447f3b739b7e6e35309d2828bc65ee61508b2ad1b8b84897092e6e06bfbcbf",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:54:22Z",
+            "digest": "d453007dd27a45e91eadbc90249dad2f407395aa5f07413fa5b136c0b382cda8",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "scan",
+          "task": "reaction_path",
+          "upstream": "6517a004462e8de257c6a3cadbbe1b4817cfe0c933f741993ccc886bb43212ae",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "03774fa38616f8999331e7c8b5ebdf7ee0f249b2fcaf626766a9c9f37b184222",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed transition state HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "64b9cd5ee43337e8575fdf9bb08011e62d149e3743f64610e296b002c273cc6c",
+          "output_digest_timeless": "20a03752acfcbfaf9aba0d58c885d5d6d43ea6d0bdcd4111777a36d3b5354bef",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:54:22Z",
+            "digest": "03774fa38616f8999331e7c8b5ebdf7ee0f249b2fcaf626766a9c9f37b184222",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "saddle",
+          "task": "transition_state",
+          "upstream": "c29fc6c75d2a7ee726cfadc6abf9a19458513b4c4622686189257bf817e73374",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "a30379e4b62d0c29b35c5bf6b11c220d8faa0ee4348ec21b74fc77787535b3bb",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed transition state B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "3388875bdaad4ca6072c7064574b21497c659be094984b7ffb779a7ae224d4ad",
+          "output_digest_timeless": "a586e4b8bed9d446a726b9b44f91070ab813165759fc43ed2b5db50ec0d3743e",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:54:38Z",
+            "digest": "a30379e4b62d0c29b35c5bf6b11c220d8faa0ee4348ec21b74fc77787535b3bb",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "saddle",
+          "task": "transition_state",
+          "upstream": "f907180298735cbcbdeb166610ef0e8267c017a7e2c2ba14987d13a464a3c496",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "8118eed09e78f5b0296528f7db8e8144987ccc6ea3ea445d896f4765f6e7e4d9",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed downhill B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "f88a61bff51da2d80eafabd0945ec3936ee0269cd66a71c2fc62a2b2be142fe5",
+          "output_digest_timeless": "7688ea58f65a0973085454803c8087d717e49e97138343c4d8e34f7444ae883a",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:54:58Z",
+            "digest": "8118eed09e78f5b0296528f7db8e8144987ccc6ea3ea445d896f4765f6e7e4d9",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "downhill",
+          "task": "reaction_path",
+          "upstream": "8fe6cc282174124863034b67bf82d25f270cce9894489750b9960c6f3fb50468",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "ccb02934c2eb825038818d33645c17622b0ea17f34dc9c8882bfae07c052ba08",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed foot 1 B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "0b0a9dbc0c2f6bd70883f592c5eea42f3e0cc6fc5d5a57b102a36a1e0a189acb",
+          "output_digest_timeless": "99e9f824e8c6afcb31774c61f6d824e1eefc9b2d13c9c3f3d8b9566f56e08d65",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:03Z",
+            "digest": "ccb02934c2eb825038818d33645c17622b0ea17f34dc9c8882bfae07c052ba08",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "fae51a77da79e7618efeb38f31650135193a5871eff057f63ec0ba18a076c031",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "3decf02676bf8e4cd8207bcf37776bd40a72ac77324857af1469478be0cd5b56",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed foot 2 B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "529637c69ad2160f8806708bfe2a4ab2140608790993503cd5637a108343d726",
+          "output_digest_timeless": "1e33398d0d32e137705abe5baf1c2bb45844c20a5574a00fc889f5876774d8f3",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:07Z",
+            "digest": "3decf02676bf8e4cd8207bcf37776bd40a72ac77324857af1469478be0cd5b56",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "2936130223880bf2edee625740b5234e52a0d05270ca2b4e43be8d5c7a1bc25d",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "b7ca85e367b7de0e782bf06a6bca249702f75ccf13223441529706be36b5896f",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed reactant B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "5edafec6bce51f848f070ef036719189efa7d2b64a1a9972953a7a0c5e4dbfd4",
+          "output_digest_timeless": "55d3ac5c27c837847ace37ad60be106b258d95f99c5f6d84d7b7a0694e26541c",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:09Z",
+            "digest": "b7ca85e367b7de0e782bf06a6bca249702f75ccf13223441529706be36b5896f",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "6517a004462e8de257c6a3cadbbe1b4817cfe0c933f741993ccc886bb43212ae",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "3c05f04373a18eb1f8d336aa40d6b32201b0247db871b5992f244df8fcb15936",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed product B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "2048eb7a1d284324c7b7237b6560856311f1bf56fb7995ced8a2b97abcd76ac4",
+          "output_digest_timeless": "8d1b29ac77a538ced1ebe8c70aa92891b3acbda3ee6836abbc06ae57912421a0",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:12Z",
+            "digest": "3c05f04373a18eb1f8d336aa40d6b32201b0247db871b5992f244df8fcb15936",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "d448108ec25909b1e5c2144c4a4fc34bfbea8ded9fb4f07e8c1fb182792d60a1",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "ed2f42992f2e9dcf09344ce7d34b9e25deb0f0a3e39ff271f5f9bc099fb2f19f",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed reactant B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "c4b08e2af426ea6d45b02fa8dbee622ed1da36aab92fdba5563fadf36928e3fe",
+          "output_digest_timeless": "27e7579b34df60d173d44151babaea07ec9b95bba46d2c13a8e6e4733e45815b",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:13Z",
+            "digest": "ed2f42992f2e9dcf09344ce7d34b9e25deb0f0a3e39ff271f5f9bc099fb2f19f",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "8185c8867b3791658558ede804fbce6af238cb5954d0ba22ecc51459474d5855",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "e629e1adae68833ef6190c90a71f7111f915f9e8ad51805fdf1d5244f29b52bd",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed transition_state B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "6be92d678dd813825d500730276f66785f1aedae962e859b29a2765c18e563b8",
+          "output_digest_timeless": "099dd3b2f81488ae7a4052d4f0ff12637a2145611b6e91bdd32e7ad608d0a012",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:13Z",
+            "digest": "e629e1adae68833ef6190c90a71f7111f915f9e8ad51805fdf1d5244f29b52bd",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "8fe6cc282174124863034b67bf82d25f270cce9894489750b9960c6f3fb50468",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "17675df957f8fd26cf628e512305f1cb1b3f9e233dc6362cbaca224e3d2b27c8",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed product B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "bffbbd2553e4bd8374d3cb588b60a1904eb4cf74512215ac02e6abffadb3da4c",
+          "output_digest_timeless": "8e17b0838f23cf972b4f1d6865e7f231ddc219a0895bb01d46697ac78a1858d5",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:14Z",
+            "digest": "17675df957f8fd26cf628e512305f1cb1b3f9e233dc6362cbaca224e3d2b27c8",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "e62f83a03f52d179289a05124ef3dcfdcd551cfa7404c337cd9e3cbdbddc65c9",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "b28d3729c5046199c46aed241b32398fe293d3fb21ce26d503bdb1106955600a",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed foot reactant B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "68b031b9c64a2b401f554e916bbbe33f9a472d11594c5749afcde5430e54b21f",
+          "output_digest_timeless": "f17e7e9aa41ac3fca8a7a8f78d3eed315a8412f5b8eafad57c5b39598095d954",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:14Z",
+            "digest": "b28d3729c5046199c46aed241b32398fe293d3fb21ce26d503bdb1106955600a",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "bce5b027a4dc963de8780d809c17023131fdbece71d610750717a41fe578c13b",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "f4c466b6715d7b8b7b38099b23d16ea19a1dc2cdffcc583a9cbc93de1266ce90",
+          "engines": [
+            "ferric"
+          ],
+          "item": "uncatalysed foot product B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "83699c9c1b7f0d357edf4408fe592d8501bdd214492c423745903a0f61692afd",
+          "output_digest_timeless": "a6d23876ca50cc9ebf744b0f5746a458d96544c2a73e3b893dfc08ac2634f0c2",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:15Z",
+            "digest": "f4c466b6715d7b8b7b38099b23d16ea19a1dc2cdffcc583a9cbc93de1266ce90",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "064fe73d31b637460bffb9bb4728d22a292d12fcbd6e5bb63c9a009c916149e8",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "5f2b3c28aa394a0d4eeafcba6ea1a851876c8973804e8c02df7a4668e02d066d",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed reactant HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "93ebf95f6fc840c692ea8580827546a77ac663a9edbe4724cf105df61429c3b7",
+          "output_digest_timeless": "f844376199b77f489464e4a3839f2b03de59ae5ea9542891dde0b7ee4e6dc9ee",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:17Z",
+            "digest": "5f2b3c28aa394a0d4eeafcba6ea1a851876c8973804e8c02df7a4668e02d066d",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "122f4e9be7ca93853b7bd20004b63322d529f5cd652d5dc7376a0f0041ce2e8f",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "890f83fe78b7c3cf44bfb2ee56e711af49286af09d122a5b3abd30ec5717a067",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed product HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "0ad164fa3de1ca2802fe18619b95cf5ede7c7b1800596ea30bd198a6c4d3f5da",
+          "output_digest_timeless": "7d82e898386a5e0e357662109e34fa5e7c69131ef559052dac9275a3865f3ccd",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:20Z",
+            "digest": "890f83fe78b7c3cf44bfb2ee56e711af49286af09d122a5b3abd30ec5717a067",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "c8b504e4695f66abace54fbc963a3fdd85a4f1ec92b4c971bc1477a3871efb33",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "51e98fb8270c8dbf63e9604153bcf102760570013a258339442ce781a38e76d0",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed scan HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "2733edcfd64b20ff3ed034e24e25f72bcd981ceb33e45fae3ec8299f7ae038ce",
+          "output_digest_timeless": "67008afacbf85bba14b59eae4ef8ed2b2b8b2792dedb00575f159d79240b1b8a",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:29Z",
+            "digest": "51e98fb8270c8dbf63e9604153bcf102760570013a258339442ce781a38e76d0",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "scan",
+          "task": "reaction_path",
+          "upstream": "7a844f197c69a14efbe88c7318f4922ec10eaf982c783f2e63307429367511a2",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "63fc7b9f180039427c299cca568b5e2895c795ab5916867b86f372701074f125",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed transition state HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "b08c99ea65391839154e9fc4eae4e77f569ea075eef7234dcba239fe2c523f85",
+          "output_digest_timeless": "15ec06a5adcb3760c6c78665134dc6a709ada46c96f9f9afd9f6a64e10ca3ce9",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:55:31Z",
+            "digest": "63fc7b9f180039427c299cca568b5e2895c795ab5916867b86f372701074f125",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "saddle",
+          "task": "transition_state",
+          "upstream": "36f6fcba9395568c74ea21714af8452419f1c0ca5d7506654f150cf7ceba60bd",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "8431e09af7bb299a10ed413a1374cbca60ea4b79a4e5b7a535033b693fc059d5",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed transition state B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "eb910913a2aac13bf3b6417b9fbb42b91e8f104c6acf3a676acaabf6e773df3a",
+          "output_digest_timeless": "8fcdd5e19d1966af48399fbf8e9e1c296fb55b8bb3131965cdcb8367c96dafa8",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:56:16Z",
+            "digest": "8431e09af7bb299a10ed413a1374cbca60ea4b79a4e5b7a535033b693fc059d5",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "saddle",
+          "task": "transition_state",
+          "upstream": "920dd8959a49660653ede35d37994058bf8e10946b8803ca6d541a03a6b42dca",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "4d15df8ab4b699d27c785325375d8ab05097fd9789d43aa4821b8cc801fdf06c",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed downhill B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "980db704a24244d8e007a4b6d0f3e0bc1018cc2abb956c5a2168bb76b7d57fc6",
+          "output_digest_timeless": "f7c13980b5f567e8091bcd7ab4c47efa2183092c679db6b4c0719a4f43afd858",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:56:53Z",
+            "digest": "4d15df8ab4b699d27c785325375d8ab05097fd9789d43aa4821b8cc801fdf06c",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "downhill",
+          "task": "reaction_path",
+          "upstream": "f9440bb44433589b3408ad87b4ee1a3155536c27c303ff9f1ae71e4b27c99b71",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "6103627529cdc70fbfcb096103ce51510674fb4b60e771f437b5eab5e9c94218",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed foot 1 B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "76f01622cf663b44fb3429435e3be415baed224e436d8ed257c629bab9c0d49e",
+          "output_digest_timeless": "d589466d8a576317a1f85f8f13ea833db825e2854d8aead53ab098cce0572ccb",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:57:01Z",
+            "digest": "6103627529cdc70fbfcb096103ce51510674fb4b60e771f437b5eab5e9c94218",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "e3460eaff2380cdef9797f0aa3f5b258126657828a91858ec2a2873e794eaa82",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "8cb855e43aee441c44d54809a20c24fa0d4c71b264cde285af43bc7ed009b73f",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed foot 2 B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "9df234650bed59f51b34ccc864075e7d12959d7690682736826877f80f3909c3",
+          "output_digest_timeless": "8cf8be94a1c8d374a855beadda1cf99ec2b60a368d66031fcc8b3f6ea0390a97",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:57:11Z",
+            "digest": "8cb855e43aee441c44d54809a20c24fa0d4c71b264cde285af43bc7ed009b73f",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "1a570db8b534a9a8c0d2bf29f755d445d4d0fc13d4bb136429c8c9fd3ba6383e",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "51961ff718ecb4a501c78b90941b8cccdd4143b521f0c3e1d3f08d57ac36c32c",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed reactant B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "20c6cf65825c0599c6af7f7f45257c5df274f254d5f6fbb339a8fbe002f12b42",
+          "output_digest_timeless": "9ea9e678e4abed7d6b8c9da9cbe4da8fe2ae2fe6a5b32383d297b1936e62aba1",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:57:24Z",
+            "digest": "51961ff718ecb4a501c78b90941b8cccdd4143b521f0c3e1d3f08d57ac36c32c",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "7a844f197c69a14efbe88c7318f4922ec10eaf982c783f2e63307429367511a2",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "0289492477af5d5140deda7affcef12a4879f0d19acdbef8c50e4b64fb2797b5",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed product B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "6f92115cf10ca3f998913b00984cbed8c2827c3e061ab3b74ff9c91c31778057",
+          "output_digest_timeless": "5e523b89071bcc56d80f0a5510ae13da364c3f5bc5d6847ff58ff45e1f4eba7f",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:57:32Z",
+            "digest": "0289492477af5d5140deda7affcef12a4879f0d19acdbef8c50e4b64fb2797b5",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "225e9ffb3e70d16defcb230e4a52905506c41ff641d4b8c19710b5ec2c8f7491",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "521b7cf8b766196a6419a184d747ba512bd5866135b789ec54b1bd4d1d86f67e",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed reactant B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "044c336a0b24c8361ee739506d327bec93dcae8d49229fbd03e0471bde014db6",
+          "output_digest_timeless": "914665550f72a581a30ec4d42e5d662941ae7118d78532baf05f35347e8d1bb3",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:57:33Z",
+            "digest": "521b7cf8b766196a6419a184d747ba512bd5866135b789ec54b1bd4d1d86f67e",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "6fc1a34a143bcc072a60e3fc18f4d72acb8727029c4f9f2ddccdf73e75925131",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "b244062e0c1a84de36dba98f9b05ecb2e99a75f76bc43c3e1012a3ea31f338a3",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed transition_state B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "eab16422823db2d598983b8ea513bf896f88a510faf446b19e777eb9a698efe5",
+          "output_digest_timeless": "8d840570b0ab7ce12ccf835b89ad2885d0865697eb22f06dbeb4f1e7128a7124",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:57:34Z",
+            "digest": "b244062e0c1a84de36dba98f9b05ecb2e99a75f76bc43c3e1012a3ea31f338a3",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "f9440bb44433589b3408ad87b4ee1a3155536c27c303ff9f1ae71e4b27c99b71",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "33de0dec50cfbcdcd2916c247c4a3d7e7eac2aab5bbd613a0d1e0d360ccc2c6c",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed product B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "d24fe9c3f550e190005baf13ca285ea06adacc5edb85405310f167acb8102db1",
+          "output_digest_timeless": "c66f1e21c08bd1f0104654365fd2d131b12c71db36d6e2904ffb2563896ad895",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:57:35Z",
+            "digest": "33de0dec50cfbcdcd2916c247c4a3d7e7eac2aab5bbd613a0d1e0d360ccc2c6c",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "33b21d13685447eeb491c5a7364dc19cbbcfdb92e800f4adcab2304884820907",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "076773dfad649ee62549e518e0e33457af3906c707929f394cf216c7b8723183",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed foot reactant B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "fb24c6b806107a7ee8d709252c02b8914988fe189ff0c8b165d364b41114fbbd",
+          "output_digest_timeless": "3eb311d6f7eb4b97dbd061e5d69629d87e75d42a78fffc10b1e5faf3c54db433",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:57:36Z",
+            "digest": "076773dfad649ee62549e518e0e33457af3906c707929f394cf216c7b8723183",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "f8795a522c6e2da51768c655410accd7b4608dd6b73105241fc401311d6da662",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "717705d1da566b9cd55b8d18d61cb37e711c860d8b9c1d691268a2d42c03fccd",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalysed foot product B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "162f1a6f8f6bf5ac459114170c528d78442ce200295d8cefa1c74e174ad81951",
+          "output_digest_timeless": "45878e4e99efa5b158300b89c9acc08c1ab8ff0f907c41fecc67b248aa9d06f2",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:57:37Z",
+            "digest": "717705d1da566b9cd55b8d18d61cb37e711c860d8b9c1d691268a2d42c03fccd",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "1ca5b846c7de5115cb3931a50214927cdbfc7e0324122dacfc8fa2b0e3f484e1",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "cf5300cad42fe13e53a8ba52bfdd60737f5d74c515960c43f06b8687d12ab7b2",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalyst B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "4304294c7ebfbc5ac1b403407e2de83078694a4a0db636438f6be3d5ec79ae1e",
+          "output_digest_timeless": "80d45644213193cf5e7ad00de7743a0e143840416a60f72e3ca3d230fc2f7297",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:57:38Z",
+            "digest": "cf5300cad42fe13e53a8ba52bfdd60737f5d74c515960c43f06b8687d12ab7b2",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "297749f34bb32bf03ce48e45897ef6754997a7631fd1b047b1515c6e72843cb7",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "ade4bf0ebaf581a803b6bb791652a5b56461a840779718e29810da5c68ed29bf",
+          "engines": [
+            "ferric"
+          ],
+          "item": "catalyst B3LYP/6-31g(d,p)",
+          "kind": "measure",
+          "output_digest": "841018af29310c58ec2bca4c2089a4347ca9ee4a4eb26d9e4c6873a404d849d6",
+          "output_digest_timeless": "843761d4d9c843ba6e6a7bd43810ab034b06a8e7b88bd2de565b66782d5f78dc",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:57:38Z",
+            "digest": "ade4bf0ebaf581a803b6bb791652a5b56461a840779718e29810da5c68ed29bf",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/proton-relay/run.new",
+            "run_id": "cf6fe49df265"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "d37cefe63ff0982d94b40b0a497a05f9384fbddc4dcc87e1af5cffbb6e981a4e",
+          "why": null
+        }
+      ],
+      "why_not": null
+    },
+    "seconds": 0.11022127799969894,
+    "workflow": "reaction"
+  },
+  "schema_version": 1,
+  "smeltery": {
+    "commit": "d1b1821e1f4716dddfae56b305cfd52e12ed0e6a",
+    "dirty": false,
+    "git_branch": "claude/example-runs",
+    "git_remote": "https://github.com/mgoldey/smeltery",
+    "provenance": "INFERRED from the local source directory's current git state",
+    "source": "file:///home/claude/wt/exruns",
+    "version": "0.1.1.dev231+g4d90d44fd"
+  },
+  "smeltery_version": "0.1.1.dev231+g4d90d44fd",
+  "started_utc": "2026-12-26T22:29:11Z",
+  "tiers": [
+    {
+      "basis": "sto-3g",
+      "level": "HF/sto-3g",
+      "method": "hf",
+      "name": "scan",
+      "scf": {
+        "density_conv": 1e-07,
+        "energy_conv": 1e-08
+      },
+      "task": "reaction_path"
+    },
+    {
+      "basis": "6-31g(d,p)",
+      "functional": "b3lyp",
+      "grid": "defgrid3",
+      "level": "B3LYP/6-31g(d,p)",
+      "max_steps": 100,
+      "method": "dft",
+      "name": "saddle",
+      "scf": {
+        "density_conv": 1e-07,
+        "energy_conv": 1e-08
+      },
+      "task": "transition_state"
+    },
+    {
+      "basis": "6-31g(d,p)",
+      "functional": "b3lyp",
+      "grid": "defgrid3",
+      "level": "B3LYP/6-31g(d,p)",
+      "max_steps": 25,
+      "method": "dft",
+      "name": "downhill",
+      "scf": {
+        "density_conv": 1e-07,
+        "energy_conv": 1e-08
+      },
+      "task": "reaction_path"
+    }
+  ]
+}

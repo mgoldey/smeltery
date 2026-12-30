@@ -7,9 +7,13 @@
   refused with 403. No Origin (curl, scripts) and same-origin requests pass.
 - Token: when one is configured (required for a non-loopback bind), every request except `/healthz` and `/livez`
   needs `Authorization: Bearer <token>` or the cookie that visiting `/?token=<token>` sets. Compared in constant time.
-- Read-only: with `read_only`, an unsafe method that got past the checks above is refused with 403, whatever the
-  route. There is no safelist: a POST that only computes (an edit preview, a structure lookup) is refused too, so
-  a public demo cannot write, and cannot be made to fetch or compute on a visitor's say-so.
+- Read-only: with `read_only`, an unsafe method that got past the checks above is refused with 403 unless it is
+  one of `READ_ONLY_WRITES`: a comment, marking comments read, and a proposal. Everything else is refused,
+  including a POST that only computes (an edit preview, a structure lookup), so a public demo cannot be made to
+  fetch or compute on a visitor's say-so and cannot change a run, a config or a record. The three it allows are
+  the ones that only say something about a run: a reader of a shared demo can discuss what they are looking at
+  and suggest a candidate, which is what makes reading it worth anything, and none of them starts work. A route
+  not on the list is refused, so a write added later is refused until somebody decides otherwise.
 
 `SecurityConfig` is plain data passed to `build_app`, so tests and other composition roots configure it the same way.
 """
@@ -18,6 +22,7 @@ from __future__ import annotations
 
 import hmac
 import ipaddress
+import re
 from collections.abc import Awaitable, Callable, MutableMapping
 from dataclasses import dataclass
 from typing import Any
@@ -35,6 +40,26 @@ LOOPBACK_NAMES = frozenset({"localhost", "127.0.0.1", "::1"})
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 #: Paths a probe may hit without the token: they answer a constant and reveal nothing.
 OPEN_PATHS = frozenset({"/healthz", "/livez"})
+#: The writes a read-only Bench accepts: POST only, matched whole against the request path.
+#:
+#: Each one only records what a reader said about a run. None of them touches the task queue, the pipeline
+#: store, the record or the stage store, and `tests/bench/test_read_only.py` holds every other write route to
+#: the refusal by walking the OpenAPI schema, so this list cannot quietly fall behind the routes.
+#:
+#: The read state is keyed by reader as well as by run (`adapters/comment_store`), so one reader marking a run
+#: read does not touch another's unread count.
+READ_ONLY_WRITES = (
+    re.compile(r"^/api/runs/[^/]+/comments$"),
+    re.compile(r"^/api/runs/[^/]+/comments/read$"),
+    re.compile(r"^/api/runs/[^/]+/proposals$"),
+)
+
+
+def read_only_allows(method: str, path: str) -> bool:
+    """Whether a read-only Bench lets this request through: a POST to one of `READ_ONLY_WRITES`."""
+    return method == "POST" and any(r.match(path) for r in READ_ONLY_WRITES)
+
+
 COOKIE = "smeltery_bench_token"
 TOKEN_ENV = "SMELTERY_BENCH_TOKEN"
 
@@ -97,7 +122,12 @@ class SecurityMiddleware:
             return
         conn, method = HTTPConnection(scope), scope.get("method", "GET")
         response = self.check(conn, method)
-        if response is None and self.config.read_only and method in UNSAFE_METHODS:
+        if (
+            response is None
+            and self.config.read_only
+            and method in UNSAFE_METHODS
+            and not read_only_allows(method, conn.url.path)
+        ):
             response = _problem(403, f"this Bench is read-only: {method} {conn.url.path} is refused")
         if response is None:
             await self.app(scope, receive, send)

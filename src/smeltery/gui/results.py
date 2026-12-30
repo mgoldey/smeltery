@@ -32,6 +32,7 @@ from smeltery.run_view import (
     receptor_pdb,
     resolved,
     resolved_matrix,
+    spectra,
 )
 
 __all__ = [
@@ -59,4 +60,5 @@ __all__ = [
     "receptor_pdb",
     "resolved",
     "resolved_matrix",
+    "spectra",
 ]

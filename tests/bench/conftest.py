@@ -50,9 +50,9 @@ def run_id_of(client, i: int = 0) -> str:
 
 @pytest.fixture
 def client_for(tmp_path):
-    """client_for(run_dir=None, queue=None, studies=(), identity="mg") -> (TestClient, ports dict)."""
+    """client_for(run_dir=None, queue=None, studies=(), identity="mg", comment_store=None) -> (client, ports)."""
 
-    def make(run_dir=None, queue=None, studies=(), identity="mg"):
+    def make(run_dir=None, queue=None, studies=(), identity="mg", comment_store=None):
         root = Path(run_dir) if run_dir is not None else tmp_path / "empty"
         root.mkdir(parents=True, exist_ok=True)
         ports = dict(
@@ -62,6 +62,11 @@ def client_for(tmp_path):
             clock=FixedClock(),
             settings=Settings(root=tmp_path / "bench-root", studies=tuple(studies), web_dir=tmp_path / "no-web"),
         )
-        return TestClient(create_app(**ports)), ports
+        if comment_store is not None:  # two clients over one store: a second reader of the same comments
+            ports["comment_store"] = comment_store
+        app = create_app(**ports)
+        # the store the app actually built, so a second client can be given the same one
+        ports["comment_store"] = app.state.comment_store
+        return TestClient(app), ports
 
     return make

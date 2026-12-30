@@ -1,0 +1,18 @@
+{
+  "funnel": {
+    "candidates_in": 13,
+    "candidates_out": 13,
+    "kind": "pair",
+    "stage": "poses"
+  },
+  "log": [
+    {
+      "candidates_in": 13,
+      "candidates_out": 13,
+      "kind": "pair",
+      "seconds": 9.31148991198279,
+      "stage": "poses",
+      "summary": "paired poses: 4 per candidate, 13 candidates"
+    }
+  ]
+}

@@ -386,6 +386,8 @@ def metrics(results: dict) -> list[dict]:
     non-finite value (a one-pose analogue's sem is NaN) is written as such: computed and undefined, not missing. Values
     are JSON (`attestation_schema.spell_value`): NaN is the string "NaN"."""
     out: list[dict] = []
+    for m in results.get("metrics") or []:  # a workflow (smeltery.workflows) names its own final numbers
+        out.append(_metric(m["name"], m["value"], m["direction"], m["unit"], m["labels"]))
     for row in results.get("funnel") or []:
         stage = {"stage": str(row.get("stage"))}
         for key, name in (("candidates_in", "candidates_in"), ("candidates_out", "survivors")):
@@ -508,8 +510,20 @@ def data(legacy: dict, legacy_name: str, legacy_sha256: str) -> list[dict]:
         field = tier.get("field")
         if isinstance(field, dict):
             add(field.get("input"), field.get("input_sha256"), "input")
+    # The run this run's pipeline was forked from is an input to it, so it belongs here rather than only in `ext`:
+    # a reader walking `data[]` for what a run consumed should find the parent without knowing about lineage. The
+    # name is derived from the digest, since the parent's own file name is not recorded and the entry is identified
+    # by its sha256 anyway.
+    parent = ((results.get("lineage") or {}).get("parent_run")) or {}
+    if isinstance(digest := parent.get("input_digest"), str) and digest:
+        add(f"run-{digest[:12]}.json", parent.get("record_sha256"), "input")
     add(legacy_name, legacy_sha256, "output")
     return out
+
+
+def _partial(results: dict) -> bool:
+    """Whether these are one candidate's partial results. A workflow (`results.workflow`) has no cut and is whole."""
+    return "funnel" not in results or ("cut" not in results and "workflow" not in results)
 
 
 def core_fields(
@@ -549,7 +563,7 @@ def core_fields(
     own `ext` namespaces (`JobSpec.ext`, e.g. `smeltery.al`), merged beside `ext.smeltery`, which is never rewritten.
     """
     results = legacy.get("results") or {}
-    if "cut" not in results or "funnel" not in results:
+    if _partial(results):
         raise ValueError("a partial record (--only-candidate) is not a finished run: combine the partials first")
     input_digest = legacy.get("input_digest")
     if not isinstance(input_digest, str) or len(input_digest) < 12:
@@ -566,6 +580,8 @@ def core_fields(
     ext["inputs"] = legacy.get("inputs") or {}  # derived from the config by the plan: smeltery's, not the config
     if "reuse" in results:  # stage reuse (smeltery.reuse): which stages were reused, from which run; no core slot
         ext["reuse"] = results["reuse"]
+    if "lineage" in results:  # where this run came from (smeltery.lineage): the pipeline, and the run it was forked
+        ext["lineage"] = results["lineage"]  # from, with the time it was forked; no core slot for either
     generated = next((r for r in results.get("funnel") or [] if r.get("kind") == "generate"), None)
     if (
         generated is not None
@@ -635,7 +651,7 @@ def _write_steps(run_dir: Path, results: dict) -> None:
         body = {"funnel": row, "log": [r for r in log if r.get("stage") == row.get("stage")]}
         if row.get("stage") in reuse:  # only a run with a stage store: digests, and reused_from when reused
             body["reuse"] = reuse[row.get("stage")]
-        (d / STEP_FILE).write_text(json.dumps(body, indent=2, sort_keys=True) + "\n")
+        (d / STEP_FILE).write_text(json.dumps(body, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def producer(name: str = "smeltery") -> dict:
@@ -682,7 +698,7 @@ def write_core(
     if target.exists() and not overwrite:
         raise FileExistsError(f"{target} exists; pass overwrite (--force) to replace it")
     results = legacy.get("results") or {}
-    if "cut" not in results or "funnel" not in results:  # before touching anything
+    if _partial(results):  # before touching anything
         raise ValueError("a partial record (--only-candidate) is not a finished run: combine the partials first")
     target.unlink(missing_ok=True)  # the manifest is refused while a record exists
     shutil.rmtree(run_dir / _layout.STEPS_DIR, ignore_errors=True)  # steps/ is this module's alone in OUT

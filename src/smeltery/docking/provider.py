@@ -6,7 +6,7 @@ import numpy as np
 
 from ..model import Pose
 from .base import DEFAULT_EXHAUSTIVENESS, Box, DockResult
-from .united_atom import check_full_pose, check_heavy_atom_count, restore_hydrogens
+from .united_atom import check_full_pose, check_heavy_atom_count, restore_hydrogens, template_order
 from .vina_dock import dock_ligand
 
 
@@ -28,6 +28,9 @@ class VinaProvider:
     """
 
     name = "vina"
+    #: Vina searches; Meeko prepares both ligand and receptor, and `vina_dock` notes that its receptor preparation
+    #: is version-sensitive, so both builds belong in the block's identity.
+    engines = ("vina", "meeko")
     license_id = "MIT OR Apache-2.0"  # this code: smeltery's own (pyproject.toml)
     # Engines (fetched 2026-10-10): AutoDock Vina is Apache-2.0 (https://github.com/ccsb-scripps/AutoDock-Vina);
     # Meeko is LGPL-2.1 per its repository page (https://github.com/forlilab/Meeko). Whether that is SPDX
@@ -45,6 +48,9 @@ class VinaProvider:
         self.cpu = cpu
 
     def settings(self) -> dict:
+        """The knobs of the search. WHICH BUILD ran is not here and must not be: a version string in the settings
+        would move the run record's `input_digest` on every upgrade. The builds are declared through `engines` and
+        read by `smeltery.engines.identity`, which the cache key and the run record carry."""
         return {
             "engine": "vina",
             "scoring": "vina",
@@ -95,6 +101,14 @@ class VinaProvider:
                 [c for _, c in heavy],
                 rdkit_index_of_heavy=mapping,
             )
+            # Back into the CALLER's atom order. `restore_hydrogens` built on `smiles`, and when
+            # that is meeko's rewrite of the ligand it carries meeko's atom order, which is not
+            # the order of the `mol` handed to `dock` -- see `template_order`. Every consumer of a
+            # pose indexes it by the caller's order, so the permutation belongs here, before the
+            # pose leaves the provider, rather than being discovered by a gate downstream.
+            order = template_order(Chem.AddHs(Chem.MolFromSmiles(smiles)), mol)
+            syms = [syms[i] for i in order]
+            coords = [coords[i] for i in order]
             check_full_pose(mol, syms)
             poses.append(Pose(tuple(syms), np.asarray(coords, dtype=float)))
             scores.append(p.vina_score)

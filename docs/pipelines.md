@@ -28,9 +28,27 @@ smeltery new cam --from azo-dyes --set excited_states.preset=tda-camb3lyp-svp
 Every edit is made in the text, so nothing else in the file moves, and the result is checked as `smeltery run`
 checks it before it is written. If it would not run, nothing is written and the reason is printed.
 
-Because every molecule goes through the stage store (`--stage-cache`, `SMELTERY_STAGE_CACHE`), a changed pipeline
-recomputes only what the change touches: a new target or cut reuses every band and takes seconds; a new method
-reuses every optimized geometry and recomputes only the excited states.
+## Run it: keep what it computes
+
+```bash
+smeltery run my-dyes/pipeline.toml --out my-dyes/run --stage-cache .cache/stages
+```
+
+Pass `--stage-cache DIR` (or set `SMELTERY_STAGE_CACHE`) on every dye run you start from a terminal. Each dye is stored
+as soon as it is computed, so a run that is interrupted, or fails on one dye, keeps the finished ones and continues
+from there when you repeat the command. **Without it nothing is kept until the whole run finishes**, and an interrupted
+run starts again from the first dye. Runs launched from Bench always have a store.
+
+With a store, a changed pipeline recomputes only what the change touches: a new target or cut reuses every band and
+takes seconds; a new method reuses every optimized geometry and recomputes only the excited states.
+
+A copy of `azo-dyes` computes 35 dyes, not eight: the 27 reference dyes of its `[calibration]` step go through the same
+geometry optimization and spectrum as the candidates. Expect 14 to 26 hours. That is an estimate, not a measured run:
+35 times the median times in `campaigns/azo_calib/data/calib2.jsonl` (20 min per optimization, over the seven dyes with
+a recorded time, and 4 min per spectrum) for the low end, and 35 times 45 min per dye for the high end. One solve needs
+up to about 9 GB; if ferric refuses its default budget and the machine has the memory, set `FERRIC_MEM_BUDGET_GB`. The
+finished run that ships with the example was made with ferric 0.1.0rc14; the example has not been recomputed in full on
+a later ferric. To see results without computing anything, open that run: `smeltery bench --demo --open`.
 
 ## Calibrate it against the lab
 

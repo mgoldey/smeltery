@@ -17,12 +17,24 @@ def _add_comment_columns(con) -> None:
         add_column(con, "comments", col, "TEXT")
 
 
-#: Schema steps; append only (see `_sqlite.migrate`). Version 2 adds the columns an older database lacks.
+#: Schema steps; append only (see `_sqlite.migrate`). Version 2 adds the columns an older database lacks, and
+#: version 3 the read marks.
 _STEPS = (
     """CREATE TABLE IF NOT EXISTS comments (
         id TEXT PRIMARY KEY, anchor_type TEXT, anchor_id TEXT, author TEXT,
         body TEXT, created_at TEXT, parent_id TEXT)""",
     _add_comment_columns,
+    # How far a reader has read one run's comments: the id of the last comment they saw, not its time. `created_at`
+    # has one-second resolution, so two comments written in the same second share one, and a mark stored as a time
+    # would read both when the reader had seen one. An id names exactly one comment, and `for_run`'s order decides
+    # what came before it.
+    #
+    # Keyed by reader as well as run, though a Bench serves one person: the identity is already there (the same one
+    # a comment's author comes from), so keying on it costs nothing now and leaves a second reader on the same
+    # store nothing to migrate. A run with no row has been read by nobody, which is not the same as having no
+    # comments.
+    """CREATE TABLE IF NOT EXISTS comment_reads (
+        run TEXT, reader TEXT, read_through TEXT, PRIMARY KEY (run, reader))""",
 )
 SCHEMA_VERSION = len(_STEPS)
 
@@ -85,8 +97,34 @@ class SqliteCommentStore:
 
     def for_run(self, run):
         with self._conn() as con:
-            rows = con.execute(f"SELECT {_COLUMNS} FROM comments WHERE run=? ORDER BY created_at", (run,)).fetchall()
+            # `created_at, rowid`: a total order, not just a sorted one. created_at has one-second resolution, so
+            # two comments in the same second tie on it, and the read mark asks which came before which.
+            rows = con.execute(
+                f"SELECT {_COLUMNS} FROM comments WHERE run=? ORDER BY created_at, rowid", (run,)
+            ).fetchall()
         return [_comment(r) for r in rows]
+
+    def mark_read(self, run: str, reader: str, read_through: str) -> None:
+        """Record that `reader` has read `run`'s comments up to and including comment `read_through`.
+
+        Stored as given. Whether this is forward of the mark already there is a question about `for_run`'s order,
+        which the caller holds and this store does not, so the caller decides and this writes what it decides.
+        """
+        with self._conn() as con:
+            con.execute(
+                """INSERT INTO comment_reads (run, reader, read_through) VALUES (?,?,?)
+                   ON CONFLICT(run, reader) DO UPDATE SET read_through=excluded.read_through""",
+                (run, reader, read_through),
+            )
+            con.commit()
+
+    def read_through(self, run: str, reader: str) -> str | None:
+        """The id of the comment this reader has read `run` through, or None where they have read none of it."""
+        with self._conn() as con:
+            row = con.execute(
+                "SELECT read_through FROM comment_reads WHERE run=? AND reader=?", (run, reader)
+            ).fetchone()
+        return None if row is None else str(row[0])
 
     def list(self, anchor_type=None, anchor_id=None):
         q = f"SELECT {_COLUMNS} FROM comments"

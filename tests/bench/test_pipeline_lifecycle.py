@@ -12,6 +12,8 @@ from smeltery.bench.api import pipelines as api
 from smeltery.bench.use_cases import bundle_import
 from smeltery.tasks import Task
 
+from .fakes import FakeTaskQueue
+
 PDB = "ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N\n"
 BLANK = {"campaign": "c", "parent": "a", "candidates": {"a": "CCO", "b": "CCN"}}
 
@@ -310,3 +312,89 @@ def test_two_absolute_inputs_sharing_a_basename_keep_their_own_content(client_fo
     assert (folder / got["structure"]["spec"]).read_text() == PDB
     assert (folder / got["pocket"]["file"]).read_text() == PDB + "TER\n"
     assert got["structure"]["spec"] != got["pocket"]["file"]
+
+
+def test_a_rebuilt_pipelines_launch_tells_the_run_it_was_rebuilt():
+    """The mark has to reach the run, not stop at the pipeline.
+
+    `/api/compare/config` compares two *runs*, so a rebuilt pipeline's mark is useless unless the run it launches
+    carries it. The launch turns the pipeline's parent into command-line flags, and this is the flag.
+    """
+    from smeltery.bench.adapters.pipeline_store import PipelineFile
+    from smeltery.bench.use_cases.launch_run import _lineage_flags
+
+    f = PipelineFile(
+        "p",
+        "x = 1\n",
+        "a" * 64,
+        Path("/tmp/p"),
+        "deadbeef",
+        {
+            "input_digest": "d" * 12,
+            "record_sha256": "e" * 64,
+            "forked_at": "2026-01-01T00:00:00",
+            "rebuilt_from_record": "rebuilt from the run's record, which does not carry its comments",
+        },
+    )
+    flags = _lineage_flags(f)
+    assert "--rebuilt-from-record" in flags
+    assert flags[flags.index("--rebuilt-from-record") + 1].startswith("rebuilt from the run's record")
+    # An ordinary fork passes no such flag, so an ordinary run's record says nothing about a rebuild.
+    plain = dict(f.parent_run or {})
+    plain.pop("rebuilt_from_record")
+    assert "--rebuilt-from-record" not in _lineage_flags(
+        PipelineFile("p", "x = 1\n", "a" * 64, Path("/tmp/p"), "deadbeef", plain)
+    )
+
+
+def test_a_workflow_config_is_checked_as_a_workflow_and_not_as_a_screen(client_for):
+    """Run used to refuse a benchmark with four errors about a screen it was never asked to build.
+
+    A benchmark, a refinement ladder and a reaction path answer a question about a method: they rank no
+    candidates, so they have no pocket, no field and no cut, and `Pipeline.check()` reports the absence of each
+    as an error. The CLI has always dispatched on the config (`cli._run_workflow`), so the runner behind the
+    button could already run one; only the check in front of it could not read one.
+    """
+    c, _ = client_for()
+    made = c.post("/api/pipelines", json={"name": "my-benchmark", "from_prebuilt": "alkane-benchmark"})
+    assert made.status_code == 201, made.text
+    assert made.json()["issues"] == []  # not four errors about a pocket, a field and a cut
+
+    got = c.post("/api/pipelines/my-benchmark/launch", json={})
+    assert got.status_code == 201, got.text
+    cmd = got.json()["command"]
+    assert cmd[1] == "run"  # the same entry point the CLI dispatches on; no second runner
+    assert "--temporal" not in cmd
+
+
+def test_a_broken_workflow_config_is_refused_with_its_own_validators_words(client_for):
+    """The workflow's own validator is what has something to say about it, so Run says what it said."""
+    c, _ = client_for()
+    assert c.post("/api/pipelines", json={"name": "broken", "from_prebuilt": "alkane-benchmark"}).status_code == 201
+    doc = c.get("/api/pipelines/broken").json()
+    bad = doc["toml"].replace("levels = [", "levels = []  # [")
+    put = c.put("/api/pipelines/broken", json={"toml": bad, "base_sha256": doc["sha256"]})
+    assert put.status_code == 200, put.text
+    issues = put.json()["issues"]
+    assert len(issues) == 1 and issues[0]["level"] == "error", issues
+    assert "levels" in issues[0]["message"], issues
+    got = c.post("/api/pipelines/broken/launch", json={})
+    assert got.status_code == 409, got.text
+    assert "levels" in got.json()["reason"]
+
+
+def test_a_workflow_is_refused_on_a_durable_queue_before_it_is_launched(client_for):
+    """`smeltery run` refuses --temporal on a workflow, so launching one under that queue would die a second
+    later on a flag the user never chose. The reason is said here instead, where it is the truth."""
+
+    class Durable(FakeTaskQueue):
+        def run_flags(self):
+            return ("--temporal", "--temporal-host", "localhost:7233")
+
+    c, _ = client_for(queue=Durable())
+    assert (
+        c.post("/api/pipelines", json={"name": "my-benchmark", "from_prebuilt": "alkane-benchmark"}).status_code == 201
+    )
+    got = c.post("/api/pipelines/my-benchmark/launch", json={})
+    assert got.status_code == 409, got.text
+    assert "runs whole" in got.json()["reason"]

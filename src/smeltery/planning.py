@@ -20,7 +20,7 @@ from typing import cast
 import numpy as np
 from rdkit import Chem
 
-from .config import ConfigError, StageError, gate_keys
+from .config import ConfigError, StageError, _without_pin, gate_keys
 from .cost import available_memory_gb
 from .decisions import DecisionSet
 from .funnel import DEFAULT_MIN_PAIRS, cut, paired_delta, tier_floor, unpaired_delta
@@ -56,6 +56,7 @@ from .pocket_relax import (
     relax_candidate_poses_xtb,
 )
 from .record import RunRecord, input_digest
+from .reuse import block_identities
 from .run_view import QUANTITY
 from .tiers import (
     FieldDftInteraction,
@@ -87,6 +88,10 @@ class Plan:
     stage_log: list = dataclasses.field(default_factory=list)  # one dict per stage: its name and a summary line
     receptor_pdb: Path | None = None  # a receptor .pdb in the poses' frame, when one exists
     decisions_in: dict | None = None  # {"file", "sha256", "excluded"} when [decisions] was given
+    #: Which kind of error the floor bounds (`smeltery.floor`), when the config states it. None is undeclared,
+    #: which is what every floor is today: the ab initio tiers have measured none, so every cut runs on an
+    #: explicit number whose kind only its author knows. Undeclared is reported as undeclared, never assumed.
+    floor_applies_to: str | None = None
     generation_in: dict | None = None  # {"file", "sha256", "block"} when [generation] was given
     gate_results: dict = dataclasses.field(default_factory=dict)  # results["gates"]: per-pose gate results that ran
     stage_seconds: dict = dataclasses.field(default_factory=dict)  # this plan's wall time per stage (`_stage`)
@@ -103,8 +108,16 @@ class Plan:
             "gates": {k: bool(gates.get(k, False)) for k in sorted(gate_keys())},
             **self.extra_inputs,
         }
+        if self.floor_applies_to:  # only when stated, so configs from before this knob keep their digests
+            inputs["floor"]["applies_to"] = self.floor_applies_to
         if "max_strain_kcal" in gates:  # only when set, so configs from before this knob keep their digests
             inputs["gates"]["max_strain_kcal"] = float(gates["max_strain_kcal"])
+        # Only when the order actually differs from the registered one, so a config that spells the default out
+        # keeps its digest while a reordered run gets an identity of its own. It is an input, not a preference:
+        # a pose PoseBusters would reject is strained when the force field runs first and is not when it does
+        # not, so two runs of one config in two orders are not the same measurement.
+        if (resolved := gate_order(self.cfg)) != default_gate_order():
+            inputs["gates"]["order"] = list(resolved)
         if "field_clash" in self.cfg:  # only when set, so configs from before this gate keep their digests
             fc = self.cfg["field_clash"]
             inputs["field_clash"] = {
@@ -522,21 +535,53 @@ def cfg_poses_relax(cfg: dict) -> bool:
     return bool(cfg.get("poses", {}).get("relax_unmapped", False))
 
 
+def default_gate_order() -> tuple[str, ...]:
+    """The gate switches of `[gates]` in the order the method registry puts their stages in.
+
+    Derived, not written out, so a gate registered later takes its place here without this file changing.
+    """
+    from .methods import execution_order, registry
+
+    reg = registry()
+    by_key = {s.key: s.gate_key for s in reg.values() if s.gate_key is not None}
+    return tuple(by_key[k] for k in execution_order() if k in by_key)
+
+
+def gate_order(cfg: dict) -> tuple[str, ...]:
+    """The order this config runs its gates in: what `[gates] order` lists, then every other gate.
+
+    A config that lists only some of its gates is not an error. The listed ones run in the order given and the
+    rest keep their registered places after them, so switching a gate on does not silently reorder the run or
+    force the list to be rewritten.
+    """
+    default = default_gate_order()
+    given = cfg.get("gates", {}).get("order")
+    if not given:
+        return default
+    listed = [str(k) for k in given]
+    return tuple(listed + [k for k in default if k not in listed])
+
+
 def _run_gates(
     plan_cfg: dict, cands: list[Candidate], field, pocket_path: Path | None, log: list, results: dict
 ) -> list:
-    """The recorded stages between pairing and the SCFs. Returns the tiers to put in the record.
+    """The recorded stages between pairing and the SCFs, run in this config's gate order. Returns the tiers to
+    put in the record.
 
     Every gate is evaluated on every pose of every candidate and its per-pose result goes into `results`
     (`posebusters`: {candidate: PoseReport.to_dict()}, `strain_kcal`: {candidate: [kcal/mol]}) whether or not a
     gate then rejects. Rejections are collected: one StageError names every failing candidate and pose, with
-    `results` attached. Once PoseBusters has rejected, the later gates do not run: their tiers refuse poses that
-    failed it, so those gates are simply absent from `results`.
+    `results` attached. Once a gate has rejected, the later gates do not run: their tiers refuse poses that
+    failed an earlier one, so those gates are simply absent from `results`. That rule is what makes the order
+    matter rather than being a matter of taste, and why `[gates] order` is the user's to set: with PoseBusters
+    first, a pose it rejects is never strained; with the force field first, that pose's strain is measured and
+    recorded before PoseBusters is asked about it.
     """
     gates = plan_cfg.get("gates", {})
     recorded = []
     failures: list[str] = []
-    if gates.get("posebusters"):
+
+    def run_posebusters() -> None:
         receptor = str(pocket_path) if pocket_path is not None and pocket_path.suffix.lower() == ".pdb" else None
 
         def posebusters():
@@ -572,7 +617,8 @@ def _run_gates(
                 "gate",
                 posebusters_version=getattr(report, "posebusters_version", None),
             )
-    if gates.get("forcefield") and not failures:  # the tier itself refuses poses that failed PoseBusters
+
+    def run_forcefield() -> None:
         ff = ForceField()
         _stage("forcefield", lambda: ff.run(cands, {}))
         strain = {
@@ -605,11 +651,8 @@ def _run_gates(
                 strain=strain,
             )
         recorded.append(ff)
-    if failures:
-        err = StageError("\n".join(failures), stage="gates")
-        err.gates = results
-        raise err
-    if gates.get("xtb"):
+
+    def run_xtb() -> None:
         xtb = Gfn2()
         _stage("xtb", lambda: xtb.run(cands, {"field": field}))
         _log(
@@ -622,6 +665,17 @@ def _run_gates(
             E_gfn2={c.name: [float(x) for x in c.per_pose["E_gfn2"]] for c in cands},
         )
         recorded.append(xtb)
+
+    runners = {"posebusters": run_posebusters, "forcefield": run_forcefield, "xtb": run_xtb}
+    for key in gate_order(plan_cfg):
+        if failures:
+            break  # a rejected pose is not strained, measured or reported on by whatever came after
+        if gates.get(key):
+            runners[key]()
+    if failures:
+        err = StageError("\n".join(failures), stage="gates")
+        err.gates = results
+        raise err
     return recorded
 
 
@@ -643,7 +697,14 @@ def _prepare_structure(cfg: dict, out_dir: Path | None, fetch, log: list, extra:
     result = _stage(
         "structure",
         lambda: guarded(
-            lambda: obtain_structure(s["spec"], s.get("provider", "pdb"), base, s.get("allow_network", False), fetch)
+            lambda: obtain_structure(
+                s["spec"],
+                s.get("provider", "pdb"),
+                base,
+                s.get("allow_network", False),
+                fetch,
+                out_dir,  # so a fetch is kept beside the run, and a re-run from that directory needs no network
+            )
         ),
     )
     prepared = _stage("structure", lambda: guarded(lambda: prepare_target_from_structure(s, result, size, out_dir)))
@@ -660,7 +721,8 @@ def _hook_inputs(cfg: dict, extra: dict) -> None:
     for spec in registry().values():
         if spec.hook is None or spec.section is None or not active(spec, cfg):
             continue
-        section = json.loads(json.dumps(cfg.get(spec.section, {}), sort_keys=True, default=str))
+        raw = _without_pin(cfg.get(spec.section, {}))  # the engine pin is not a knob: it must not move the digest
+        section = json.loads(json.dumps(raw, sort_keys=True, default=str))
         for k in spec.file_knobs:
             v = section.get(k)
             if isinstance(v, str) and _resolve(cfg, v).is_file():
@@ -740,7 +802,7 @@ def build_plan(cfg: dict, out_dir: Path | None = None, fetch=None) -> Plan:
         poses = cast(CandidatePoses, placers[0].hook).candidate_poses(cfg, cands, parent, ctx)
         _stage(placers[0].key, lambda: poses.run(cands, {"parent": parent}))
     else:
-        poses = PairedPoses(parent_poses_given=docked, **cfg.get("poses", {}))
+        poses = PairedPoses(parent_poses_given=docked, **_without_pin(cfg.get("poses", {})))
         _stage("poses", lambda: poses.run(cands, {"parent": parent}))
     counts = {len(c.poses) for c in cands}
     if len(counts) != 1 or counts == {0}:
@@ -780,6 +842,10 @@ def build_plan(cfg: dict, out_dir: Path | None = None, fetch=None) -> Plan:
         floor, source = float(cfg["cut"]["floor"]), "config [cut] floor (explicit; the tier's own is unmeasured)"
     receptor = pocket_path if pocket_path is not None and pocket_path.suffix.lower() == ".pdb" else None
     plan = Plan(cfg, cands, parent, field, poses, tier, floor, source, before, after, extra, log)
+    # The config may say which kind of error its explicit floor bounds. A tier's own floor carries no kind, so one
+    # that came from a tier stays undeclared rather than borrowing the config's answer.
+    if "floor" in cfg["cut"] and cfg["cut"].get("floor_applies_to"):
+        plan = dataclasses.replace(plan, floor_applies_to=str(cfg["cut"]["floor_applies_to"]))
     plan.receptor_pdb, plan.decisions_in = receptor, decisions_in
     plan.generation_in = generation_in
     plan.gate_results = gate_results
@@ -795,17 +861,23 @@ def measurement_tier(cfg: dict) -> FieldInteraction | FieldDftInteraction:
     if hooks:  # validate_config allows at most one measurement section
         return cast(Measure, hooks[0].hook).tier(cfg)
     if "field_dft_interaction" in cfg:
-        return FieldDftInteraction(**cfg["field_dft_interaction"])
-    return FieldInteraction(**cfg.get("field_interaction", {}))
+        return FieldDftInteraction(**_without_pin(cfg["field_dft_interaction"]))
+    return FieldInteraction(**_without_pin(cfg.get("field_interaction", {})))
 
 
 def funnel_counts(plan: Plan, res=None) -> list[dict]:
-    """Per stage: kind and how many candidates went in and came out. Gates cannot thin the list silently
-    (a rejection is a stage error), so for them out == in; only the ranked cut removes candidates.
+    """Per stage: kind, how many candidates went in and came out, and the wall time it took. Gates cannot thin
+    the list silently (a rejection is a stage error), so for them out == in; only the ranked cut removes
+    candidates.
 
     The cut counts ANALOGUES: the parent is the paired reference, not a candidate for survival. With `res`
     (the CutResult) the last two rows are the measurement and the cut; `candidates_out` is None for an
     unranked cut, because no survivor set exists.
+
+    Every row carries `seconds`, the wall time of that stage's `_stage` call(s), so that a screen reading this
+    funnel need not go to the stage log or to one candidate's lineage for the time. It is None when the stage was
+    never timed, which is not the same fact as "took 0 s": a measurement served from the stage store ran nothing,
+    and a `generate` row's molecules were produced by an earlier run this one only reads a file from.
     """
     n = len(plan.candidates)
     rows = []
@@ -817,6 +889,7 @@ def funnel_counts(plan: Plan, res=None) -> list[dict]:
                 "kind": "generate",
                 "candidates_in": block["n_raw"],
                 "candidates_out": block["n_returned"],
+                "seconds": None,  # generation ran in an earlier run; this one reads its file and never timed it
                 **{
                     k: block[k]
                     for k in ("generator", "rejected_by_reason", "rejected_total", "rejected_listed", "rejected")
@@ -824,9 +897,19 @@ def funnel_counts(plan: Plan, res=None) -> list[dict]:
             }
         )
     for e in plan.stage_log:
-        rows.append({k: e[k] for k in ("stage", "kind", "candidates_in", "candidates_out")})
+        rows.append({k: e.get(k) for k in ("stage", "kind", "candidates_in", "candidates_out", "seconds")})
         if e["stage"] == "pocket":  # parity runs right after the pocket, before the recorded gates
-            rows.append({"stage": "parity", "kind": "gate", "candidates_in": n, "candidates_out": n})
+            rows.append(
+                {
+                    "stage": "parity",
+                    "kind": "gate",
+                    "candidates_in": n,
+                    "candidates_out": n,
+                    # parity is timed by its own `_stage` call and writes no stage-log entry, so its seconds are
+                    # read from the plan rather than copied from the entry above.
+                    "seconds": plan.stage_seconds.get("parity"),
+                }
+            )
     if res is not None:
         rows.append(
             {
@@ -844,6 +927,7 @@ def funnel_counts(plan: Plan, res=None) -> list[dict]:
                 "candidates_in": n - 1,
                 "candidates_out": None if res.unranked_at_boundary else len(res.survivors or []),
                 "unranked": bool(res.unranked_at_boundary),
+                "seconds": plan.stage_seconds.get("cut"),  # wall time of the cut's own `_stage` call
             }
         )
     return rows
@@ -1016,12 +1100,15 @@ def run_plan(
         paired = {c.name: paired_delta(_paired_parent(plan, c, pose_index), c, QUANTITY) for c in analogues}
         unpaired = {c.name: unpaired_delta(_paired_parent(plan, c, pose_index), c, QUANTITY) for c in analogues}
         min_pairs = plan.cfg["cut"].get("min_pairs", DEFAULT_MIN_PAIRS if pose_index else None)
-        res = cut(
-            paired,
-            keep=plan.cfg["cut"]["keep"],
-            z=plan.cfg["cut"].get("z", 2.0),
-            floor=plan.floor,
-            min_pairs=min_pairs,
+        res = _stage(  # timed like every other stage, so the funnel's `cut` row carries its seconds
+            "cut",
+            lambda: cut(
+                paired,
+                keep=plan.cfg["cut"]["keep"],
+                z=plan.cfg["cut"].get("z", 2.0),
+                floor=plan.floor,
+                min_pairs=min_pairs,
+            ),
         )
         results: dict[str, object] = {
             "paired_ddE": {
@@ -1056,7 +1143,8 @@ def run_plan(
         results["generation_in"] = {k: plan.generation_in[k] for k in ("file", "sha256")}
     if plan.structure_fetch is not None:  # a wall-clock time: in results, never in inputs (the digest)
         results["structure_fetch"] = dict(plan.structure_fetch)
-    rec = RunRecord(plan.cfg["campaign"], plan.inputs, plan.tiers, results)
+    blocks, engine_builds = block_identities([*plan.before_poses, plan.poses, *plan.after_poses, plan.tier])
+    rec = RunRecord(plan.cfg["campaign"], plan.inputs, plan.tiers, results, blocks=blocks, engines=engine_builds)
     if not partial:  # an analysis reads the whole measurement; a combine of the partials runs it
         for spec in active_hooks("analysis", plan.cfg):
             if spec.key in skip_analyses:

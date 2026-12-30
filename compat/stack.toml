@@ -1,8 +1,8 @@
 # The pinned compatible set of ferric, smeltery and attestation (roadmap 46; docs/compatibility.md#the-pinned-stack,
 # docs/superpowers/specs/2026-11-20-compat-matrix-design.md).
 #
-# TWO environments, still. Both sides agree on mcp (2.3.0: smeltery's `mcp` extra needs >=2.3, attestation pins
-# ==2.3.0) and, since attestation-schema 0.3.0 reached PyPI (2026-12-07), on attestation-schema too: smeltery's
+# TWO environments, still. Both sides agree on mcp (2.4.1: smeltery's `mcp` extra needs >=2.3, attestation pins
+# ==2.4.1) and, since attestation-schema 0.3.0 reached PyPI (2026-12-07), on attestation-schema too: smeltery's
 # `attestation` extra admits >=0.3.0,<0.4 and attestation 0.5.1 requires >=0.3.0. Nothing now forces them apart, but
 # attestation still runs in its own environment and the two share only the run directory -- the arrangement the
 # `cross-server` CI job tests and the one the stack documents (docs/stack.md). Merging them is a separate change.
@@ -17,7 +17,7 @@
 # constraints, and let CI run. docs/compatibility.md shows which other ferric versions pass.
 
 schema = 1
-updated = "2026-12-17"
+updated = "2026-12-25"
 
 [smeltery-env]
 python = ">=3.11,<3.13"
@@ -36,16 +36,16 @@ source = "pypi"
 why = "the `attestation` extra's floor: the first release on PyPI with attestation.dataset/1 and attestation.heartbeat/1"
 
 [smeltery-env.pins.mcp]
-version = "2.3.0"
+version = "2.4.1"
 source = "pypi"
 why = "the `mcp` extra's floor is >=2.3 (mcp.server.mcpserver.MCPServer)"
 
 [attestation-env]
 python = ">=3.12"
-# attestation from git at a full commit: the release commit of attestation 0.5.1 and attestation-schema 0.3.0 (tags
-# v0.5.1 and schema-v0.3.0, both on PyPI 2026-12-07). 0.5.1 is the first PyPI release whose ledger reads core records
-# and whose runs.status reads state.json and heartbeat.json, which smeltery writes. attestation-schema and mcp come from
-# that commit's own requirements (a git install builds the schema from the same checkout).
-attestation = { source = "git", url = "https://github.com/mgoldey/attestation", rev = "3a554f5060425f97a963e62c311fa0e1a9ff09dc", version = "0.5.1" }
+# attestation from git at a full commit: the main commit that moved its mcp pin to 2.4.1 (attestation #78). That is
+# after the 0.5.1 release and not itself a release: PyPI's 0.5.1 still pins mcp==2.3.0, so point this at the next
+# release's commit once there is one. attestation-schema and mcp come from this commit's own requirements (a git
+# install builds the schema, still 0.3.0, from the same checkout).
+attestation = { source = "git", url = "https://github.com/mgoldey/attestation", rev = "8c2cddfe69e8a2dccb0196c717662e47929b9392", version = "0.5.1" }
 attestation-schema = { source = "git (same checkout)", version = "0.3.0" }
-mcp = { source = "pypi", version = "2.3.0", why = "attestation pins mcp==2.3.0 at this rev, the same mcp as smeltery-env" }
+mcp = { source = "pypi", version = "2.4.1", why = "attestation pins mcp==2.4.1 at this rev, the same mcp as smeltery-env" }

@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"smeltery export-sdf: {e}", file=sys.stderr)
         return 2
     if args.dest:
-        Path(args.dest).write_text(text)
+        Path(args.dest).write_text(text, encoding="utf-8")
     else:
         sys.stdout.write(text)
     return 0

@@ -78,7 +78,7 @@ class RunProgress:
         if out is None:
             return None
         try:
-            doc = json.loads((out / PROGRESS).read_text())
+            doc = json.loads((out / PROGRESS).read_text(encoding="utf-8"))
             total = int(doc["total_scfs"])
             reused = int(doc.get("reused", 0))
             partial = out / str(doc.get("partial", PARTIAL))

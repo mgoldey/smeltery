@@ -251,6 +251,30 @@ def test_the_recorded_config_is_the_file_and_an_edit_is_flagged(tmp_path):
 # ------------------------------------------------------------------------------------------------ launch port
 
 
+def test_a_durable_run_is_launched_with_the_workspace_store_too(tmp_path):
+    """The workflow carries the store on its `RunInput` and its plan activity builds the stage bookkeeping with it,
+    so a durable run reuses what the workspace holds and records `results.reuse`. It was launched without the flag
+    while that was not true, because an argv asking for reuse a run will not do is worse than one asking for none."""
+    from smeltery.bench.use_cases.launch_run import LaunchRun
+
+    class Durable(FakeTaskQueue):
+        def run_flags(self):
+            return ["--durable"]
+
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "config.toml").write_text('campaign = "x"\n')
+
+    durable = Durable()
+    LaunchRun(durable, None, None, FakeIdentity(), FixedClock(), root=tmp_path).resume(out)
+    assert "--stage-cache" in durable.submitted[0][1]
+    assert durable.submitted[0][1][-1] == "--durable", "the queue's own flags stay last"
+
+    plain = FakeTaskQueue()
+    LaunchRun(plain, None, None, FakeIdentity(), FixedClock(), root=tmp_path).resume(out)
+    assert "--stage-cache" in plain.submitted[0][1], "a plain run still reuses what the workspace holds"
+
+
 def test_only_a_durable_queue_launches_with_its_own_run_flags(tmp_path):
     """`LaunchRun` asks the queue (`DurableRuns.run_flags`), not which adapter class it is."""
     from smeltery.bench.use_cases.launch_run import LaunchRun, uses_temporal
@@ -267,3 +291,26 @@ def test_only_a_durable_queue_launches_with_its_own_run_flags(tmp_path):
     LaunchRun(q, None, None, FakeIdentity(), FixedClock(), root=tmp_path).resume(out)
     assert q.submitted[0][1][-1] == "--durable"
     assert q.options == [{"memory_limit_gb": None, "timeout_s": None, "capped": True}]
+
+
+def test_the_recorded_reuse_is_the_block_unchanged_and_no_store_is_not_an_empty_one():
+    """The ladder's one question is whether a stage was computed here or served from the store, so the block is
+    served as the record holds it, its per-stage entries and its `scf` sub-block included. A run made without a
+    store gets `present` False and a reason, not a block of zeros: a screen cannot tell those apart afterwards."""
+    block = {
+        "schema": 1,
+        "enabled": True,
+        "reused": 1,
+        "reusable": 1,
+        "stages": [{"stage": "field_interaction", "reused": True, "published": "already_present"}],
+        "scf": {"reused": ["abc"], "computed": 0},
+    }
+    run = types.SimpleNamespace(record={"results": {"reuse": block}})
+    got = read_run.recorded_reuse(run)
+    assert got == {"present": True, "reuse": block, "reason": None}
+    assert got["reuse"]["stages"][0]["published"] == "already_present", "served unchanged, provenance and all"
+
+    for record in ({"results": {}}, {"results": {"reuse": None}}, {}):
+        none = read_run.recorded_reuse(types.SimpleNamespace(record=record))
+        assert none["present"] is False and none["reuse"] is None
+        assert "without a stage store" in none["reason"]

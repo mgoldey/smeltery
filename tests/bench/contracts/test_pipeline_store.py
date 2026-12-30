@@ -162,3 +162,65 @@ def test_rename_and_clone_errors(store):
         with pytest.raises(ValueError):
             op("a", "../x")
     assert sorted(store.list()) == ["a", "b"]
+
+
+# ---- identity that outlives the name -----------------------------------------------------------------------
+
+
+def test_a_pipeline_has_an_id_that_survives_a_rename(store):
+    """A run record must not have to name a folder the user may rename, so a pipeline carries an id instead. A
+    rename moves the folder, and the id moves with it, which is the whole point of keeping it in the folder."""
+    made = store.create("cdk2", 'campaign = "x"\n', {})
+    assert made.pipeline_id and store.get("cdk2").pipeline_id == made.pipeline_id
+
+    renamed = store.rename("cdk2", "cdk2-v2")
+    assert renamed.pipeline_id == made.pipeline_id
+    assert store.get("cdk2-v2").pipeline_id == made.pipeline_id
+
+    edited = store.put("cdk2-v2", "a = 2\n", renamed.sha256)
+    assert edited.pipeline_id == made.pipeline_id, "editing the config does not make it another pipeline"
+
+
+def test_a_clone_is_another_pipeline_and_gets_its_own_id(store):
+    """Two pipelines are two things however alike they start: a run launched from the copy must not report the
+    original's id, or a diff between them would compare a pipeline with itself."""
+    a = store.create("p", 'campaign = "x"\n', {})
+    b = store.clone("p", "q")
+    assert b.pipeline_id and b.pipeline_id != a.pipeline_id
+    assert store.get("p").pipeline_id == a.pipeline_id, "the source keeps its own"
+
+
+def test_a_pipeline_from_before_ids_adopts_one_and_keeps_it(store):
+    """Every pipeline in a workspace today predates this, so reading one mints its id rather than failing or
+    returning None. The id is written down at that moment, so the next read is the same id and not a new one."""
+    made = store.create("p", 'campaign = "x"\n', {})
+    (made.folder / ".lineage.json").unlink()  # as a pipeline made before the sidecar existed
+
+    first = store.get("p").pipeline_id
+    assert first
+    assert store.get("p").pipeline_id == first, "adopted once, not re-minted on every read"
+
+
+def test_the_run_a_pipeline_was_built_from_is_recorded_and_travels_with_it(store):
+    """`from_run` was a request parameter and was written down nowhere, so no run pointed at its parent. A pipeline
+    built from a run now records it, a rename keeps it, and a clone keeps it too: the config did come from that run.
+    """
+    parent = {"input_digest": "abc123", "record_sha256": "def456"}
+    made = store.create("p", 'campaign = "x"\n', {}, parent)
+    assert made.parent_run == parent == store.get("p").parent_run
+
+    assert store.rename("p", "p2").parent_run == parent
+    copy = store.clone("p2", "p3")
+    assert copy.parent_run == parent and copy.pipeline_id != made.pipeline_id
+
+    assert store.create("fresh", "a = 1\n", {}).parent_run is None
+
+
+def test_an_upload_cannot_overwrite_the_identity_and_it_is_not_an_input(store):
+    """The sidecar is a dotfile, which `FILENAME` rejects, so no upload can take its name; and `files()` lists the
+    pipeline's inputs, which it is not."""
+    store.create("p", 'campaign = "x"\n', {})
+    with pytest.raises(ValueError, match="plain name"):
+        store.add_file("p", ".lineage.json", b"{}")
+    store.add_file("p", "receptor.pdb", b"ATOM\n")
+    assert [f.name for f in store.files("p")] == ["receptor.pdb"]

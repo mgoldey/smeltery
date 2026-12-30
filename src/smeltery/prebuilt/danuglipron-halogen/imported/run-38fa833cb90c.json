@@ -182,6 +182,7 @@
       "receptor",
       "calcs",
       "config",
+      "lineage",
       "inputs.candidates",
       "inputs.cut",
       "inputs.floor"

@@ -519,3 +519,39 @@ def test_without_the_extra_a_run_prints_one_notice_and_still_succeeds(tmp_path, 
     assert err.count(core_record.NOT_INSTALLED) == 1
     assert not (tmp_path / "out" / "attestation").exists()
     assert core_record.main(["core", str(tmp_path / "out")]) == 2
+
+
+@needs_schema
+def test_the_core_record_carries_where_the_run_came_from(tmp_path):
+    """`results.lineage` has no slot in the core schema, so it goes to `ext.smeltery.lineage` whole, as the stage
+    reuse block does. The parent run is also an input, so a reader walking `data[]` for what the run consumed finds
+    it without knowing that lineage exists."""
+    run_dir = _copy_run(tmp_path, "benzoic-rhf")
+    path = _legacy(run_dir)
+    legacy = json.loads(path.read_text())
+    block = {
+        "template": {"id": "pipe0123", "config_sha256": "c0" * 32},
+        "parent_run": {
+            "input_digest": "deadbeefcafe0000",
+            "record_sha256": "aa" * 32,
+            "forked_at": "2026-12-25T06:00:00+00:00",
+        },
+    }
+    legacy["results"]["lineage"] = block
+    path.write_text(json.dumps(legacy))
+
+    core_record.write_core(path, overwrite=True)
+    rec = json.loads((run_dir / "attestation" / "run.json").read_bytes())
+    assert rec["ext"]["smeltery"]["lineage"] == block, "the block unchanged, the fork time with it"
+    parent = [d for d in rec["data"] if d["sha256"] == "aa" * 32]
+    assert parent == [{"name": "run-deadbeefcafe.json", "sha256": "aa" * 32, "role": "input"}]
+
+
+@needs_schema
+def test_a_run_from_no_pipeline_carries_no_lineage_in_the_core_record(tmp_path):
+    """Absent, not empty: a run launched by hand came from no pipeline, and `{}` would read as one whose pipeline
+    could not be named."""
+    run_dir = _copy_run(tmp_path, "benzoic-rhf")
+    core_record.write_core(_legacy(run_dir))
+    rec = json.loads((run_dir / "attestation" / "run.json").read_bytes())
+    assert "lineage" not in rec["ext"]["smeltery"]

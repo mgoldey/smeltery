@@ -143,6 +143,7 @@ import tomllib
 from pathlib import Path
 
 from . import config as _config
+from . import floor as floor_mod
 from .calc_log import primary_model
 from .config import (  # noqa: F401 -- the config rules live in `smeltery.config`; re-exported, the same objects
     DECISIONS_KEYS,
@@ -174,6 +175,8 @@ from .config import (  # noqa: F401 -- the config rules live in `smeltery.config
     top_keys,
     validate_config,
 )
+from .lineage import KEY as LINEAGE_KEY
+from .lineage import block as lineage_block
 from .methods import active_hooks
 from .planning import (  # noqa: F401 -- moved to `smeltery.planning`; re-exported, the same objects
     _STAGE_SECONDS,
@@ -228,6 +231,7 @@ from .run_outputs import (  # noqa: F401 -- moved to `smeltery.run_outputs`; re-
     write_pose_sdfs,
 )
 from .run_view import QUANTITY  # noqa: F401 -- re-exported: the measured quantity
+from .workflows import kind_of as workflow_kind
 
 
 def __getattr__(name: str):
@@ -261,6 +265,22 @@ def parse_ext(text: str | None) -> dict | None:
     return obj
 
 
+def _floor_kind(plan: Plan) -> str:
+    """What the floor's declared kind means for this cut, in a clause, or nothing when it is undeclared.
+
+    The cut compares a paired ddE, which is a difference, so a difference floor is the one that fits. An absolute
+    floor bounds one value and is larger by roughly sqrt(n), so quoting it here makes real differences read as
+    unresolved; `smeltery.floor` says that mistake has been made on a real result in this project. Declaring it
+    absolute is still allowed, because a deliberately conservative floor is a legitimate choice -- but the run says
+    so rather than letting the number pass as if it were the right kind.
+    """
+    if plan.floor_applies_to == floor_mod.DIFFERENCE:
+        return " (a difference floor, which is the kind this cut compares)"
+    if plan.floor_applies_to == floor_mod.ABSOLUTE:
+        return " (an ABSOLUTE floor, which bounds one value: conservative here by roughly sqrt(n))"
+    return ""
+
+
 def format_table(plan: Plan, out: dict) -> str:
     res = out["cut"]
     lines = [f"{'candidate':12} {'formula':10} {'paired ddE (kcal/mol)':>26} {'unpaired SEM':>13}"]
@@ -285,7 +305,7 @@ def format_table(plan: Plan, out: dict) -> str:
     if plan.decisions_in is not None:
         excl = ", ".join(plan.decisions_in["excluded"]) or "none"
         lines.append(f"decisions {Path(plan.decisions_in['file']).name}: rejected before the run: {excl}")
-    lines.append(f"floor {plan.floor:g} kcal/mol, from {plan.floor_source}; z={res.z:g}")
+    lines.append(f"floor {plan.floor:g} kcal/mol, from {plan.floor_source}{_floor_kind(plan)}; z={res.z:g}")
     lines.append("tie groups (no order within a group): " + " | ".join(", ".join(g) for g in res.groups))
     pairing = out.get("pairing")
     if pairing:  # failed SCFs dropped poses: n per analogue, and every drop with its reason (never silent)
@@ -418,6 +438,7 @@ VIEWERS = {
     "restore": "smeltery.backup:restore_main",
     "record": "smeltery.core_record",
     "al": "smeltery.al:al_main",
+    "cache": "smeltery.cache_cli",
     "mcp": "smeltery.mcp:main",
     "serve": "smeltery.services:serve_main",
     "worker": "smeltery.services:worker_main",
@@ -482,7 +503,7 @@ def _run_excited(cfg: dict, args, explicit_out: bool, config_info: dict | None) 
     if config_info is not None:  # a run into an explicit OUT logs its stages there, as every smeltery run does
         from .reuse import RunStages, store_for
 
-        stages = RunStages(args.out, store_for(args.stage_cache))
+        stages = RunStages(args.out, store_for(args.stage_cache), recompute=args.recompute or ())
         stages.run_id = plan.input_digest[:12]
         if stages.why_not:
             print(f"stage reuse off: {stages.why_not}")
@@ -494,6 +515,88 @@ def _run_excited(cfg: dict, args, explicit_out: bool, config_info: dict | None) 
     print(excited_run.format_table(plan, rec, res))
     print(f"\nrun record: {path}\ninput_digest {rec.input_digest}")
     return 4 if args.fail_on_unranked and res.unranked_at_boundary else 0
+
+
+def _run_workflow(cfg: dict, args, config_info: dict | None, started_at, given: dict, extra_ext) -> int:
+    """`smeltery run` on a workflow config (smeltery.workflows): a benchmark, not a screen, so it has no cut."""
+    from . import workflows
+    from .core_record import emit_core_record
+
+    if args.only_candidate is not None or args.combine or args.temporal:
+        raise ConfigError(
+            f"a [{workflows.kind_of(cfg)}] workflow runs whole: no --only-candidate, --combine or --temporal"
+        )
+    if args.plan:
+        print(workflows.describe(cfg))
+        return 0
+    stages = None
+    if config_info is not None:
+        from .reuse import RunStages, store_for
+
+        stages = RunStages(args.out, store_for(args.stage_cache), recompute=args.recompute or ())
+        if stages.why_not:
+            print(f"stage reuse off: {stages.why_not}")
+    lineage = lineage_block(
+        args.from_pipeline, args.from_run, args.forked_at, getattr(args, "rebuilt_from_record", None)
+    )
+    path, rec = workflows.run(cfg, args.out, stages=stages, config_info=config_info, lineage=lineage)
+    if stages is not None:
+        from .reuse import discard_progress
+
+        discard_progress(args.out)
+    core = emit_core_record(
+        path,
+        started_at,
+        run_id=args.run_id,
+        config=None if config_info is not None else given,
+        arm=args.arm,
+        extra_ext=extra_ext,
+    )
+    print(workflows.format_results(rec.results))
+    print(f"\nrun record: {path}\ninput_digest {rec.input_digest}")
+    if core is not None:
+        print(f"core record: {core}")
+    return 0
+
+
+def _enforce_engine_pins(cfg: dict, args) -> None:
+    """Refuse the run when an engine on this machine is not the build the pipeline declares -- `[run] require_engines`
+    for every stage, `require_engine` in a block's own section for that block, or `--require-engine` for this
+    invocation -- read from the installed binary or distribution before any work.
+
+    The declaration is only as good as what can be read about the build, so `smeltery.engines.check` reports what it
+    read rather than asserting a verdict: a build whose banner names no version is refused as unreadable, not passed
+    as matching, and a version pin is reported as what it is -- a pin one rebuild of that version satisfies."""
+    from .config import block_engine_pins, require_engines
+    from .engines import EnginePinError, enforce
+
+    pins = require_engines(cfg)
+    blocks = block_engine_pins(cfg)
+    # A block's own pin wins over the run's for the engine it names, and two blocks that pin one engine to two
+    # builds are refused here rather than at the second stage: one machine has one build installed, so the run
+    # cannot satisfy both and the hour before it fails is wasted.
+    by_engine: dict[str, list[tuple[str, str]]] = {}
+    for section, wants in sorted(blocks.items()):
+        for name, want in sorted(wants.items()):
+            by_engine.setdefault(name, []).append((section, want))
+    for name, claims in by_engine.items():
+        distinct = {want for _, want in claims}
+        if len(distinct) > 1:
+            where = ", ".join(f"[{section}] wants {want}" for section, want in claims)
+            raise ConfigError(
+                f"two blocks pin {name} to different builds, and one machine runs one build: {where}. "
+                f"Pin them to the same build, or run them as two pipelines."
+            )
+        pins[name] = claims[0][1]
+    for item in getattr(args, "require_engine", None) or []:
+        name, _, want = str(item).partition("=")
+        if not want:
+            raise ConfigError(f"--require-engine {item!r}: write it as NAME=VERSION or NAME=sha256:HEX")
+        pins[name.strip()] = want.strip()  # the flag wins over the config: it is this invocation's own word
+    try:
+        enforce(pins)
+    except EnginePinError as e:
+        raise ConfigError(f"the installed engines are not what this pipeline declares: {e}") from e
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -535,6 +638,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("restore", help="restore a backup into an empty directory (smeltery restore F --into DIR)")
     sub.add_parser("record", help="write a run's core record (smeltery record core RUN.json; attestation extra)")
     sub.add_parser("al", help="active-learning loop: propose, score, record each iteration (docs/active-learning.md)")
+    sub.add_parser("cache", help="the stage store: status | adopt | prune | drop (smeltery cache --help)")
     tw = sub.add_parser("task-worker", help="run a Temporal worker for smeltery tasks")
     # Alias of `smeltery worker --backend temporal` for the tasks queue alone. Defaults are None so that
     # settings.resolve gives flag > SMELTERY_* env var > default (docs/temporal-runs.md).
@@ -569,12 +673,66 @@ def main(argv: list[str] | None = None) -> int:
         "(OUT/calcs.partial.jsonl), which a rerun without --force resumes from",
     )
     run.add_argument(
+        "--from-pipeline",
+        dest="from_pipeline",
+        metavar="ID[:SHA256]",
+        default=None,
+        help="the pipeline this run was launched from: its stable id, optionally with the sha256 of the config as "
+        "that pipeline held it. Recorded in results.lineage.template, so a run can say where it came from without "
+        "naming a folder the pipeline may be renamed out of",
+    )
+    run.add_argument(
+        "--from-run",
+        dest="from_run",
+        metavar="DIGEST[:SHA256]",
+        default=None,
+        help="the finished run this run's pipeline was built from: its input digest, optionally with the sha256 of "
+        "its record. Recorded in results.lineage.parent_run, which is what makes a fork traceable",
+    )
+    run.add_argument(
+        "--forked-at",
+        dest="forked_at",
+        metavar="TIME",
+        default=None,
+        help="when the pipeline this run came from was built from its parent run, as the workspace recorded it. "
+        "Goes on results.lineage.parent_run; ignored without --from-run, since it would be a time for nothing",
+    )
+    run.add_argument(
+        "--rebuilt-from-record",
+        dest="rebuilt_from_record",
+        metavar="WHAT",
+        default=None,
+        help="that the pipeline this run came from was rebuilt from the parent run's record rather than copied "
+        "from its config, and what the rebuild could not carry. Goes on results.lineage.parent_run; ignored "
+        "without --from-run. A rebuilt config is an ordinary file, so nothing in its text says it was rebuilt, and "
+        "a later diff against the parent would read what the rebuild dropped as edits somebody made",
+    )
+    run.add_argument(
         "--stage-cache",
         dest="stage_cache",
         type=Path,
         default=None,
         help="a stage store (smeltery.reuse): reuse the stages an identical earlier run completed, store this run's; "
         "with --out only (env SMELTERY_STAGE_CACHE)",
+    )
+    run.add_argument(
+        "--recompute",
+        dest="recompute",
+        action="append",
+        metavar="STAGE",
+        default=None,
+        help="run this stage rather than serve it from --stage-cache, and compare: the stored entry is kept, so a "
+        "cached number can be verified against a fresh one. Repeatable; without --stage-cache it changes nothing",
+    )
+    run.add_argument(
+        "--require-engine",
+        dest="require_engine",
+        action="append",
+        metavar="NAME=VERSION|NAME=sha256:HEX",
+        default=None,
+        help="refuse the run unless the installed engine is this build, read from the binary or the installed "
+        "distribution before any work; repeatable. A version pin cannot refuse a rebuild of that version; "
+        "`sha256:` names the build itself (smeltery.engines). Also `[run] require_engines` in the config",
     )
     run.add_argument(
         "--run-id",
@@ -702,7 +860,10 @@ def main(argv: list[str] | None = None) -> int:
         elif explicit_out:  # a combine writes its record into OUT
             _guard_out(args.out, None)
         cfg = load_config(args.config)
-        given = tomllib.loads(Path(args.config).read_text())  # verbatim: load_config adds `_dir`, a machine path
+        given = tomllib.loads(
+            Path(args.config).read_text(encoding="utf-8")
+        )  # verbatim: load_config adds `_dir`, a machine path
+        _enforce_engine_pins(cfg, args)  # before any work: a run on the wrong build is a run to throw away
         # --plan runs no SCF, so planning one candidate of such a config is fine
         if (args.only_candidate is not None and not args.plan) or args.combine:
             from .temporal_run import remeasuring_analyses
@@ -713,6 +874,8 @@ def main(argv: list[str] | None = None) -> int:
                     f"[{again[0].section}] re-measures every pose under other fields, which a partial "
                     "(--only-candidate) run does not do and a combine cannot; run the whole config, or use --temporal"
                 )
+        if workflow_kind(cfg) is not None:  # no parent, pocket or cut: its own path (smeltery.workflows)
+            return _run_workflow(cfg, args, config_info, started_at, given, extra_ext)
         if "excited_states" in cfg:  # no pocket, poses or field: its own short path (smeltery.excited_run)
             return _run_excited(cfg, args, explicit_out, config_info)
         if args.temporal and not args.plan:
@@ -731,6 +894,12 @@ def main(argv: list[str] | None = None) -> int:
                 run_id=args.run_id,
                 arm=args.arm,  # the workflow's record stage writes them into the core record at its first write
                 ext=extra_ext,
+                stage_cache=args.stage_cache,  # the plan activity builds its RunStages with this store
+                recompute=tuple(args.recompute or ()),  # and honours the bypass there too, not only here
+                from_pipeline=args.from_pipeline,  # the finalize writes results.lineage from these two
+                from_run=args.from_run,
+                forked_at=args.forked_at,
+                rebuilt_from_record=getattr(args, "rebuilt_from_record", None),
             )
         if args.only_candidate is not None:
             if args.only_candidate not in cfg["candidates"]:
@@ -763,7 +932,7 @@ def main(argv: list[str] | None = None) -> int:
             # rename to partial-<name>.json and drop cut
             p = Path(path)
             new_path = p.parent / partial_file_name(args.only_candidate)
-            data = json.loads(p.read_text())
+            data = json.loads(p.read_text(encoding="utf-8"))
             data.get("results", {}).pop("cut", None)
             data.get("results", {}).pop("paired_ddE", None)
             if "record_sha256" in data:  # the pops changed the record: restamp it, or verify-run reports an edit
@@ -788,7 +957,7 @@ def main(argv: list[str] | None = None) -> int:
             per_candidate_values = {}
             parent_values = None
             partial_configs = []
-            recs = {p: json.loads(p.read_text()) for p in partials}
+            recs = {p: json.loads(p.read_text(encoding="utf-8")) for p in partials}
             _check_partials(plan, cfg["parent"], recs)
             for p in partials:
                 recp = recs[p]
@@ -839,7 +1008,7 @@ def main(argv: list[str] | None = None) -> int:
 
             checkpoint = _open_checkpoint(plan, args.out, config_info["sha256"], args.force)
             # every completed stage is logged in OUT; with a stage store, reused or stored (smeltery.reuse)
-            stages = RunStages(args.out, store_for(args.stage_cache))
+            stages = RunStages(args.out, store_for(args.stage_cache), recompute=args.recompute or ())
             if stages.why_not:
                 print(f"stage reuse off: {stages.why_not}")
         # with a stage store, every SCF leg is also reused one by one when an identical one was computed before, by
@@ -850,6 +1019,12 @@ def main(argv: list[str] | None = None) -> int:
         rec, out = run_plan(plan, checkpoint=scf if scf is not None else checkpoint, stages=stages)
         if config_info is not None:
             rec.results["config"] = config_info
+        if (
+            lineage := lineage_block(
+                args.from_pipeline, args.from_run, args.forked_at, getattr(args, "rebuilt_from_record", None)
+            )
+        ) is not None:
+            rec.results[LINEAGE_KEY] = lineage  # where this run came from, as the launcher named it
         reuse = stages.summary() if stages is not None else None
         if reuse is not None:
             if scf is not None:

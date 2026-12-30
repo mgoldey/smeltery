@@ -5,7 +5,8 @@
 * `pipeline`: `Pipeline`, an ordered list of stages that `check()`s dataflow and knobs, and compiles to the config
   `smeltery run` reads (`to_config`, `to_toml`; `from_config`, `from_toml` for the way back).
 * `results`: a finished run read back (`load_run` -> `Run`) as tables: `ddE_table`, `resolved_matrix`,
-  `per_pose_table`, `funnel_rows`, and the sha256-checked `pose_sdf` / `receptor_pdb`.
+  `per_pose_table`, `funnel_rows`, `spectra` (an excited-state run's recorded roots), and the sha256-checked
+  `pose_sdf` / `receptor_pdb`.
 * `scenes`: `pose_scene`, a pose with its parent, receptor and field charges as a MolViewSpec state.
 * `compare`: `Comparison`, several runs grouped by a shared key (cell, target, setting) and differenced per key
   rather than pooled, with the systematic floor deciding what counts as resolved.
@@ -24,6 +25,7 @@ from .results import (
     pose_sdf,
     receptor_pdb,
     resolved_matrix,
+    spectra,
 )
 from .scenes import pose_scene
 
@@ -61,4 +63,5 @@ __all__ = [
     "pose_sdf",
     "receptor_pdb",
     "resolved_matrix",
+    "spectra",
 ]

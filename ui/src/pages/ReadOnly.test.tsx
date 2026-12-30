@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CommentThread } from "../components/CommentThread";
 import { NeedsWrite } from "../components/ReadOnly";
 import { BenchHome } from "./BenchHome";
 import { Methods } from "./Methods";
@@ -86,6 +87,15 @@ describe("a read-only server", () => {
       </NeedsWrite>,
     );
     expect(screen.getByRole("button", { name: "Run pipeline" })).toBeTruthy();
+  });
+
+  it("still lets a reader comment, because the server takes a comment", async () => {
+    // The one write a read-only Bench accepts, so hiding this box left a reader able to read a discussion and
+    // not join it. Every control that starts, imports or changes something is still gone (the test above).
+    serve(true);
+    renderAt(<CommentThread runId="r1" anchor="run" title="this run" />);
+    expect(await screen.findByLabelText("Comment on this run")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add comment" })).toBeTruthy();
   });
 
   it("makes method defaults read-only: inputs disabled, no Save", async () => {

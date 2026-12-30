@@ -105,6 +105,15 @@ class FilesystemRunStore:
 
     def _parse(self, p: Path) -> dict[str, Any]:
         """One record as a row. `id` is `run_id`; every caller addresses the run by it."""
+        # A workflow run is classified on its own marker, before a funnel parse is attempted. It used to be
+        # classified by that parse FAILING, which is the wrong way round: the day `load_run` learns to read one,
+        # every benchmark would quietly appear in `list_runs` as a screen with no candidates and no verdict.
+        # `read_record` is cached on the same stat triple as the row, so this reads no file twice.
+        marked = self.read_record(p)
+        if isinstance(marked, dict):
+            results = marked.get("results")
+            if isinstance(results, dict) and isinstance(results.get("workflow"), str):
+                return self._workflow_row(p, marked, results)
         try:
             run = load_run(p)
         except Exception as e:  # noqa: BLE001
@@ -116,6 +125,9 @@ class FilesystemRunStore:
             inputs = raw.get("inputs", {}) if isinstance(raw.get("inputs"), dict) else {}
             cut_cfg = inputs.get("cut", {}) if isinstance(inputs.get("cut"), dict) else {}
             digest = raw.get("input_digest") if isinstance(raw.get("input_digest"), str) else None
+            results = raw.get("results")
+            if isinstance(results, dict) and isinstance(results.get("workflow"), str):
+                return self._workflow_row(p, raw, results)
             return {
                 "id": run_id(self.root, p, digest),
                 "path": str(p),
@@ -154,9 +166,32 @@ class FilesystemRunStore:
             self._cache[str(p)] = (key, row)
         return row
 
+    def _workflow_row(self, p: Path, raw: dict[str, Any], results: dict[str, Any]) -> dict[str, Any]:
+        """A benchmark, a ladder or a reaction path (`smeltery.workflows`) as a row.
+
+        Finished, and not a screen: it ranks no candidates and has no verdict, so the columns that describe a
+        screen describe nothing about it. Kept out of `list_runs` rather than listed with every interesting field
+        empty, and returned by `list_workflow_runs`, whose columns fit it.
+        """
+        digest = raw.get("input_digest") if isinstance(raw.get("input_digest"), str) else None
+        return {
+            "id": run_id(self.root, p, digest),
+            "path": str(p),
+            "workflow": results["workflow"],
+            "campaign": raw.get("campaign"),
+            "digest": digest,
+            # The whole point of the run, in one sentence the workflow itself wrote.
+            "answer": results.get("answer") if isinstance(results.get("answer"), str) else None,
+            "seconds": results.get("seconds") if isinstance(results.get("seconds"), int | float) else None,
+        }
+
+    def list_workflow_runs(self, root: str | Path | None = None) -> list[dict[str, Any]]:
+        """The workflow runs under `root`, newest path last, as `_parse` already read them."""
+        return [r for r in (self._row(p) for p in self._discover(Path(root) if root else None)) if r.get("workflow")]
+
     def list_runs(self, root: str | Path | None = None) -> list[dict[str, Any]]:
         found = self._discover(Path(root) if root else None)
-        rows = [self._row(p) for p in found]
+        rows = [r for r in (self._row(p) for p in found) if not r.get("workflow")]
         if root is None:  # a full listing of ROOT says which records still exist; drop the rest from both caches
             live = {str(p) for p in found}
             for cache in (self._cache, self._records):
@@ -176,7 +211,7 @@ class FilesystemRunStore:
         if hit is not None and key is not None and hit[0] == key:
             return hit[1]
         try:
-            data = json.loads(p.read_text())
+            data = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             data = None
         if not isinstance(data, dict):

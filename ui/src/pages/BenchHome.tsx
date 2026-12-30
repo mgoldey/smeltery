@@ -41,6 +41,12 @@ const TIER_COPY: Record<string, { heading: string; lede: string }> = {
     heading: "Real campaigns",
     lede: "A full campaign kept as a record to read. Copy it to read the run; re-running it costs CPU-hours.",
   },
+  method_question: {
+    // These answer a question about a method rather than ranking candidates, so they have no verdict and no
+    // candidates, and their results are read on their own page rather than in the Runs table.
+    heading: "Questions about a method",
+    lede: "Each asks one question about how a method behaves and answers it in a sentence. Minutes, not hours.",
+  },
 };
 
 /** How a variant is introduced under the example it varies: the difference, not the name. */
@@ -70,6 +76,13 @@ export function parseAnalogues(text: string): { ok: boolean; candidates: Record<
 
 export function BenchHome() {
   const runs = useQuery(runsQuery());
+  // A benchmark, a ladder or a reaction path. Listed apart from the runs above because every column there
+  // describes a screen -- parent, candidates, verdict -- and says nothing about these, but listed in the same
+  // place, because somebody looking for "my benchmark run" looks under Runs.
+  const workflowRuns = useQuery({
+    queryKey: ["workflow-runs"],
+    queryFn: () => unwrap(api.GET("/api/workflow-runs")),
+  });
   // `?task=<id>` opens that task's inspector on arrival, so launching a run can hand the user straight to the thing
   // they just started instead of to the top of this page with the Work panel somewhere below the fold.
   const [params] = useSearchParams();
@@ -83,12 +96,20 @@ export function BenchHome() {
   const [pipeName, setPipeName] = useState("");
   const [fromRun, setFromRun] = useState("");
   const newPipeline = useMutation({
-    mutationFn: () => unwrap(api.POST("/api/pipelines", { body: { name: pipeName.trim(), from_run: fromRun } })),
+    mutationFn: (rebuild?: boolean) =>
+      unwrap(
+        api.POST("/api/pipelines", {
+          body: { name: pipeName.trim(), from_run: fromRun, ...(rebuild ? { rebuild_from_record: true } : {}) },
+        }),
+      ),
     onSuccess: (d) => {
       void qc.invalidateQueries({ queryKey: ["pipelines"] });
       navigate(pipelineUrl(d.name, { run: fromRun }));
     },
   });
+  // A run whose config was not kept beside it cannot be copied. The server says so and says a rebuild is possible,
+  // which would be a dead end without somewhere to ask: this is that somewhere.
+  const canRebuild = newPipeline.isError && /rebuilt from the record instead/.test(newPipeline.error.message);
   const prebuilt = useQuery({ queryKey: ["prebuilt"], queryFn: () => unwrap(api.GET("/api/prebuilt")) });
   const [prebuiltName, setPrebuiltName] = useState<Record<string, string>>({});
   const startPrebuilt = useMutation({
@@ -170,10 +191,18 @@ export function BenchHome() {
                     </div>
                   ) : (
                     <ul className="prebuilt-list">
-                      {groupPrebuilt(prebuilt.data ?? []).map(({ card, variants }) => (
+                      {groupPrebuilt(prebuilt.data ?? []).map(({ card, variants }, i, all) => {
+                        // A tier used to hold one card, so each card was headed with its tier's words. A tier
+                        // that holds several (three different questions about a method are not variants of one
+                        // another) would say the same heading and the same line over every one of them, which
+                        // reads as three copies of one example. The tier's words are said once, on its first
+                        // card; the rest are headed by their own name, which is what distinguishes them.
+                        const first = all.findIndex((c) => c.card.tier === card.tier) === i;
+                        const copy = first ? TIER_COPY[card.tier] : undefined;
+                        return (
                         <li key={card.name} data-prebuilt={card.name} data-tier={card.tier}>
                           <div className="prebuilt-head">
-                            <h5 className="prebuilt-tier">{TIER_COPY[card.tier]?.heading ?? card.name}</h5>
+                            <h5 className="prebuilt-tier">{copy?.heading ?? card.name}</h5>
                             {card.tier === "start_here" ? <span className="start-best">easiest</span> : null}
                             {card.tier === "real_campaign" ? (
                               // The copy is yours and editable; the badge is about the run, which cost CPU-hours.
@@ -183,11 +212,18 @@ export function BenchHome() {
                               </span>
                             ) : null}
                           </div>
-                          {TIER_COPY[card.tier] ? (
-                            <p className="lede prebuilt-why">{TIER_COPY[card.tier]!.lede}</p>
-                          ) : null}
+                          {copy ? <p className="lede prebuilt-why">{copy.lede}</p> : null}
                           <div className="prebuilt-name mono">{card.name}</div>
                           <div className="prebuilt-about">{card.about}</div>
+                          {/* A method example ranks nothing, so it has no verdict to show. What it has is the
+                              sentence its shipped run answered, and that is the reason to read one at all, so it
+                              sits outside the fold: the answer is here before anyone spends the minutes to
+                              reproduce it. */}
+                          {card.answer ? (
+                            <div className="prebuilt-teaches">
+                              <strong>It answered:</strong> {card.answer}
+                            </div>
+                          ) : null}
                           <details className="prebuilt-more">
                             <summary>What it shows, and what it needs</summary>
                             <div className="prebuilt-teaches">{card.teaches}</div>
@@ -243,7 +279,8 @@ export function BenchHome() {
                             </div>
                           ))}
                         </li>
-                      ))}
+                        );
+                      })}
                     </ul>
                   )}
                   {startPrebuilt.isError ? <p className="field-error">{startPrebuilt.error.message}</p> : null}
@@ -307,7 +344,7 @@ export function BenchHome() {
                   aria-label="New pipeline"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (pipeName.trim() && fromRun !== "") newPipeline.mutate();
+                    if (pipeName.trim() && fromRun !== "") newPipeline.mutate(undefined);
                   }}
                 >
                   <div>
@@ -332,6 +369,13 @@ export function BenchHome() {
                   </button>
                 </form>
                 {newPipeline.isError ? <p className="field-error">{newPipeline.error.message}</p> : null}
+                {canRebuild ? (
+                  <p className="controls">
+                    <button type="button" onClick={() => newPipeline.mutate(true)} disabled={newPipeline.isPending}>
+                      Rebuild it from the record
+                    </button>
+                  </p>
+                ) : null}
                 {runs.data && runs.data.length === 0 ? <p className="empty-state">No runs yet to start from.</p> : null}
               </div>
             </div>
@@ -437,6 +481,42 @@ export function BenchHome() {
                 </tbody>
               </table>
             )}
+            {/* A benchmark, a ladder or a reaction path. They answer a question about a method rather than
+                ranking candidates, so they get their own table: in the one above, parent, candidates and
+                verdict would all be empty, which reads as a broken run rather than a different kind of one. */}
+            {workflowRuns.data && workflowRuns.data.length > 0 ? (
+              <>
+                <h4 id="workflow-runs-h">Method runs</h4>
+                <p className="lede">
+                  Runs that answer a question about a method rather than ranking candidates: a benchmark against a
+                  reference set, a ladder of optimizations, a reaction path.
+                </p>
+                <table className="grid" aria-labelledby="workflow-runs-h">
+                  <thead>
+                    <tr>
+                      <th>Campaign</th>
+                      <th>Kind</th>
+                      <th>What it answered</th>
+                      <th>Digest</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {workflowRuns.data.map((r) => (
+                      <tr key={r.id} data-workflow-run={r.id}>
+                        <td>
+                          <Link to={`/workflow-run/${r.id}`}>{r.campaign ?? r.workflow}</Link>
+                        </td>
+                        <td>{r.workflow}</td>
+                        {/* The run's own sentence, as it recorded it. A run that recorded none says so rather
+                            than having this column invent one. */}
+                        <td>{r.answer ?? <span className="lede">no answer recorded</span>}</td>
+                        <td className="mono">{r.digest?.slice(0, 12)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : null}
           </section>
           <WorkPanel selected={task} onSelect={setTask} />
           <div className="more">

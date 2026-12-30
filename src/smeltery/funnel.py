@@ -68,11 +68,21 @@ def paired_delta(parent: Candidate, analogue: Candidate, quantity: str, tier: Ti
     With `tier`, the unit is read from `tier.produces()[quantity]`; without it
     the Measurement keeps its default unit.
     """
-    if tier is not None and getattr(tier, "is_delta_g", True) is False:
+    # A MISSING declaration is a refusal, not a permission. Defaulting to True meant that a tier which never
+    # said whether its numbers are free energies was differenced as if they were, which is exactly the tier the
+    # guard exists for: four of the shipped tiers had no declaration at all. `Tier` requires the attribute and
+    # `tests/test_catalog_conformance.py` asserts every wired method's tier carries one.
+    if tier is not None and getattr(tier, "is_delta_g", None) is not True:
+        declared = getattr(tier, "is_delta_g", None)
         raise IncomparableError(
-            f"refusing to difference {quantity!r} from tier {tier.name!r}: it is not a free "
-            "energy (is_delta_g=False), e.g. a rank-only score. Its ordering may be informative; "
-            "its differences are not. Rank by it, do not subtract it."
+            f"refusing to difference {quantity!r} from tier {tier.name!r}: "
+            + (
+                "it is not a free energy (is_delta_g=False), e.g. a rank-only score."
+                if declared is False
+                else "it has not declared whether its quantities are free energies (no is_delta_g), and an "
+                "undeclared quantity is not differenced on the assumption that it is one."
+            )
+            + " Its ordering may be informative; its differences are not. Rank by it, do not subtract it."
         )
     p = parent.per_pose[quantity]
     a = analogue.per_pose[quantity]
@@ -130,7 +140,12 @@ def resolved(a: Measurement, b: Measurement, z: float, floor: float) -> bool:
 
     Resolved means |Δmean| > z·sqrt(sem_a² + sem_b²) AND |Δmean| > floor. The
     floor is a systematic error the SEM can't see, e.g. the charge-model
-    sensitivity. A measurement without an SEM (n < 2) never resolves.
+    sensitivity.
+
+    What is tested is whether each SEM is FINITE, not how many measurements are
+    behind it. One measurement of a candidate can still carry a finite SEM -- the
+    unpaired spread, which an excited-state screen records for every candidate --
+    and such a pair resolves on it. A non-finite SEM never resolves.
     """
     if not (np.isfinite(a.sem) and np.isfinite(b.sem)):
         return False

@@ -39,9 +39,6 @@ Either way you get Bench on a workspace with finished runs in it; no quantum che
 `--demo` never overwrites your edits. [docs/install.md](docs/install.md) has the details, including what each system
 can and cannot run.
 
-> The app and these commands need smeltery 0.2.0. PyPI's 0.1.0 has neither `--demo` nor `smeltery new`; until 0.2.0 is
-> released, use [a checkout](#from-a-checkout).
-
 With Docker instead: `docker compose up --build` in a checkout, then read the sign-in URL from
 `docker compose logs bench` ([Docker](docs/bench.md#docker)).
 
@@ -89,6 +86,11 @@ per-SCF log.
 ```bash
 smeltery bench my-acids --open
 ```
+
+**Dyes and quenchers.** A pipeline with an `[excited_states]` table instead of a pocket ranks molecules by how close they
+absorb to a wavelength you choose, calibrated on dyes you have measured. `smeltery bench --demo --open` includes a
+finished one, `azo-dyes`. Recomputing it is an estimated 14 to 26 hours, so read
+[docs/pipelines.md](docs/pipelines.md) before you start one.
 
 From here: `smeltery new --list` shows every example and what it needs; `--set` changes any setting by its dotted name
 (`excited_states.preset=tda-camb3lyp-svp`); and `--candidates-from RUN --top N` takes the best N of a finished run or
@@ -160,7 +162,7 @@ Configs that add DFT, docking or a prepared target one section at a time are in
 
 ## Use it from Claude
 
-`smeltery mcp` serves four screening tools to an MCP client. Nothing to install first; the client spawns it through
+`smeltery mcp` serves the screening tools, and the [workflows](docs/workflows.md), to an MCP client. Nothing to install first; the client spawns it through
 `uvx` (or `pipx run`). smeltery 0.1.0 on PyPI predates the server, so for now it installs from git:
 
 ```bash
@@ -178,6 +180,7 @@ smeltery and [attestation](https://github.com/mgoldey/attestation) together, so 
 | Walk one pipeline from its config to its numbers | [docs/worked-example.md](docs/worked-example.md) |
 | Go from a target to a shareable result | [docs/golden-path.md](docs/golden-path.md) |
 | Start a pipeline from another, change it, calibrate it, chain it into active learning and a rescore | [docs/pipelines.md](docs/pipelines.md) |
+| Rank dyes or quenchers by where they absorb, and choose the settings | [docs/excited-state-campaign.md](docs/excited-state-campaign.md), [docs/tiers/excited_states.md](docs/tiers/excited_states.md) |
 | See what each tier computes, costs and may claim | [docs/tiers/index.md](docs/tiers/index.md) |
 | Use the Bench web app | [docs/bench.md](docs/bench.md) |
 | See how Bench is built (ports and adapters, the task supervisor) | [docs/architecture.md](docs/architecture.md) |
@@ -190,6 +193,7 @@ smeltery and [attestation](https://github.com/mgoldey/attestation) together, so 
 | Submit a run and come back for it (`smeltery submit/status/cancel/result`) | [docs/jobs.md](docs/jobs.md) |
 | Drive a screen from an agent (MCP: `smeltery mcp`) | [docs/mcp.md](docs/mcp.md) |
 | Wire smeltery and attestation into Claude Code or Desktop | [docs/mcp.md](docs/mcp.md#install-with-uvx-or-pipx-and-wire-it-into-claude) |
+| Benchmark a method, and the other calculations people script by hand | [docs/workflows.md](docs/workflows.md) |
 | Run an active-learning loop (`smeltery al run`) | [docs/active-learning.md](docs/active-learning.md) |
 | Set up optional environments (OpenMM, ML potentials) | [docs/environments.md](docs/environments.md) |
 | See the trivial-limit checks the funnel must pass | [docs/correctness.md](docs/correctness.md) |
@@ -222,3 +226,6 @@ Measured limits, with sizes and sources: [docs/limits.md](docs/limits.md).
 ## License
 
 Licensed under either of [MIT](https://github.com/mgoldey/smeltery/blob/main/LICENSE-MIT) or [Apache-2.0](https://github.com/mgoldey/smeltery/blob/main/LICENSE-APACHE), at your option.
+
+One file is not ours to license: the benchmark example's data (`aconf.toml`, from [GMTKN55](https://github.com/grimme-lab/GMTKN55)) is
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), which allows any use with credit. The file carries its notice.

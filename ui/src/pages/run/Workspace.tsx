@@ -215,7 +215,9 @@ export function Workspace() {
           </h1>
           <p className="lede">
             The steps in the order <code>smeltery run</code> executes them. Open a step to change it in place: edits are a
-            draft until Keep, which writes them into the config file (also while it has errors; only Run is blocked by them).
+            draft until Keep, which writes them into the config file (also while it has errors; only Run is blocked by them).{" "}
+            <Link to={`${pipelineUrl(name)}/editor?${search.toString()}`}>Open the block editor</Link> to fill the
+            funnel's named places instead.
             {sourceRun !== null ? (
               <>
                 {" "}

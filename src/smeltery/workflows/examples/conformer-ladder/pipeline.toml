@@ -1,0 +1,11 @@
+# Which shapes does 2-aminoethanol take? Its OH and NH2 can hold hands or let go, and a force field gets the price of
+# that wrong. Each method starts from the geometries the cheaper one left.
+campaign = "conformer-ladder"
+
+[molecules]
+aminoethanol = "NCCO"
+
+[refine]
+levels = ["mmff94", "hf/sto-3g", "pbe-d3bj/def2-svp"]  # with xtb on PATH, "gfn2" is a better middle than hf/sto-3g
+conformers = 40          # embedded before the first level
+window = [8.0, 2.5]      # kcal/mol above the lowest that the first and second level pass on

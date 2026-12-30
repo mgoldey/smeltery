@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import re
 import tempfile
+import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -20,8 +21,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
+from smeltery import workflows
 from smeltery.bench.ports.pipeline_store import NAME, PipelineFile, StaleWrite, check_pipeline_name
+from smeltery.config import ConfigError
 from smeltery.config_text import ConfigTextError, diff_lines
+from smeltery.gui import blocks as block_model
 from smeltery.gui import steps as step_model
 from smeltery.methods.catalog import method
 
@@ -29,7 +33,7 @@ from ..use_cases import bundle_export, bundle_import, next_round
 from ..use_cases import create_pipeline as new_pipeline
 from ..use_cases import edit_pipeline as editing
 from ..use_cases.impact import SourceRun, as_dict, impact
-from ..use_cases.launch_run import LaunchRun, LiveRunRefused, smeltery_command
+from ..use_cases.launch_run import LaunchRun, LiveRunRefused, smeltery_command, uses_temporal
 from . import models as M
 from .common import (
     MAX_UPLOAD,
@@ -37,6 +41,7 @@ from .common import (
     apply_edit,
     confined_out,
     parse_or_400,
+    pipeline_or_400,
     ports,
     read_capped_body,
     record,
@@ -121,7 +126,10 @@ class StepOut(BaseModel):
     inputs: list[StepLink]
     gives: list[StepLink]
     methods: list[str]
-    placed: list[str]  # the offered methods this draft places, in the step's order
+    #: The offered methods this draft places, in the order the draft places them. The step's own order for
+    #: everything whose place is fixed; for the gates, the order the config gives them (`[gates] order`), so the
+    #: screen draws the sequence that will run rather than the one the step happens to list.
+    placed: list[str]
     chosen: str | None
     params: list[StepParam]
     issues: list[M.Issue]
@@ -154,9 +162,10 @@ class SiteSpec(BaseModel):
 
 class StepEdit(BaseModel):
     toml: str
-    op: Literal["add", "remove", "set", "choose", "site", "revert"]
+    op: Literal["add", "remove", "set", "choose", "site", "revert", "move"]
     key: str  # a catalog method key; for `revert`, a step key
-    params: dict[str, Any] | None = None  # `set`: knob -> value, null unsets; `add`/`choose`: initial knobs
+    params: dict[str, Any] | None = None  # `set`: knob -> value, null unsets; `add`/`choose`: initial knobs;
+    #                                       `move`: {"at": which gate place to take, counted among the gates}
     site: SiteSpec | None = None  # `site`: the charge to place
     baseline_toml: str | None = None  # `revert`: the kept text the step goes back to
 
@@ -183,6 +192,20 @@ def _unique_name(taken: Any, base: str) -> str:
         raise HTTPException(status_code=409, detail=str(e)) from e
 
 
+def _placed_in_order(offered: list[str], p: Any) -> list[str]:
+    """`offered`, kept to what `p` places, with the gates in the order `p` runs them.
+
+    The gates are the one group whose order the config carries, so a step that lists them in the registry's
+    order would draw the wrong sequence for a pipeline that moved one.
+    """
+    placed = [m for m in offered if m in p.keys()]
+    slots = [i for i, m in enumerate(placed) if method(m).gate_key]
+    gates = [k for k in p.keys() if method(k).gate_key and k in placed]
+    for slot, key in zip(slots, gates, strict=True):
+        placed[slot] = key
+    return placed
+
+
 def _issues(text: str) -> list[M.Issue]:
     try:
         p = editing.parse(text)
@@ -190,7 +213,31 @@ def _issues(text: str) -> list[M.Issue]:
         return [M.Issue(level="error", stage=None, message=str(e))]
     if p is None:
         return [M.Issue(level="error", stage=None, message="this TOML is not a pipeline config")]
+    if (workflow := _workflow_issues(text)) is not None:
+        return workflow
     return [M.Issue.model_validate({"level": i.level, "stage": i.stage, "message": i.message}) for i in p.check()]
+
+
+def _workflow_issues(text: str) -> list[M.Issue] | None:
+    """A workflow config's own errors, or None when this is a screen.
+
+    A benchmark, a refinement ladder and a reaction path answer a question about a method: they rank no
+    candidates, so they have no pocket, no field and no cut, and `Pipeline.check()` reports the absence of each
+    as an error. Run refused every one of them with four errors about a screen it was never asked to build.
+    The workflow's own validator is what has something to say about it.
+    """
+    try:
+        cfg = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return None  # the parse above already reported it
+    if workflows.kind_of(cfg) is None:
+        return None
+    try:
+        workflows.validate(cfg)
+    except ConfigError as e:
+        # One error, not a list: `validate` names the first problem and stops.
+        return [M.Issue(level="error", stage=None, message=str(e))]
+    return []
 
 
 def _doc(f: PipelineFile, notes: list[str] | None = None) -> M.PipelineDoc:
@@ -205,6 +252,8 @@ def _doc(f: PipelineFile, notes: list[str] | None = None) -> M.PipelineDoc:
         # A next round says in its own config what it carried, so every GET explains it, not only the POST that
         # made it. Without this the user is handed a pipeline whose rejected candidate looks like all the others.
         notes=notes if notes is not None else next_round.notes_in(f.text),
+        pipeline_id=f.pipeline_id,
+        parent_run=f.parent_run,
     )
 
 
@@ -300,11 +349,50 @@ def pipeline_bundle(request: Request, name: str) -> FileResponse:
     )
 
 
-def _from_run(request: Request, run_id: str) -> tuple[str, dict[str, Path], list[str]]:
-    """(config text, {relative path: file to copy}, notes) for a new pipeline built from run `run_id`."""
+def _from_run(
+    request: Request, run_id: str, *, allow_rebuild: bool = False
+) -> tuple[str, dict[str, Path], list[str], str]:
+    """(config text, {relative path: file to copy}, notes, rebuilt_from_record) for a pipeline built from `run_id`.
+
+    The last element is empty for the ordinary case, where the text is the run's own config copied byte for byte,
+    and a sentence when `allow_rebuild` let a reconstruction through instead.
+    """
     r = row(request, run_id)
-    start = next_round.from_run(Path(r["path"]).parent, record(request, run_id), lambda: run(request, run_id))
-    return start.toml, start.files, start.notes
+    start = next_round.from_run(
+        Path(r["path"]).parent,
+        record(request, run_id),
+        lambda: run(request, run_id),
+        allow_rebuild=allow_rebuild,
+    )
+    note = [start.rebuilt_from_record] if start.rebuilt_from_record else []
+    return start.toml, start.files, start.notes + note, start.rebuilt_from_record
+
+
+def _parent_of(request: Request, run_id: str, rebuilt_from_record: str = "") -> dict | None:
+    """`{"input_digest": ..., "record_sha256": ...}` for run `run_id`, or None when its record names no digest.
+
+    Both halves are content, not places: the digest says which run, and `record_sha256` says which version of that
+    run's answer, so a pipeline's parent does not become wrong when the run directory is moved or renamed. The hash
+    is the record's own stamp, which is over its canonical JSON and not over the file's bytes
+    (`smeltery.record.stamp`), so reformatting the file does not change it either; it is the same quantity a
+    dataset's `source_runs[].record_sha256` carries, under the same name. A record that carries no stamp yields its
+    digest alone, because half a provenance is better than a pipeline that will not be created.
+    """
+    rec = record(request, run_id)
+    digest = rec.get("input_digest")
+    if not isinstance(digest, str) or not digest:
+        return None
+    parent: dict = {"input_digest": digest}
+    if isinstance(stamp := rec.get("record_sha256"), str) and stamp:
+        parent["record_sha256"] = stamp
+    # The moment of forking, observed here because this is where it happens: the workspace's own clock, not the
+    # launch's, since a pipeline may be forked today and run next week.
+    parent["forked_at"] = ports(request).clock.now().isoformat()
+    if rebuilt_from_record:
+        # Recorded here and not worked out later: the rebuilt config is a real file with real settings, so nothing
+        # in the text says it was rebuilt, and a diff against the parent would read every dropped comment as an edit.
+        parent["rebuilt_from_record"] = rebuilt_from_record
+    return parent
 
 
 def _next_round(request: Request, spec: M.NextRoundIn, staging: Path) -> tuple[str, dict[str, Path], list[str]]:
@@ -313,7 +401,19 @@ def _next_round(request: Request, spec: M.NextRoundIn, staging: Path) -> tuple[s
     Everything that decides the round lives in `use_cases.next_round`; this only names the run and turns a refusal
     into a 400.
     """
-    text, files, notes = _from_run(request, spec.run)
+    # Three callers ask this question and two of them answer it the same way, so the rule is stated once, here.
+    #
+    # A plain fork from the home screen refuses, because the person is choosing a run from a list, can choose
+    # another, and should be told at the moment the choice is cheap that a copy is not what they would get.
+    #
+    # The run page's "open the pipeline that made this" and the next round both rebuild. Neither has another run
+    # to offer: the first is asking to see one run as a pipeline, and the second is the loop's own edge, where a
+    # refusal would mean a decision just recorded cannot be carried forward at all.
+    #
+    # What makes that safe is not that a rebuild is harmless -- it drops the comments -- but that it is never
+    # silent. The note goes in this pipeline's `notes`, which the workspace shows; the mark goes on its parent,
+    # into the record of any run launched from it, and out through `/api/compare/config`.
+    text, files, notes, _ = _from_run(request, spec.run, allow_rebuild=True)
     r = run(request, spec.run)
     digest = r.record["input_digest"]
     try:
@@ -358,6 +458,7 @@ def create_pipeline(request: Request, body: M.PipelineCreate) -> Any:
     store = _store(request)
     notes: list[str] = []
     files: dict[str, Path] = {}
+    parent_run: dict | None = None
     staging: tempfile.TemporaryDirectory[str] | None = None
     name = body.name
     if body.next_round is not None:
@@ -394,11 +495,20 @@ def create_pipeline(request: Request, body: M.PipelineCreate) -> Any:
     else:
         assert body.from_run is not None
         try:
-            text, files, notes = _from_run(request, body.from_run)
+            text, files, notes, rebuilt = _from_run(
+                request, body.from_run, allow_rebuild=bool(body.rebuild_from_record)
+            )
         except next_round.InputsMissing as e:
             return JSONResponse(status_code=409, content={"reason": str(e)})
+        except next_round.NextRoundRefused as e:
+            # The run's config cannot be copied. 409, not 400: the request is well formed and it is the run that
+            # cannot answer it, and the reason says what asking for a rebuild would and would not recover.
+            return JSONResponse(status_code=409, content={"reason": str(e)})
+        # `from_run` was a request parameter and was written down nowhere, so no run pointed at its parent and no
+        # parent at its children. The pipeline records it, and a run launched from the pipeline can say so.
+        parent_run = _parent_of(request, body.from_run, rebuilt)
     try:
-        made = store.create(name, text, files)
+        made = store.create(name, text, files, parent_run)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except FileExistsError:
@@ -416,8 +526,8 @@ class NewName(BaseModel):
 def _busy_with(request: Request, folder: Path, name: str) -> list[str]:
     """Ids of the queued or running tasks that work in this pipeline: its preview, or anything whose cwd is inside it
     (a prebuilt example run lives under `run/`). Launched runs are NOT tied to the pipeline: they stage their own
-    copy of the config and inputs into OUT, and a run record stores no pipeline name, so no run is orphaned by a
-    rename."""
+    copy of the config and inputs into OUT, and a run record stores the pipeline's stable id rather than its name,
+    so no run is orphaned by a rename."""
     out = []
     for t in _live_tasks(request):
         cwd = Path(t.cwd) if t.cwd else None
@@ -647,7 +757,7 @@ def pipeline_steps(request: Request, body: StepsRequest) -> StepsOut:
             inputs=[StepLink(step=d["from"], text=d["text"]) for d in v.inputs],
             gives=[StepLink(step=d["to"], text=d["text"]) for d in v.gives],
             methods=v.methods,
-            placed=[m for m in v.methods if m in p.keys()],
+            placed=_placed_in_order(v.methods, p),
             chosen=v.chosen,
             params=[
                 StepParam(
@@ -707,6 +817,16 @@ def pipeline_launch(request: Request, name: str, body: PipelineLaunch) -> Any:
             content={"reason": f"{n} error{'s' if n != 1 else ''} block Run: " + "; ".join(errors)},
         )
     st = ports(request)
+    # A workflow runs whole, so `smeltery run` refuses --temporal on one. Without this it would launch under a
+    # durable queue and die a second later on a flag the user never chose; said here, the reason is the truth.
+    if _workflow_issues(f.text) is not None and uses_temporal(st.task_queue):
+        return JSONResponse(
+            status_code=409,
+            content={
+                "reason": "this workspace runs on a durable queue, and a benchmark, refinement ladder or "
+                "reaction path runs whole rather than stage by stage. Run it from the command line."
+            },
+        )
     root = Path(st.settings.root)
     default = root / "out" / f"{p.campaign}-{st.clock.now().strftime('%Y%m%d-%H%M%S')}"
     out = confined_out(root, body.out, default)
@@ -714,7 +834,13 @@ def pipeline_launch(request: Request, name: str, body: PipelineLaunch) -> Any:
         return out
     try:
         tid = LaunchRun(st.task_queue, st.run_store, st.artifact_store, st.identity, st.clock, root=root).run(
-            p, out_dir=out, config_dir=f.folder, text=f.text, preview_dir=f.folder / "preview", timeout_s=body.timeout_s
+            p,
+            out_dir=out,
+            config_dir=f.folder,
+            text=f.text,
+            preview_dir=f.folder / "preview",
+            timeout_s=body.timeout_s,
+            lineage=f,  # the run records which pipeline it came from, and which run that pipeline was built from
         )
     except LiveRunRefused as e:  # OUT holds a live Temporal run: nothing was written
         raise HTTPException(status_code=409, detail=str(e)) from None
@@ -736,3 +862,315 @@ def pipeline_preview(request: Request, name: str) -> Any:
         note=f"user={ports(request).identity.current()}",
     )
     return PreviewStarted(task=tid)
+
+
+# ------------------------------------------------------------------------------------- the pipeline editor
+#
+# Two reads behind the editor screen. The LADDER is the run's stages top to bottom with the named places between
+# them; the PALETTE is the blocks on offer, each judged against ONE chosen place. They are separate routes because
+# the ladder changes only when the draft changes, while the palette's verdicts change every time the chosen place
+# does, and a reader clicking from place to place should not refetch the ladder to see them.
+
+
+class InsertionPoint(BaseModel):
+    """A named place in the ladder: the gap between two neighbouring stages. The user chooses one; it is `chosen`,
+    never `selected` -- a block is what gets selected."""
+
+    id: str
+    name: str = Field(description='where it sits, e.g. "after Pocket field, before MMFF94 energy and strain"')
+    after: str | None = Field(description="the stage above it; null just under the frozen inputs row")
+    before: str | None = Field(description="the stage below it; null at the bottom of the ladder")
+
+
+class BlockIdentity(BaseModel):
+    engine: str
+    version: str | None = Field(description="the installed build; null when this machine cannot be asked")
+    version_basis: str = Field(description="how that version was read, or why there is none")
+    task: str = Field(description="what this block asks the engine for")
+    engine_note: str = Field(
+        default="",
+        description="why no engine is named, where none is: smeltery's own arithmetic, or one the provider decides",
+    )
+
+
+class BlockFlow(BaseModel):
+    text: str = Field(description="what moves, in words")
+    block: str | None = Field(description="the block at the other end; null for the pipeline's own inputs")
+
+
+class BlockParam(BaseModel):
+    name: str
+    kind: str
+    value: Any
+    default: Any
+    accepts: str = Field(description="what this knob takes, in words: its bound")
+    required: bool
+    optional: bool
+    choices: list[Any] = []
+    help: str
+
+
+class BlockOutcome(BaseModel):
+    """One real outcome of a constraint conflict, and the knob edit that puts it in force (apply it with
+    `POST /api/pipelines/edit`, op `set`)."""
+
+    id: str
+    text: str
+    in_force: bool
+    method: str
+    params: dict[str, Any]
+
+
+class BlockConflict(BaseModel):
+    block: str
+    with_block: str = Field(description="the upstream block whose constraint handling this one conflicts with")
+    sentence: str
+    outcomes: list[BlockOutcome]
+
+
+class BlockReuse(BaseModel):
+    from_baseline: bool
+    basis: str = Field(description="why, in the words to print beside it; never a reading of a live run")
+
+
+class LadderBlock(BaseModel):
+    key: str
+    label: str
+    summary: str
+    phase: str
+    role: str
+    implicit: bool = Field(description="always runs; it is shown, not placed")
+    identity: BlockIdentity
+    reads: list[BlockFlow]
+    read_by: list[BlockFlow]
+    params: list[BlockParam]
+    candidates_in: int | None = Field(description="analogues reaching this stage, from the config's candidate list")
+    candidates_out: int | None = Field(
+        description="analogues leaving it; null for a stage that changes no count, and for a cut whose keep is unset "
+        "or is not a number (an error Pipeline.check() reports rather than a count this row invents)"
+    )
+    conflict: BlockConflict | None
+    reuse: BlockReuse
+    issues: list[M.Issue]
+
+
+class LadderInputs(BaseModel):
+    """The frozen top row: what the pipeline starts from, which no block places."""
+
+    campaign: str
+    parent: str
+    candidates: dict[str, str]
+
+
+class ReuseProjection(BaseModel):
+    blocks: int = Field(description="stages a run would start from the baseline's result for")
+    of: int
+    label: str = Field(description='what the baseline is, for the screen to print, e.g. "last run"')
+    basis: str
+
+
+class LadderOut(BaseModel):
+    inputs: LadderInputs
+    blocks: list[LadderBlock]
+    places: list[InsertionPoint]
+    reuse: ReuseProjection
+    pipeline_issues: list[M.Issue] = Field(description="issues about no one block")
+
+
+class LadderRequest(BaseModel):
+    toml: str
+    baseline_toml: str | None = Field(
+        default=None, description="the config to project reuse against: the last run's, or the kept one"
+    )
+    baseline_from: Literal["last run", "kept config"] = Field(
+        default="last run", description="what the baseline is; the screen prints it beside every count from it"
+    )
+
+
+class BlockVerdict(BaseModel):
+    """Whether a block fits the CHOSEN place. Its text names the place, because a block is not valid or invalid on
+    its own: it fits a place, or it does not, for a reason about that place."""
+
+    fits: bool
+    text: str
+
+
+class PaletteBlock(BaseModel):
+    key: str
+    label: str
+    summary: str
+    takes: list[str] = Field(description="what it takes, in words")
+    gives: list[str] = Field(description="what it gives, in words")
+    placed: bool
+    verdict: BlockVerdict | None = Field(description="null when no place is chosen: a verdict never floats")
+    geometry: str = Field(
+        default="",
+        description='what it does to the geometry it is handed; "" where the code does not say, shown as not stated',
+    )
+    unavailable: str = Field(
+        default="",
+        description='why no run on this machine could use it, or "" when one could; it is still listed and addable',
+    )
+
+
+class PaletteGroup(BaseModel):
+    key: str
+    label: str
+    count: int
+    blocks: list[PaletteBlock]
+
+
+class PaletteOut(BaseModel):
+    chosen: InsertionPoint | None
+    groups: list[PaletteGroup]
+
+
+class PaletteRequest(BaseModel):
+    toml: str
+    at: str | None = Field(default=None, description="the id of the chosen insertion point; null for none chosen")
+
+
+def _place_out(place: block_model.Place) -> InsertionPoint:
+    return InsertionPoint(id=place.id, name=place.name, after=place.after, before=place.before)
+
+
+def _flow(f: block_model.Flow) -> BlockFlow:
+    return BlockFlow(text=f.text, block=f.block)
+
+
+def _count(value: Any) -> int | None:
+    """A candidate count from `Pipeline.view()`, or None when the config's own value is not a number: the cut's
+    `keep` is the user's text until it checks out, and a row must not print it as a count."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _block_params(p: Any, key: str) -> list[BlockParam]:
+    m = method(key)
+    placed = key in p.keys()
+    return [
+        BlockParam(
+            name=x.name,
+            kind=x.kind,
+            value=(p.stage(key).params.get(x.name) if placed else None),
+            default=x.default,
+            accepts=block_model.accepts(x.kind, x.choices),
+            required=x.required,
+            optional=x.optional,
+            choices=list(x.choices),
+            help=x.help,
+        )
+        for x in m.params
+    ]
+
+
+@router.post("/pipelines/ladder", response_model=LadderOut, responses={400: {"model": M.Problem}})
+def pipeline_ladder(body: LadderRequest) -> LadderOut:
+    """The run's stages top to bottom: the frozen inputs, each block with its identity, wiring, knobs and any
+    constraint conflict, the named places between them, and what the baseline projects for reuse."""
+    p = pipeline_or_400(body.toml)
+    baseline = parse_or_400(body.baseline_toml) if body.baseline_toml is not None else None
+    label = body.baseline_from
+    projected = block_model.reuse(p, baseline, label)
+    conflicts = {c.block: c for c in block_model.conflicts(p)}
+    issues = p.check()
+    rows = {row["stage"]: row for row in p.view()}
+    blocks: list[LadderBlock] = []
+    for key in block_model.ladder_keys(p):
+        m = method(key)
+        ident = block_model.identity(key)
+        c = conflicts.get(key)
+        blocks.append(
+            LadderBlock(
+                key=key,
+                label=m.label,
+                summary=m.summary,
+                phase=m.phase,
+                role=m.role,
+                implicit=m.implicit,
+                identity=BlockIdentity(
+                    engine=ident.engine,
+                    version=ident.version,
+                    version_basis=ident.version_basis,
+                    task=ident.task,
+                    engine_note=ident.engine_note,
+                ),
+                reads=[_flow(f) for f in block_model.reads(p, key)],
+                read_by=[_flow(f) for f in block_model.read_by(p, key)],
+                params=_block_params(p, key),
+                candidates_in=_count(rows[key]["candidates_in"]),
+                candidates_out=_count(rows[key]["candidates_out"]),
+                conflict=(
+                    BlockConflict(
+                        block=c.block,
+                        with_block=c.with_block,
+                        sentence=c.sentence,
+                        outcomes=[
+                            BlockOutcome(
+                                id=o.id, text=o.text, in_force=o.in_force, method=o.method, params=dict(o.params)
+                            )
+                            for o in c.outcomes
+                        ],
+                    )
+                    if c is not None
+                    else None
+                ),
+                reuse=BlockReuse(
+                    from_baseline=projected[key].from_baseline,
+                    basis=projected[key].basis,
+                ),
+                issues=[_issue(x) for x in issues if x.stage == key],
+            )
+        )
+    served = [k for k, r in projected.items() if r.from_baseline]
+    return LadderOut(
+        inputs=LadderInputs(
+            campaign=str(p.campaign),
+            parent=str(p.parent),
+            candidates={k: str(v) for k, v in p.candidates.items()},
+        ),
+        blocks=blocks,
+        places=[_place_out(x) for x in block_model.places(p)],
+        reuse=ReuseProjection(
+            blocks=len(served),
+            of=len(projected),
+            label=label,
+            basis=(
+                f"stages whose inputs are unchanged since the {label}"
+                if baseline is not None
+                else f"no {label} to compare with, so no reuse is projected"
+            ),
+        ),
+        pipeline_issues=[_issue(x) for x in issues if x.stage is None],
+    )
+
+
+@router.post("/pipelines/palette", response_model=PaletteOut, responses={400: {"model": M.Problem}})
+def pipeline_palette(body: PaletteRequest) -> PaletteOut:
+    """The blocks on offer, grouped by the step they belong to, each with what it takes and gives in words and a
+    verdict about the chosen place. With no place chosen every verdict is null: the screen asks for a place first,
+    rather than showing a judgement that is about nothing."""
+    p = pipeline_or_400(body.toml)
+    place = block_model.place_by_id(p, body.at)
+    groups = [
+        PaletteGroup(
+            key=g.key,
+            label=g.label,
+            count=g.count,
+            blocks=[
+                PaletteBlock(
+                    key=b.key,
+                    label=b.label,
+                    summary=b.summary,
+                    takes=b.takes,
+                    gives=b.gives,
+                    placed=b.placed,
+                    verdict=(BlockVerdict(fits=b.verdict.fits, text=b.verdict.text) if b.verdict is not None else None),
+                    geometry=b.geometry,
+                    unavailable=b.unavailable,
+                )
+                for b in g.blocks
+            ],
+        )
+        for g in block_model.palette(p, place)
+    ]
+    return PaletteOut(chosen=_place_out(place) if place is not None else None, groups=groups)

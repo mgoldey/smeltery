@@ -86,7 +86,7 @@ class EmbeddedAnalogue:
             ]
             for sym, (x, y, z) in zip(self.symbols, coords):
                 lines.append(f"{sym:<3s} {x:14.8f} {y:14.8f} {z:14.8f}")
-            p.write_text("\n".join(lines) + "\n")
+            p.write_text("\n".join(lines) + "\n", encoding="utf-8")
             paths.append(p)
         return paths
 

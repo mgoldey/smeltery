@@ -1,0 +1,73 @@
+# The whole funnel on a small system: search, pair, gate, gate, gate, rank, cut. Every stage is a
+# real engine, in the order smeltery runs them (methods/catalog.py holds that order as data):
+#
+#   10 docking      Vina searches for the PARENT's poses in the pentapeptide pocket
+#   30 poses        the analogues are paired onto those poses, core copied atom for atom
+#   40 pocket       the same peptide, as point charges (pdb2pqr30)
+#   50 parity       electron count against formal charge
+#   55 field_clash  a pose that sits on top of a point charge is refused
+#   60 posebusters  pose validity (ligand-only: bonds, clashes, planarity, internal energy)
+#   70 forcefield   MMFF94 strain
+#   80 gfn2         GFN2-xTB total energy in the field
+#   100 field_dft_interaction   dE_int at PBE -- the only tier that RANKS
+#   200 cut         orders what it can resolve, and refuses what it cannot
+#
+# Re-running needs more than the base install:
+#   uv sync --extra docking --extra posebusters          # vina needs CPython <= 3.12
+#   pdb2pqr30 on PATH                                     # pip install pdb2pqr
+#   xtb 6.7.x on PATH                                     # external binary, not a Python dep
+#   OPENBLAS_NUM_THREADS=1 uv run --extra docking --extra posebusters smeltery run pipeline.toml --out run
+#
+# Receptor and pocket are the same pentapeptide, so they share a frame. That is required: the
+# charges are placed in the receptor's coordinates and the docked poses must be in them too.
+#
+# The ligands are the neutral acid and the gate list is complete. Both were briefly otherwise:
+# until the atom-order fix in this branch, a docked pose came back in meeko's SMILES order rather
+# than the candidate's, which on benzoic acid swapped the two carboxyl oxygens and left the
+# hydroxyl hydrogen 2.21 A from the oxygen the topology bonds it to. PoseBusters then rejected
+# every docked pose on internal_energy. Both were that one relabelling; see
+# tests/test_docking_caller_atom_order.py.
+#
+# What this example is NOT: a binding prediction. Vina's scoring function has no electrostatic
+# term, so the search places the ligand by sterics and shape and cannot see the charges that the
+# ranking tier then uses. MMFF and xTB are gates here, not rankers -- xTB's measured xtb-vs-DFT
+# Spearman over a 3 kcal/mol span was 0.011, which is no ordering information at all. Five
+# residues is a surface, not a pocket. The point is that the stages compose and the provenance
+# survives; see benzoic-2tier for the same chemistry with nothing to install.
+campaign = "benzoic-funnel"
+parent = "benzoic"
+
+[candidates]
+benzoic = "OC(=O)c1ccccc1"
+4-F = "OC(=O)c1ccc(F)cc1"
+4-Cl = "OC(=O)c1ccc(Cl)cc1"
+
+[docking]
+receptor = "pocket_pep5.pdbqt"
+box_center = [0.4, -0.1, -0.1]
+box_size = [22.0, 16.0, 16.0]
+seeds = [7]
+exhaustiveness = 4
+n_poses = 3
+
+[poses]
+# The copied core and the freshly embedded substituent meet at a junction no force field made, and
+# PoseBusters rejects such poses. This relaxes ONLY the unmapped atoms, the mapped ones held fixed.
+relax_unmapped = true
+
+[pocket]
+file = "pocket_pep5.pdb"
+
+[gates]
+posebusters = true
+forcefield = true
+xtb = true
+
+[field_dft_interaction]
+functional = "PBE"
+basis = "sto-3g"
+
+[cut]
+keep = 1
+z = 2.0
+floor = 0.0

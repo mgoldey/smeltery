@@ -101,7 +101,9 @@ def _without_provenance(rec: dict) -> dict:
         **{k: v for k, v in results["reuse"].items() if k != "scf"},  # per-SCF reuse: what this run took, from where
         "reused": None,
         "stages": [
-            {k: v for k, v in e.items() if k not in ("reused", "reused_from")} for e in results["reuse"]["stages"]
+            # `published` is this run's own write, like `reused`: a run that served a stage never wrote one
+            {k: v for k, v in e.items() if k not in ("reused", "reused_from", "published")}
+            for e in results["reuse"]["stages"]
         ],
     }
     return {**rec, "results": results}
@@ -152,6 +154,83 @@ def test_the_core_record_and_its_step_say_which_stage_was_reused_and_from_where(
     assert body["reuse"]["reused"] is True and body["reuse"]["reused_from"]["run_dir"] == str(tmp_path / "a")
     pre = json.loads(next((tmp_path / "b" / "steps").glob("*-poses/stage.json")).read_text())
     assert pre["reuse"]["reused"] is False and "recomputed every run" in pre["reuse"]["why"]
+
+
+def test_recompute_runs_a_stage_again_and_keeps_the_entry_it_is_checked_against(tmp_path, engine, capsys):
+    """Verifying a cached number means running the stage again and comparing. So `--recompute` has to do two
+    things that pull against each other: decline to read the entry, and leave it exactly where it was, because an
+    entry overwritten by the run that was meant to check it has not been checked at all."""
+    cfg, store = _config(tmp_path, SMALL.format(floor=0.0)), tmp_path / "store"
+    assert _run(cfg, tmp_path / "a", store) == 0
+    key = _stages(tmp_path / "a")["field_interaction"]["digest"]
+    (entry_path,) = (store / key[:2]).glob(f"{key}*.json")  # a traced entry is keyed beside its code manifest
+    stored = entry_path.read_bytes()
+    engine.reset()
+    capsys.readouterr()
+
+    assert _run(cfg, tmp_path / "b", store, "--recompute", "field_interaction") == 0
+    assert engine.measurement_calls() == N_SCFS  # it ran, rather than being served
+
+    stage = _stages(tmp_path / "b")["field_interaction"]
+    assert stage["reused"] is False and stage["reused_from"] is None
+    assert stage["recomputed"] is True  # run on purpose, which is not the same as a miss
+    assert stage["cacheable"] is True  # the stage is cacheable; this run declined to read it
+    assert "recomputed on purpose" in stage["why"]
+    assert entry_path.read_bytes() == stored  # the entry under test is untouched
+
+    # Nothing replaced it. `put` keeps the first complete entry under any one traced manifest, so the recompute
+    # either found its own manifest already stored and wrote nothing, or stored beside the first under a manifest
+    # of its own; which of the two depends on whether declining to serve the legs changed the set of smeltery
+    # files that ran, and that varies with what is installed. Either way the entry under test survives, which is
+    # the property the bypass needs, so the count is not the thing to assert.
+    beside = sorted((store / key[:2]).glob(f"{key}*.json"))
+    assert entry_path in beside
+    assert stage["published"] in ("written", "already_present")
+
+    # And the fresh measurement agrees with the stored one, which is the whole point of the exercise. The
+    # comparison is on the timeless digest, not on `output_digest`: the stage's calc log carries each SCF's
+    # `seconds`, so two identical measurements of the same geometry never share a plain output digest, and a
+    # verification that compared those would report a difference every single time.
+    first = _stages(tmp_path / "a")["field_interaction"]
+    assert stage["output_digest_timeless"] == first["output_digest_timeless"]
+    assert stage["output_digest"] != first["output_digest"]
+
+
+def test_recompute_names_one_stage_and_leaves_the_others_served(tmp_path, engine):
+    """A bypass that emptied the cache would be no cheaper than deleting the store."""
+    cfg, store = _config(tmp_path, SMALL.format(floor=0.0)), tmp_path / "store"
+    assert _run(cfg, tmp_path / "a", store) == 0
+    engine.reset()
+    assert _run(cfg, tmp_path / "b", store, "--recompute", "a_stage_that_does_not_exist") == 0
+    assert engine.calls() == []  # named something else, so field_interaction was still served
+    stage = _stages(tmp_path / "b")["field_interaction"]
+    assert stage["reused"] is True and stage["recomputed"] is False
+
+
+def test_without_the_flag_a_stage_says_it_was_not_recomputed(tmp_path, engine):
+    """The field is on every entry, so a reader never has to treat its absence as either answer."""
+    cfg, store = _config(tmp_path, SMALL.format(floor=0.0)), tmp_path / "store"
+    assert _run(cfg, tmp_path / "a", store) == 0
+    assert all(e["recomputed"] is False for e in _record(tmp_path / "a")["results"]["reuse"]["stages"])
+
+
+def test_the_record_says_what_became_of_each_write_to_the_store(tmp_path, engine):
+    """ "Stored for later" was not a thing the record could say. `put` returns False when an entry is already there
+    and a failed link went to stderr and nowhere else, so a run whose store silently took nothing looked exactly
+    like one whose store took everything. Each stage now carries what became of its own write."""
+    cfg, store = _config(tmp_path, SMALL.format(floor=0.0)), tmp_path / "store"
+    assert _run(cfg, tmp_path / "a", store) == 0
+    first = [s for s in _record(tmp_path / "a")["results"]["reuse"]["stages"] if s.get("cacheable")]
+    assert first and all(s["published"] == "written" for s in first), first
+
+    # the second run finds the entry already there, which is not the same as having written it
+    assert _run(cfg, tmp_path / "b", store) == 0
+    again = [s for s in _record(tmp_path / "b")["results"]["reuse"]["stages"] if s.get("cacheable")]
+    assert again and all(s["reused"] for s in again), again
+
+    # a stage nothing can store says nothing about publishing, rather than claiming a write that never happened
+    pre = [s for s in _record(tmp_path / "a")["results"]["reuse"]["stages"] if not s.get("cacheable")]
+    assert pre and all(s.get("published") is None for s in pre), pre
 
 
 def test_without_a_stage_store_the_record_keeps_its_shape(tmp_path, engine):
@@ -544,3 +623,44 @@ def test_resubmitting_a_screen_reports_the_stages_it_reuses(tmp_path, engine):
         assert measured["state"] == "reused" and "identical earlier run" in measured["note"]
     finally:
         backend.queue.stop_live("test teardown")
+
+
+# ---- where the run came from ------------------------------------------------------------------------------
+
+
+def test_a_run_records_the_pipeline_and_parent_it_was_launched_from(tmp_path, engine):
+    """The flags Bench passes when it launches a pipeline reach the record as `results.lineage`, so a run can say
+    where it came from. The pipeline is named by its stable id, never by a folder the user may rename."""
+    cfg, store = _config(tmp_path, SMALL.format(floor=0.0)), tmp_path / "store"
+    assert (
+        _run(
+            cfg,
+            tmp_path / "a",
+            store,
+            "--from-pipeline",
+            "pipe0123:cfgsha",
+            "--from-run",
+            "parentdigest:parentstamp",
+        )
+        == 0
+    )
+    rec = _record(tmp_path / "a")
+    assert rec["results"]["lineage"] == {
+        "template": {"id": "pipe0123", "config_sha256": "cfgsha"},
+        "parent_run": {"input_digest": "parentdigest", "record_sha256": "parentstamp"},
+    }
+
+
+def test_a_run_launched_by_hand_records_no_lineage_and_hashes_the_same(tmp_path, engine):
+    """A run started from the command line came from no pipeline, so the key is absent rather than empty. And the
+    input digest does not move: lineage says where a run came from, never what it computed, so the same config
+    forked and unforked is the same run to every digest that matters."""
+    cfg, store = _config(tmp_path, SMALL.format(floor=0.0)), tmp_path / "store"
+    assert _run(cfg, tmp_path / "plain", store) == 0
+    plain = _record(tmp_path / "plain")
+    assert "lineage" not in plain["results"]
+
+    assert _run(cfg, tmp_path / "forked", store, "--from-pipeline", "pipe0123:cfgsha") == 0
+    forked = _record(tmp_path / "forked")
+    assert forked["results"]["lineage"] == {"template": {"id": "pipe0123", "config_sha256": "cfgsha"}}
+    assert forked["input_digest"] == plain["input_digest"], "lineage is not an input"

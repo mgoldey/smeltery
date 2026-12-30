@@ -37,7 +37,7 @@ class LocalStructureSource:
         if res is None:
             raise ValueError(getattr(prov, "last_error", None) or "fetch failed")
         out = self.root / f"{ref}.pdb"
-        out.write_text(res.text)
+        out.write_text(res.text, encoding="utf-8")
         return out
 
     def fetch_result(self, ref: str, *, allow_network: bool | None = None):

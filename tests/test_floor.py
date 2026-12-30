@@ -148,3 +148,87 @@ def test_shift_sd_is_nan_for_a_single_candidate_not_zero():
 def test_str_carries_the_kind_so_a_pasted_number_is_still_checkable():
     f = Floor(0.44, "kcal/mol", DIFFERENCE, "sensitivity sd, n=12")
     assert "difference" in str(f) and "0.44" in str(f) and "sensitivity sd, n=12" in str(f)
+
+
+# -- the kind of floor a run used, as the record and the report say it --------------------------------------------
+
+
+def _run_with(tmp_path, capsys, extra_cut: str = "") -> tuple[int, dict, str]:
+    """Run SMALL with `extra_cut` appended to its [cut] section; the record and what the run printed."""
+    import json
+
+    from test_cli import SMALL
+
+    from smeltery.cli import main
+
+    text = SMALL.format(floor=0.5)
+    assert "floor = 0.5" in text
+    cfg = tmp_path / "c.toml"
+    cfg.write_text(text.replace("floor = 0.5", "floor = 0.5" + extra_cut))
+    code = main(["run", str(cfg), "--out", str(tmp_path / "out")])
+    printed = capsys.readouterr().out
+    (rec,) = (tmp_path / "out").glob("run-*.json")
+    return code, json.loads(rec.read_text()), printed
+
+
+def test_a_floor_whose_kind_is_not_stated_is_recorded_as_undeclared(tmp_path, monkeypatch, capsys):
+    """Every cut today runs on an explicit number, because the ab initio tiers have measured no floor. Nothing
+    says which kind of error that number bounds, so the record says nothing rather than implying it is the right
+    kind -- and the key is absent, so a config from before this knob keeps its input digest."""
+    monkeypatch.chdir(tmp_path)
+    code, rec, _report = _run_with(tmp_path, capsys)
+    assert code == 0
+    assert "applies_to" not in rec["inputs"]["floor"]
+
+
+def test_a_floor_stated_as_a_difference_is_recorded_and_reported_as_the_kind_the_cut_compares(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.chdir(tmp_path)
+    code, rec, report = _run_with(tmp_path, capsys, '\nfloor_applies_to = "difference"')
+    assert code == 0
+    assert rec["inputs"]["floor"]["applies_to"] == DIFFERENCE
+    assert "a difference floor, which is the kind this cut compares" in report
+
+
+def test_a_floor_stated_as_absolute_is_allowed_and_said_to_be_conservative(tmp_path, monkeypatch, capsys):
+    """A deliberately conservative floor is a legitimate choice. What is not legitimate is letting an absolute
+    number pass as though it were the right kind: it is larger by roughly sqrt(n), so it reads real differences as
+    unresolved, which `smeltery.floor` says has happened on a real result here."""
+    monkeypatch.chdir(tmp_path)
+    code, rec, report = _run_with(tmp_path, capsys, '\nfloor_applies_to = "absolute"')
+    assert code == 0
+    assert rec["inputs"]["floor"]["applies_to"] == ABSOLUTE
+    assert "ABSOLUTE floor" in report and "sqrt(n)" in report
+
+
+def test_stating_a_kind_without_a_floor_is_a_config_error():
+    """The kind describes the explicit floor, so with no explicit floor it describes nothing. Accepting it there
+    would record a kind for a floor the config never set, which is worse than recording none."""
+    import tomllib
+
+    import pytest as _pytest
+    from test_cli import SMALL
+
+    from smeltery.cli import ConfigError, validate_config
+
+    cfg = tomllib.loads(SMALL.format(floor=0.5))
+    cfg["cut"].pop("floor")
+    cfg["cut"]["floor_applies_to"] = "difference"
+    with _pytest.raises(ConfigError, match="needs \\[cut\\] floor"):
+        validate_config(cfg)
+
+
+def test_a_kind_that_is_neither_absolute_nor_difference_is_refused():
+    """There are two kinds and the type says which; a third would be a floor nothing can check."""
+    import tomllib
+
+    import pytest as _pytest
+    from test_cli import SMALL
+
+    from smeltery.cli import ConfigError, validate_config
+
+    cfg = tomllib.loads(SMALL.format(floor=0.5))
+    cfg["cut"]["floor_applies_to"] = "relative"
+    with _pytest.raises(ConfigError):
+        validate_config(cfg)

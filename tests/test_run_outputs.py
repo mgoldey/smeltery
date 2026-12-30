@@ -82,6 +82,35 @@ def read_sdf(path):
     return [m for m in Chem.SDMolSupplier(str(path), removeHs=False, sanitize=True)]
 
 
+def test_every_funnel_row_records_the_seconds_its_stage_took(tmp_path):
+    """The funnel is the ladder a screen reads, so each of its rows carries its own wall time.
+
+    Two stages were missing one. The per-stage comprehension copied four keys and dropped the time, and the cut
+    never passed through `_stage` at all, so the record held no figure for it anywhere. A reader wanting the
+    ladder's timings therefore had to fetch one candidate's lineage, which serves the stage log, for numbers this
+    run had already measured.
+    """
+    plan = make_plan(tmp_path)
+    path, _ = run_and_write(plan, tmp_path / "out")
+    res = json.loads(path.read_text())["results"]
+    funnel = res["funnel"]
+    assert [r["stage"] for r in funnel] == [
+        "poses",
+        "pocket",
+        "parity",
+        "field_clash",
+        "field_interaction",
+        "cut",
+    ]
+    for row in funnel:
+        assert isinstance(row["seconds"], float) and row["seconds"] > 0.0, row["stage"]
+    logged = {e["stage"]: e["seconds"] for e in res["stages"]}
+    for row in funnel:  # a logged stage reports exactly what the stage log reports; nothing is measured twice
+        if row["stage"] in logged:
+            assert row["seconds"] == logged[row["stage"]], row["stage"]
+    assert {"parity", "cut"}.isdisjoint(logged)  # neither writes a stage-log entry; both are timed all the same
+
+
 def test_the_record_carries_per_pose_values_units_and_the_field(tmp_path):
     plan = make_plan(tmp_path)
     digest = RunRecord(plan.cfg["campaign"], plan.inputs, plan.tiers, {}).input_digest

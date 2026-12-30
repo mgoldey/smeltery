@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { useCanWrite, useCapabilities } from "../api/capabilities";
+import {
+  useCanDiscuss,
+  useCanWrite,
+  useCapabilities,
+} from "../api/capabilities";
 import { Shell } from "./Shell";
 
 /**
@@ -10,6 +14,15 @@ import { Shell } from "./Shell";
  */
 export function Writable({ children }: { children: ReactNode }) {
   return useCanWrite() ? <>{children}</> : null;
+}
+
+/**
+ * Children that only say something about a run (a comment, a proposal): present on a read-only server too,
+ * which accepts exactly those two writes. Still absent until `/api/whoami` answers, for the same reason as
+ * above: a control that appears and then vanishes is worse than one that appears a moment late.
+ */
+export function Discussable({ children }: { children: ReactNode }) {
+  return useCanDiscuss() ? <>{children}</> : null;
 }
 
 /** A page that exists only to write: on a read-only server it is replaced by a sentence saying so. */

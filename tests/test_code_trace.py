@@ -4,11 +4,14 @@ optimized geometry the excited-state tiers share through the stage store (`excit
 from __future__ import annotations
 
 import sys
+import threading
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from smeltery import code_trace, excited_run, reuse
+from smeltery.cost import available_memory_gb
 from smeltery.excited import ExcitedStates, Spectrum, boltzmann_weights
 from smeltery.model import Candidate, Pose
 
@@ -42,6 +45,42 @@ def test_nested_traces_each_see_what_ran_inside_them():
         np.zeros(3).sum()  # outside the package: never recorded
     assert inner <= outer
     assert any(f.endswith("excited.py") for f in inner)
+
+
+def test_two_concurrent_traces_in_one_process_do_not_contaminate_each_other():
+    """Temporal runs stage activities concurrently (`asyncio.to_thread`); two open traces used to share one list,
+    so each recorded what the other ran and every entry's manifest named code it never touched."""
+    ready, done, seen = threading.Barrier(2), threading.Barrier(2), {}
+
+    def run(name, work):
+        with code_trace.trace() as ran:
+            ready.wait(timeout=30)  # both traces open at once: the contaminating window
+            work()
+            done.wait(timeout=30)
+        seen[name] = {Path(f).name for f in ran}
+
+    threads = [
+        threading.Thread(target=run, args=("weights", lambda: boltzmann_weights([0.0, 1.0], 298.15))),
+        threading.Thread(target=run, args=("memory", available_memory_gb)),
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=60)
+    assert "excited.py" in seen["weights"] and "cost.py" in seen["memory"]
+    if PRECISE:  # without sys.monitoring every trace is the whole package, so there is nothing to keep apart
+        assert "cost.py" not in seen["weights"]
+        assert "excited.py" not in seen["memory"]
+
+
+def test_a_thread_with_no_trace_of_its_own_feeds_every_open_trace():
+    """A worker pool a traced computation starts must not leave its files out of the manifest: over-recording
+    costs a reuse, under-recording serves a stale entry."""
+    with code_trace.trace() as ran:
+        worker = threading.Thread(target=available_memory_gb)
+        worker.start()
+        worker.join(timeout=30)
+    assert "cost.py" in {Path(f).name for f in ran}
 
 
 def test_a_second_trace_sees_code_an_earlier_one_already_saw():
@@ -129,8 +168,8 @@ def test_without_a_store_every_geometry_is_optimized(monkeypatch):
 
 
 def _legacy(store, stages, upstream, output):
-    """An entry as the whole-package identity stored it before traced keys."""
-    key, doc = stages._key("s", "measure", upstream, {"k": 1})
+    """An entry as the whole-package identity stored it before traced keys (`reuse.RunStages._whole_package_key`)."""
+    key, doc = stages._whole_package_key("s", "measure", upstream, {"k": 1})
     store.put(key, doc, "s", output, {"run_id": "old"})
     return key
 

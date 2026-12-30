@@ -11,6 +11,26 @@ const committed = (): Rec => {
   return JSON.parse(readFileSync(resolve(RUN, f!), "utf8")) as Rec;
 };
 
+/** Data source: the run committed with a method example, read from the repository as above. Its card has no
+ *  verdict to show, because it ranks nothing; what it shows is the sentence this record answered. */
+const METHOD_RUN = resolve(dirname(fileURLToPath(import.meta.url)), "../../src/smeltery/workflows/examples/proton-relay/run");
+const committedAnswer = (): string => {
+  const f = readdirSync(METHOD_RUN).find((n) => /^run-.*\.json$/.test(n));
+  const rec = JSON.parse(readFileSync(resolve(METHOD_RUN, f!), "utf8")) as { results: { answer: string } };
+  return rec.results.answer;
+};
+
+test("a method example's card shows the answer its own committed run reached", async ({ page }) => {
+  await page.goto("/bench");
+  const card = page.getByRole("group", { name: "Examples you can copy" });
+  const proton = card.locator('[data-prebuilt="proton-relay"]');
+  // Word for word off the record, not a paraphrase of about.md: the card and the run cannot drift apart.
+  await expect(proton).toContainText(committedAnswer());
+  // And no verdict label, since an INCOMPLETE there would describe a finished run as a broken ranking.
+  await expect(proton).not.toContainText("Does not resolve");
+  await expect(proton).not.toContainText("Resolves");
+});
+
 test("start from benzoic-pbe: every step is ready and step 5 shows the committed numbers", async ({ page }) => {
   const name = `pbe-${Date.now().toString(36)}`;
   await page.goto("/bench");

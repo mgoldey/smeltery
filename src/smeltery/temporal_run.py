@@ -79,6 +79,8 @@ from .calc_log import (  # noqa: F401 -- the SCF log lives in `smeltery.calc_log
     primary_model,
     read_rows,
 )
+from .lineage import KEY as LINEAGE_KEY
+from .lineage import block as lineage_block
 from .record import file_sha256, utc_now, write_text_atomic
 from .temporal_defaults import DEFAULT_HOST, DEFAULT_NAMESPACE, DOCKER_COMMAND
 from .temporal_defaults import PIPELINE_QUEUE as TASK_QUEUE
@@ -168,6 +170,20 @@ class RunInput:
     #: decodable (a workflow started before they existed carries neither).
     arm: str | None = None
     ext: dict | None = None
+    #: `--stage-cache`: the stage store this run reuses from and stores into (`smeltery.reuse`). None, and a durable
+    #: run records no `results.reuse` at all, which is what it did before this field existed -- an old history
+    #: decodes to None and behaves as it did.
+    stage_cache: str | None = None
+    #: `--recompute`: stages this run runs rather than serves from the store, so a cached number can be verified
+    #: against a fresh one. An old history decodes to an empty tuple and serves everything, as it did.
+    recompute: tuple[str, ...] = ()
+    #: `--from-pipeline` / `--from-run`: where this run came from (`smeltery.lineage`), written into
+    #: `results.lineage` by the finalize. Defaults keep an old history's payload decodable, as every field above.
+    from_pipeline: str | None = None
+    from_run: str | None = None
+    rebuilt_from_record: str | None = None
+    #: `--forked-at`: when the pipeline was built from its parent run, for `results.lineage.parent_run`.
+    forked_at: str | None = None
 
 
 @dataclass
@@ -401,7 +417,7 @@ def vacuum_failed(state: dict, candidate: str, pose: int) -> bool:
 
 
 def _work(out: str) -> dict:
-    return json.loads((Path(out) / WORK_DIR / WORK_FILE).read_text())
+    return json.loads((Path(out) / WORK_DIR / WORK_FILE).read_text(encoding="utf-8"))
 
 
 def scf_child(inp: ScoreInput) -> dict:
@@ -586,7 +602,7 @@ def clear_marker(out: str | os.PathLike[str], config_sha: str) -> None:
     """Remove OUT/temporal/running.json when it names this run (its staged config): the run is over."""
     marker = Path(out) / WORK_DIR / MARKER
     with contextlib.suppress(OSError, ValueError):
-        if json.loads(marker.read_text()).get("config_sha") == config_sha:
+        if json.loads(marker.read_text(encoding="utf-8")).get("config_sha") == config_sha:
             marker.unlink()
 
 
@@ -834,6 +850,10 @@ def record_sync(done: _Finishing, inp: RunInput) -> RunSummary:
         rec.results["dropped_poses"] = done.dropped
     if inp.config_info is not None:
         rec.results["config"] = inp.config_info
+    if (lineage := lineage_block(inp.from_pipeline, inp.from_run, inp.forked_at, inp.rebuilt_from_record)) is not None:
+        rec.results[LINEAGE_KEY] = lineage  # where this run came from, as the launcher named it
+    if done.stages is not None and (reuse := done.stages.summary()) is not None:
+        rec.results["reuse"] = reuse  # what this run reused and stored; absent without a store, as before
     _stamp_runner(rec, rows, done.builds)
     _refuse_settled(out)  # before the legacy record and pose files: a cancelled job's directory gains none
     path = write_outputs(plan, rec, out, calc_rows=rows)  # calcs.jsonl rewritten atomically, duplicates removed
@@ -939,7 +959,7 @@ def write_job_file(out: str | Path, arm: str | None, ext: dict | None) -> None:
 def read_job_file(out: str | os.PathLike[str]) -> tuple[str | None, dict]:
     """(arm, ext) the submitter gave the job; (None, {}) for a job submitted before they were carried."""
     try:
-        d = json.loads((Path(out) / WORK_DIR / JOB_FILE).read_text())
+        d = json.loads((Path(out) / WORK_DIR / JOB_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None, {}
     return d.get("arm"), dict(d.get("ext") or {})
@@ -979,7 +999,7 @@ def settle_sync(inp: SettleInput) -> str | None:
 
     from . import jobs
 
-    cfg = tomllib.loads((Path(inp.out) / "config.toml").read_text())
+    cfg = tomllib.loads((Path(inp.out) / "config.toml").read_text(encoding="utf-8"))
     spec = JobSpec(st.run_id, cfg.get("campaign"), inp.arm, cfg, inp.out, ext=dict(inp.ext or {}))
     return jobs.settle(inp.out, spec, JobState(inp.outcome), inp.message, observer=False).state.value
 
@@ -1144,8 +1164,14 @@ if TEMPORAL_AVAILABLE:
                 from .reuse import RunStages
 
                 prep, plan = _prepare(inp)
-                stages = RunStages(inp.out)  # the stage log (OUT/stages.partial.jsonl): what a stopped job completed
+                from .reuse import store_for
+
+                # The stage log (OUT/stages.partial.jsonl): what a stopped job completed. With a store, also what
+                # this run reused and stored, which is the block the record carries as `results.reuse`.
+                stages = RunStages(inp.out, store_for(inp.stage_cache), recompute=inp.recompute or ())
                 stages.run_id = plan.input_digest[:12]
+                if stages.why_not:
+                    activity.logger.info("stage reuse off: %s", stages.why_not)
                 stages.plan_built(plan, funnel_counts(plan))
                 ref = save_checkpoint(inp.out, {"plan": plan, "stages": stages})
                 return PlanResult(prep, analysis_order(plan.cfg), ref)
@@ -1554,7 +1580,7 @@ async def start_and_wait(
     """Start the run's workflow, or attach to it when one with its id is running, and wait for it."""
     from temporalio.common import WorkflowIDConflictPolicy
 
-    wid = workflow_id(inp.out, Path(inp.config).read_text())
+    wid = workflow_id(inp.out, Path(inp.config).read_text(encoding="utf-8"))
     handle = await client.start_workflow(
         CampaignRunWorkflow.run,
         inp,
@@ -1610,7 +1636,7 @@ def guard_out(out: Path, staged_sha, temporal: bool, log=None) -> str | None:
     marker = Path(out) / WORK_DIR / MARKER
     if not marker.is_file() or not TEMPORAL_AVAILABLE:
         return None
-    m = json.loads(marker.read_text())
+    m = json.loads(marker.read_text(encoding="utf-8"))
 
     async def status():
         from temporalio.service import RPCError, RPCStatusCode
@@ -1662,9 +1688,16 @@ def run_cli(
     run_id: str | None = None,
     arm: str | None = None,
     ext: dict | None = None,
+    stage_cache: str | None = None,
+    recompute: tuple[str, ...] = (),
+    from_pipeline: str | None = None,
+    from_run: str | None = None,
+    forked_at: str | None = None,
+    rebuilt_from_record: str | None = None,
 ) -> int:
     """`smeltery run --temporal`: 0 done, 2 the server is down (never a silent fallback), 3 the run failed. `arm` /
-    `ext` (`--arm`, `--ext-json`) reach the core record at its first write, as in a plain run."""
+    `ext` (`--arm`, `--ext-json`) reach the core record at its first write, as in a plain run. `stage_cache`
+    (`--stage-cache`) is the store this run reuses from and stores into, as a plain run's is."""
     if not TEMPORAL_AVAILABLE:
         print("config error: --temporal needs temporalio (the `temporal` extra)", file=sys.stderr)
         return 2
@@ -1686,6 +1719,12 @@ def run_cli(
             run_id=run_id,
             arm=arm,
             ext=ext,
+            stage_cache=stage_cache,
+            recompute=tuple(recompute or ()),
+            from_pipeline=from_pipeline,
+            from_run=from_run,
+            forked_at=forked_at,
+            rebuilt_from_record=rebuilt_from_record,
         )
         try:
             s = await start_and_wait(client, inp, task_queue, poll_s)

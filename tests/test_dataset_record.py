@@ -30,6 +30,12 @@ PREBUILT = ROOT / "src" / "smeltery" / "prebuilt"
 #: The four prebuilt runs whose legacy ferric identity and core ferric dependency agree; `MIXED` is the fifth.
 CONSISTENT = ("benzoic-rhf", "benzoic-pbe", "docking", "structure")
 MIXED = "danuglipron-halogen"
+#: `MIXED`'s 2026-11-05 record was itself mixed: one SCF row from 81f411c, 111 from b22183b and 46 with no stamp
+#: at all. The 2026-12-25 re-measure stamps all 156 rows with one build, which is what the per-block engine pin
+#: is for, so no shipped run disagrees with itself any more and `_as_mixed_build` rebuilds that shape here. The
+#: two shas are the old ones, so what the cross-check reports still reads as it did.
+BUILD_ONE_ROW = "81f411c94330f09a21a18b71a02544c518703dbd"
+BUILD_MOST_ROWS = "b22183b9dbed226e1d2acc5cb6e5194c973b023b"
 TWO = {"train": 0.5, "test": 0.5}
 
 
@@ -75,6 +81,46 @@ def schema():
     return attestation_schema
 
 
+def _as_mixed_build(src: Path, dst: Path) -> Path:
+    """A copy of `src` whose SCF rows disagree about the build, as `MIXED`'s 2026-11-05 run did.
+
+    Every candidate keeps four rows with no stamp, as the first candidate of the 2026-11-05 run had 4 of its 12
+    unstamped, so no candidate can claim a build; one pyr-C28-Cl row states
+    `BUILD_ONE_ROW` and the rest state `BUILD_MOST_ROWS`, so stamping the unstamped rows (the `stamped`
+    fixture) leaves that one candidate with two builds of its own and every other with one.
+    """
+    shutil.copytree(src, dst)
+    by_candidate: dict[str, list[dict]] = {}
+    rows = [json.loads(x) for x in (dst / "calcs.jsonl").read_text().splitlines() if x.strip()]
+    for row in rows:
+        by_candidate.setdefault(row["candidate"], []).append(row)
+    one = 0
+    for name, group in by_candidate.items():
+        for row in group[:4]:  # the rows that make this candidate's build unrecorded
+            row.pop("build", None)
+        for i, row in enumerate(group[4:], start=1):
+            sha = BUILD_ONE_ROW if (name == "pyr-C28-Cl" and i == 1) else BUILD_MOST_ROWS
+            one += sha == BUILD_ONE_ROW
+            row["build"] = {
+                "ferric": {"git_sha": sha, "dirty": False},
+                "smeltery": {"commit": "0" * 40, "dirty": False},
+            }
+    (dst / "calcs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    record = next(dst.glob("run-*.json"))
+    rec = json.loads(record.read_text())
+    rec["results"]["builds"] = [
+        {"ferric": {"git_sha": BUILD_ONE_ROW, "dirty": False}, "identity": "recorded", "n_rows": one},
+        {
+            "ferric": {"git_sha": BUILD_MOST_ROWS, "dirty": False},
+            "identity": "recorded",
+            "n_rows": len(rows) - one - 4 * len(by_candidate),
+        },
+        {"identity": "unrecorded", "n_rows": 4 * len(by_candidate)},
+    ]
+    record.write_text(json.dumps(rec))
+    return dst
+
+
 @pytest.fixture(scope="module")
 def runs(schema, tmp_path_factory):
     """Copies of the prebuilt runs, each with its core record (`smeltery record core`)."""
@@ -84,7 +130,10 @@ def runs(schema, tmp_path_factory):
     out = {}
     for name in (*CONSISTENT, MIXED):
         d = root / name
-        shutil.copytree(PREBUILT / name / "run", d)
+        if name == MIXED:
+            _as_mixed_build(PREBUILT / name / "run", d)
+        else:
+            shutil.copytree(PREBUILT / name / "run", d)
         assert core_record.main(["core", str(d)]) == 0
         out[name] = d
     return out
@@ -292,9 +341,10 @@ def _builds_shas(run_dir: Path) -> set[str]:
 
 
 def test_the_mixed_build_run_exports_with_its_rows_builds_unrecorded_and_reported(schema, runs, tmp_path):
-    """danuglipron-halogen: its core record says ferric `unknown` (b22183b wrote 111 rows, 81f411c 1, 46 carry no
-    stamp), and every candidate has unstamped SCFs, so no row can claim a build: null sha, UNKNOWN, `unrecorded` --
-    not the finalizing build the legacy block names. The export passes the cross-check and the conformance check."""
+    """danuglipron-halogen as `_as_mixed_build` rebuilds it: its core record says ferric `unknown` (b22183b wrote
+    103 rows, 81f411c 1, 52 carry no stamp), and every candidate has unstamped SCFs, so no row can claim a build:
+    null sha, UNKNOWN, `unrecorded` -- not the finalizing build the legacy block names. The export passes the
+    cross-check and the conformance check."""
     from attestation_schema import conformance
 
     core = schema.read(runs[MIXED])
@@ -322,7 +372,7 @@ def stamped(schema, tmp_path_factory):
     from smeltery import core_record
 
     d = tmp_path_factory.mktemp("stamped") / MIXED
-    shutil.copytree(PREBUILT / MIXED / "run", d)
+    _as_mixed_build(PREBUILT / MIXED / "run", d)
     lines = [json.loads(x) for x in (d / "calcs.jsonl").read_text().splitlines()]
     stamp = next(r["build"] for r in lines if "build" in r and r["build"]["ferric"]["git_sha"].startswith("b22183b"))
     for r in lines:

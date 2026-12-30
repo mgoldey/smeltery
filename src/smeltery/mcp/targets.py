@@ -58,7 +58,7 @@ def _text(table: dict, key: str, cls: str) -> str:
 def load_table() -> tuple[dict[str, TargetClass], str]:
     """Every class in the table, and the name of the default one. Cached: the file ships with the package."""
     # One component per joinpath call (tests/test_resource_joinpath.py), as smeltery.cost does.
-    raw = tomllib.loads(resources.files("smeltery").joinpath("data").joinpath(DATA_FILE).read_text())
+    raw = tomllib.loads(resources.files("smeltery").joinpath("data").joinpath(DATA_FILE).read_text(encoding="utf-8"))
     classes: dict[str, TargetClass] = {}
     for name, table in (raw.get("classes") or {}).items():
         tier = table.get("tier")

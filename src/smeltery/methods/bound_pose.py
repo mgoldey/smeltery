@@ -29,6 +29,7 @@ from rdkit.Chem import rdDetermineBonds
 
 from ..config import ConfigError, _validate_section
 from ..model import Candidate, Pose
+from ..sdf_io import read_xyz
 from ..tiers import PairedPoses, _mol_with_h, _rigid_jitter
 from . import MethodSpec, register, registry
 from .catalog import Param
@@ -54,7 +55,7 @@ def bound_pose_in_smiles_order(xyz_path: Path, smiles: str) -> Pose:
     atom is immaterial. Coordinates are copied, never altered.
     """
     pmol = _mol_with_h(smiles)
-    xmol = Chem.MolFromXYZFile(str(xyz_path))
+    xmol = read_xyz(xyz_path)  # not MolFromXYZFile: RDKit opens a path in C++ (smeltery.sdf_io)
     if xmol is None:
         raise ValueError(f"{xyz_path}: not a readable XYZ file")
     rdDetermineBonds.DetermineConnectivity(xmol)
@@ -201,6 +202,11 @@ def register_methods() -> None:
             "Bound conformer (parent poses)",
             "geometry",
             "search",
+            # bound_pose: poses 1.. are seeded rigid jitters about the centroid of pose 0
+            geometry="rigid",
+            asks_for="jitter a bound conformer into the parent's poses",
+            declares_engines=("rdkit",),
+            declares_task="conformer_search",
             step="poses",
             slot="pose_source",
             section="bound_pose",

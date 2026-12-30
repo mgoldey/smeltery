@@ -61,6 +61,14 @@ class DockResult:
 
 @runtime_checkable
 class DockingProvider(Protocol):
+    """A docking backend. Beyond this protocol a provider SHOULD carry `engines`: the engines it drives, by name in
+    `smeltery.engines.ENGINES`, which `Docking` folds into a block's identity so a pose searched by one Vina build is
+    not served as one searched by another. It is read with `getattr` and is deliberately not a member here: a
+    protocol member would make every provider already written, this repository's test doubles and anyone's
+    out-of-tree provider alike, stop satisfying `isinstance`. A provider that names none declares none, and the
+    stages it feeds key only on what the rest of the identity says.
+    """
+
     name: str
 
     def dock(

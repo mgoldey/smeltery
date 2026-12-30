@@ -199,6 +199,31 @@ def test_launch_run_writes_the_given_text_not_a_regenerated_one(tmp_path, pipeli
     assert (tmp_path / "out" / "config.toml").read_text() == text
 
 
+def test_a_durable_launch_refuses_a_finished_record_too(tmp_path, pipeline):
+    """The in-process path refused this; the durable path did not.
+
+    A record is named for its config's input digest and the write that ends a run replaces whatever is at that
+    path, so a durable run launched here would have overwritten a finished record at the end of however long it
+    took. Both backends refuse it now, before anything is written.
+    """
+    from smeltery.bench.use_cases.launch_run import LaunchRun, LiveRunRefused, uses_temporal
+
+    class Durable(FakeTaskQueue):
+        def run_flags(self):
+            return ["--durable"]
+
+    q = Durable()
+    assert uses_temporal(q), "this fake stands for the durable queue"
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "run-abc123.json").write_text("{}")
+    lr = LaunchRun(q, FakeRunStore(tmp_path), FakeArtifactStore(tmp_path / ".art"), FakeIdentity("mg"), FixedClock())
+    with pytest.raises(LiveRunRefused, match="run-abc123.json"):
+        lr.execute(pipeline, out=out)
+    assert q.submitted == [] and not (out / "config.toml").exists()
+    assert (out / "run-abc123.json").read_text() == "{}", "the record it refused to overwrite is untouched"
+
+
 def test_launch_refuses_a_live_temporal_out_before_writing_anything(tmp_path, pipeline, monkeypatch):
     """`smeltery run`'s guard runs in Launch too, before OUT/config.toml or any staged input is written."""
     import smeltery.temporal_run as temporal_run

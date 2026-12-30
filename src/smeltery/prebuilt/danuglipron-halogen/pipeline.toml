@@ -74,3 +74,8 @@ z = 2.0
 # Declared, not measured here: the larger of two pocket-side charge-model sensitivities measured on other targets
 # (AMBER ff14SB vs CHARMM36: docs/limits.md L6 cdk2 1.26, L11 tyk2 0.67), a lower bound.
 floor = 1.26
+
+[pocket_relax]
+wall_ang = 1.75
+k_kcal_per_ang2 = 100.0
+xtb = false

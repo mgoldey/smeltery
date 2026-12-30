@@ -18,14 +18,15 @@ from rdkit import Chem
 
 from smeltery import run_view as R
 from smeltery.bench.pymol_export import ligand_filename, ligand_stems, pymol_session
-from smeltery.bench.use_cases import read_run
+from smeltery.bench.use_cases import config_diff, read_run
 from smeltery.bench.use_cases import record_decision as decisions
 from smeltery.bench.use_cases.comment_on_run import CommentOnRun, CommentRefused
 from smeltery.bench.use_cases.compare_arms import CompareArms
-from smeltery.bench.use_cases.launch_run import LaunchRun, ResumeRefused
+from smeltery.bench.use_cases.launch_run import LaunchRun, RecomputeRefused, ResumeRefused
 from smeltery.bench.use_cases.propose_candidate import ProposalRefused, ProposeCandidate
 from smeltery.bench.use_cases.publish_report import REPORT_EXTERNAL as REPORT_EXTERNAL  # the report's own list
 from smeltery.bench.use_cases.publish_report import PublishReport, report_name
+from smeltery.bench.use_cases.run_story import stages as stages_of
 from smeltery.bench.verdict import verdict_of
 from smeltery.decisions import NOTE_REQUIRED, REASONS, STATUSES, to_csv, to_sdf
 from smeltery.gui.limits import floor_statement
@@ -127,6 +128,7 @@ def run_detail(request: Request, run_id: str) -> M.RunDetail:
         unranked=r.unranked,
         has_pose_output=r.has_pose_output,
         makes_poses="excited_states" not in r.record.get("inputs", {}),
+        has_spectra=r.has_spectra,
         calibration=_calibration(r.record["results"].get("calibration")),
         n_poses={k: int(v["n_poses"]) for k, v in poses.items()},
         unit=r.unit,
@@ -370,6 +372,63 @@ class Gates(BaseModel):
 @router.get("/runs/{run_id}/gates", response_model=Gates)
 def run_gates(request: Request, run_id: str) -> Gates:
     return Gates.model_validate(read_run.gate_rows(record(request, run_id)))
+
+
+class StageSetting(BaseModel):
+    """One recorded knob of a stage. `value` is flattened to one cell: a nested table reads as `key=value` pairs."""
+
+    name: str
+    value: Any
+
+
+class RunStage(BaseModel):
+    """One stage of the funnel as it ran, with the settings it ran under (`use_cases.run_story`)."""
+
+    stage: str
+    label: str
+    kind: str
+    candidates_in: int | None
+    candidates_out: int | None
+    seconds: float | None
+    unranked: bool
+    role: str | None
+    rung: str | None
+    settings: list[StageSetting]
+    settings_from: str | None = Field(
+        description='where the settings were read from ("tiers", "inputs.<section>", "gates"), null when the stage '
+        "records none"
+    )
+    takes: list[str] = Field(
+        description="what this stage takes, one sentence per artefact the catalog says its method needs; empty when "
+        "no method owns the stage, which is not the same as taking nothing"
+    )
+    gives: list[str] = Field(description="what it gives, likewise from the method's declared artefacts")
+    summary: str = Field(
+        description="the catalog's one-line summary of the method; empty when no method owns the stage"
+    )
+
+
+class RunStages(BaseModel):
+    """The ladder this run climbed, in execution order, and what the cut ranked on."""
+
+    quantity: str
+    unit: str
+    stages: list[RunStage]
+
+
+@router.get("/runs/{run_id}/stages", response_model=RunStages)
+def run_stages(request: Request, run_id: str) -> RunStages:
+    """Every stage of the run's funnel with the settings it ran under: the knobs beside the numbers they produced.
+
+    Not `results.stages`, which is the stage-reuse bookkeeping. This is `results.funnel` joined to the recorded tier
+    settings and the config sections, through the method catalog (`use_cases.run_story`).
+    """
+    r = run(request, run_id)
+    return RunStages(
+        quantity=r.quantity,
+        unit=r.unit,
+        stages=[RunStage.model_validate(vars(s) | {"settings": [vars(x) for x in s.settings]}) for s in stages_of(r)],
+    )
 
 
 class CalcLines(BaseModel):
@@ -680,13 +739,81 @@ def export_sdf(request: Request, run_id: str) -> Response:
 
 @router.get("/runs/{run_id}/comments", response_model=list[M.CommentOut])
 def list_comments(request: Request, run_id: str) -> list[M.CommentOut]:
+    """This run's comments, oldest first, each saying whether this reader has read it.
+
+    `read` compares the comment's own `created_at` with how far this reader has read the run. A run nobody has
+    marked reads as unread throughout, which is the honest default: a comment someone left you is unread until you
+    say otherwise, and the opposite default would hide the thing the mark exists to surface.
+    """
+    st = ports(request)
     digest = record(request, run_id).get("input_digest", "")
+    comments = st.comment_store.for_run(digest)
+    cutoff = _read_cutoff(comments, st.comment_store.read_through(digest, st.identity.current()))
     return [
         M.CommentOut(
-            id=c.id, anchor=c.anchor_text or "run", author=c.author, body=c.body, created_at=utc_iso(c.created_at)
+            id=c.id,
+            anchor=c.anchor_text or "run",
+            author=c.author,
+            body=c.body,
+            created_at=utc_iso(c.created_at),
+            read=i <= cutoff,
         )
-        for c in ports(request).comment_store.for_run(digest)
+        for i, c in enumerate(comments)
     ]
+
+
+def _read_cutoff(comments: list, marked: str | None) -> int:
+    """How far into `comments` the mark reaches, as an index; -1 where it reaches nothing.
+
+    The mark is a comment id, and `for_run`'s order says what came before it, so this is a position in that order
+    rather than a time. A mark naming a comment the run no longer lists reaches nothing, which reads as unread:
+    saying a comment was read on the strength of a mark that cannot be placed would be a guess.
+    """
+    if marked is None:
+        return -1
+    return next((i for i, c in enumerate(comments) if c.id == marked), -1)
+
+
+@router.post("/runs/{run_id}/comments/read", response_model=M.CommentsRead, responses={409: {"model": M.Problem}})
+def mark_comments_read(request: Request, run_id: str, body: M.CommentsReadIn | None = None) -> Any:
+    """Record how far this reader has read this run's comments, and say what is left.
+
+    With `through`, the id of the last comment they saw; without one, the newest comment on the run, which is what
+    "mark all read" means. The mark is stored as that comment's `created_at` rather than its id, because an id
+    cannot be compared with anything and the question each comment is asked is whether it came after the mark.
+
+    The mark only ever moves forward. Two tabs on one Bench answer out of order often enough that a later answer
+    would otherwise unread what an earlier one read, so a mark behind the stored one is dropped and `moved` says
+    so rather than reporting a change that did not happen.
+
+    Keyed by reader as well as by run. A Bench serves one person, so this behaves exactly as a per-run mark would;
+    the identity is already there, being the one a comment's author comes from, so keying on it costs nothing and
+    leaves a second reader on the same store nothing to migrate.
+
+    409 when `through` names a comment that is not on this run: marking a run read through another run's comment
+    would store a time with no relation to this run's.
+    """
+    st = ports(request)
+    digest = record(request, run_id).get("input_digest", "")
+    comments = st.comment_store.for_run(digest)
+    reader = st.identity.current()
+    before = st.comment_store.read_through(digest, reader)
+    wanted = (body.through if body else None) or None
+    if wanted is not None and not any(c.id == wanted for c in comments):
+        return JSONResponse(
+            status_code=409,
+            content={"reason": f"comment {wanted} is not on this run, so it cannot say how far it was read"},
+        )
+    if not comments:
+        return M.CommentsRead(read_through=before, unread=0, moved=False)
+    target = wanted if wanted is not None else comments[-1].id
+    # Forward only. Two tabs on one Bench answer out of order often enough that a later answer would otherwise
+    # unread what an earlier one read, and an index in `for_run`'s order is what "forward" means here.
+    if _read_cutoff(comments, target) > _read_cutoff(comments, before):
+        st.comment_store.mark_read(digest, reader, target)
+    after = st.comment_store.read_through(digest, reader)
+    unread = len(comments) - 1 - _read_cutoff(comments, after)
+    return M.CommentsRead(read_through=after, unread=unread, moved=after != before)
 
 
 @router.post("/runs/{run_id}/comments", response_model=M.CommentOut, status_code=201)
@@ -760,6 +887,18 @@ def run_config(request: Request, run_id: str) -> M.RunConfig:
     return M.RunConfig(**read_run.recorded_config(run(request, run_id)))
 
 
+@router.get("/runs/{run_id}/reuse", response_model=M.RunReuse)
+def run_reuse(request: Request, run_id: str) -> M.RunReuse:
+    """What this run reused and what it stored (`results.reuse`), as the record holds it.
+
+    Served unchanged, its per-stage entries and its `scf` sub-block included: whether a stage was computed here or
+    served from the store, and where it was served from, is the question the stage ladder exists to answer, and the
+    record is the only thing that knows. A run made without a store reports `present = False` rather than an empty
+    block, because being offered no store and reusing nothing are different facts.
+    """
+    return M.RunReuse(**read_run.recorded_reuse(run(request, run_id)))
+
+
 # ---------------------------------------------------------------------------------------------------- snapshot
 
 
@@ -830,6 +969,20 @@ def compare(request: Request, a: str, b: str, theme: Theme = "light") -> M.Compa
     )
 
 
+@router.get("/compare/config", response_model=M.ConfigDiff)
+def compare_config(request: Request, a: str, b: str) -> M.ConfigDiff:
+    """What differs between two runs' configs: the settings, and the text diff.
+
+    `GET /api/compare` compares results, so "they ranked differently" is a claim it can make and "one setting
+    differs" is not. This answers the second, which is the question a fork raises: a run forked from another is
+    interesting exactly because something was changed. Unlike `/compare`, the two runs may be the same run, because
+    asking a run how it differs from itself is a reasonable thing for a screen to do while a reader picks the other
+    side, and the honest answer is that nothing does.
+    """
+    pair = [read_run.recorded_config(run(request, ref)) for ref in (a, b)]
+    return M.ConfigDiff(**config_diff.diff(*pair))
+
+
 class ResumeRun(BaseModel):
     """Which half-finished run directory to pick up."""
 
@@ -870,3 +1023,42 @@ def resume_run(request: Request, body: ResumeRun) -> Any:
     except ResumeRefused as e:
         return JSONResponse(status_code=409, content={"reason": str(e)})
     return submitted_task(request, tid)
+
+
+@router.post(
+    "/runs/{run_id}/stages/{stage}/recompute",
+    response_model=M.RunRecheck,
+    status_code=201,
+    responses={409: {"model": M.Problem}},
+)
+def recompute_stage(request: Request, run_id: str, stage: str) -> Any:
+    """Re-run one stage of this run rather than serving it from the store, so its cached number can be checked.
+
+    The stage runs, and its SCF legs run with it, because serving the legs would recompute nothing and compare a
+    cached number against itself. The entry under test is left in the store: `put` keeps the first complete entry
+    under any one traced manifest, so neither run can overwrite the other.
+
+    The recheck lands in a NEW directory beside this run's, named `<name>-recheck-<stage>`, staged from this run's
+    own `config.toml`. A recheck that ran in place would have overwritten the record it exists to compare against,
+    which is why `POST /runs/resume` refuses a finished directory too.
+
+    Compare the two records on `output_digest_timeless`, which the response names: a calc log carries each SCF's
+    `seconds`, so two identical measurements of the same geometry never share a plain `output_digest` and a check
+    against that would report a difference every time.
+
+    409 with a reason, having written and submitted nothing, when there is nothing to check: no run record, no
+    staged config, a run made without a store, a stage this record does not mention, a stage the record marks not
+    cacheable (it was recomputed every run already), or a recheck directory that already exists.
+    """
+    st = ports(request)
+    # A row's `path` is the record file (`run-*.json`), so the run directory is its parent.
+    out = Path(row(request, run_id)["path"]).parent
+    try:
+        tid, dest = LaunchRun(
+            st.task_queue, st.run_store, st.artifact_store, st.identity, st.clock, root=Path(st.settings.root)
+        ).recompute(out, stage)
+    except RecomputeRefused as e:
+        return JSONResponse(status_code=409, content={"reason": str(e)})
+    root = Path(st.settings.root).resolve()
+    shown = str(dest.resolve().relative_to(root)) if dest.resolve().is_relative_to(root) else str(dest)
+    return M.RunRecheck(task=submitted_task(request, tid), out=shown, stage=stage)

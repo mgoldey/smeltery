@@ -115,6 +115,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/compare/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Config
+         * @description What differs between two runs' configs: the settings, and the text diff.
+         *
+         *     `GET /api/compare` compares results, so "they ranked differently" is a claim it can make and "one setting
+         *     differs" is not. This answers the second, which is the question a fork raises: a run forked from another is
+         *     interesting exactly because something was changed. Unlike `/compare`, the two runs may be the same run, because
+         *     asking a run how it differs from itself is a reasonable thing for a screen to do while a reader picks the other
+         *     side, and the honest answer is that nothing does.
+         */
+        get: operations["compare_config_api_compare_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions/vocabulary": {
         parameters: {
             query?: never;
@@ -335,6 +361,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pipelines/ladder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pipeline Ladder
+         * @description The run's stages top to bottom: the frozen inputs, each block with its identity, wiring, knobs and any
+         *     constraint conflict, the named places between them, and what the baseline projects for reuse.
+         */
+        post: operations["pipeline_ladder_api_pipelines_ladder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipelines/ligands": {
         parameters: {
             query?: never;
@@ -392,6 +439,28 @@ export interface paths {
          *     Rows RDKit cannot read, and names or molecules already present, are returned as `rejected` with the reason.
          */
         post: operations["ligands_import_api_pipelines_ligands_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipelines/palette": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pipeline Palette
+         * @description The blocks on offer, grouped by the step they belong to, each with what it takes and gives in words and a
+         *     verdict about the chosen place. With no place chosen every verdict is null: the screen asks for a place first,
+         *     rather than showing a judgement that is about nothing.
+         */
+        post: operations["pipeline_palette_api_pipelines_palette_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -871,11 +940,53 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Comments */
+        /**
+         * List Comments
+         * @description This run's comments, oldest first, each saying whether this reader has read it.
+         *
+         *     `read` compares the comment's own `created_at` with how far this reader has read the run. A run nobody has
+         *     marked reads as unread throughout, which is the honest default: a comment someone left you is unread until you
+         *     say otherwise, and the opposite default would hide the thing the mark exists to surface.
+         */
         get: operations["list_comments_api_runs__run_id__comments_get"];
         put?: never;
         /** Add Comment */
         post: operations["add_comment_api_runs__run_id__comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/comments/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Comments Read
+         * @description Record how far this reader has read this run's comments, and say what is left.
+         *
+         *     With `through`, the id of the last comment they saw; without one, the newest comment on the run, which is what
+         *     "mark all read" means. The mark is stored as that comment's `created_at` rather than its id, because an id
+         *     cannot be compared with anything and the question each comment is asked is whether it came after the mark.
+         *
+         *     The mark only ever moves forward. Two tabs on one Bench answer out of order often enough that a later answer
+         *     would otherwise unread what an earlier one read, so a mark behind the stored one is dropped and `moved` says
+         *     so rather than reporting a change that did not happen.
+         *
+         *     Keyed by reader as well as by run. A Bench serves one person, so this behaves exactly as a per-run mark would;
+         *     the identity is already there, being the one a comment's author comes from, so keying on it costs nothing and
+         *     leaves a second reader on the same store nothing to migrate.
+         *
+         *     409 when `through` names a comment that is not on this run: marking a run read through another run's comment
+         *     would store a time with no relation to this run's.
+         */
+        post: operations["mark_comments_read_api_runs__run_id__comments_read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1083,7 +1194,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Run Lineage */
+        /**
+         * Run Lineage
+         * @description One candidate's paired ΔΔE and what made it, or -- with no `candidate` -- what the run recorded about
+         *     itself and the steps it ran, whose seconds are the run's and not any candidate's.
+         */
         get: operations["run_lineage_api_runs__run_id__lineage_get"];
         put?: never;
         post?: never;
@@ -1232,6 +1347,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/reuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Reuse
+         * @description What this run reused and what it stored (`results.reuse`), as the record holds it.
+         *
+         *     Served unchanged, its per-stage entries and its `scf` sub-block included: whether a stage was computed here or
+         *     served from the store, and where it was served from, is the question the stage ladder exists to answer, and the
+         *     record is the only thing that knows. A run made without a store reports `present = False` rather than an empty
+         *     block, because being offered no store and reusing nothing are different facts.
+         */
+        get: operations["run_reuse_api_runs__run_id__reuse_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/scene": {
         parameters: {
             query?: never;
@@ -1264,6 +1404,103 @@ export interface paths {
          *     external references are the pinned, integrity-hashed 2D/3D libraries, and it says so when they cannot load.
          */
         post: operations["snapshot_api_runs__run_id__snapshot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/spectra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run Spectra */
+        get: operations["run_spectra_api_runs__run_id__spectra_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/spectrum": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Spectrum
+         * @description One molecule's spectrum as Plotly JSON, coloured for `theme`: the recorded roots as sticks and the band they
+         *     broaden into with Gaussian lines `fwhm_eV` wide. The browser draws it and never re-derives it.
+         */
+        get: operations["run_spectrum_api_runs__run_id__spectrum_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Stages
+         * @description Every stage of the run's funnel with the settings it ran under: the knobs beside the numbers they produced.
+         *
+         *     Not `results.stages`, which is the stage-reuse bookkeeping. This is `results.funnel` joined to the recorded tier
+         *     settings and the config sections, through the method catalog (`use_cases.run_story`).
+         */
+        get: operations["run_stages_api_runs__run_id__stages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/stages/{stage}/recompute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recompute Stage
+         * @description Re-run one stage of this run rather than serving it from the store, so its cached number can be checked.
+         *
+         *     The stage runs, and its SCF legs run with it, because serving the legs would recompute nothing and compare a
+         *     cached number against itself. The entry under test is left in the store: `put` keeps the first complete entry
+         *     under any one traced manifest, so neither run can overwrite the other.
+         *
+         *     The recheck lands in a NEW directory beside this run's, named `<name>-recheck-<stage>`, staged from this run's
+         *     own `config.toml`. A recheck that ran in place would have overwritten the record it exists to compare against,
+         *     which is why `POST /runs/resume` refuses a finished directory too.
+         *
+         *     Compare the two records on `output_digest_timeless`, which the response names: a calc log carries each SCF's
+         *     `seconds`, so two identical measurements of the same geometry never share a plain `output_digest` and a check
+         *     against that would report a difference every time.
+         *
+         *     409 with a reason, having written and submitted nothing, when there is nothing to check: no run record, no
+         *     staged config, a run made without a store, a stage this record does not mention, a stage the record marks not
+         *     cacheable (it was recomputed every run already), or a recheck directory that already exists.
+         */
+        post: operations["recompute_stage_api_runs__run_id__stages__stage__recompute_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1419,6 +1656,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{task_id}/calcs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Calcs
+         * @description What this run has finished so far, line by line, from its own checkpoint (`OUT/calcs.partial.jsonl`).
+         *
+         *     `GET /tasks` gives `done`, `total` and `reused`, three numbers over the whole run. Per-candidate and per-pose
+         *     progress was derived in the browser from them, which is arithmetic over an average rather than a fact: a run
+         *     whose first candidate has six poses and whose second has two is not half done when half its SCFs are. These are
+         *     the lines themselves, so a panel can say which candidate is being measured now and which poses are left.
+         *
+         *     `present` is False with a reason when there is nothing to read: the task is not a run, it has not written its
+         *     first line yet, or it finished and deleted the checkpoint. A finished run's lines are in its record rather than
+         *     here, so this says which of those it is instead of answering an empty list to all of them.
+         *
+         *     The tail, oldest first, bounded by `lines`. A line that will not parse is skipped and counted in `torn`: a
+         *     write cut short by a kill is a torn line, not a crash, but silently showing fewer lines would hide it.
+         */
+        get: operations["task_calcs_api_tasks__task_id__calcs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}/cancel": {
         parameters: {
             query?: never;
@@ -1465,6 +1734,46 @@ export interface paths {
          * @description Who is using Bench, and what the server allows: the UI reads `read_only` to hide what would be refused.
          */
         get: operations["whoami_api_whoami_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflow-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Workflow Runs
+         * @description Every benchmark, ladder and path run under ROOT, with the sentence each one answered.
+         */
+        get: operations["list_workflow_runs_api_workflow_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflow-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Workflow Run
+         * @description One workflow run: its answer, its own table, and the section behind it.
+         */
+        get: operations["read_workflow_run_api_workflow_runs__run_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1578,6 +1887,126 @@ export interface components {
             };
             /** Parent */
             parent: string;
+        };
+        /** BlockConflict */
+        BlockConflict: {
+            /** Block */
+            block: string;
+            /** Outcomes */
+            outcomes: components["schemas"]["BlockOutcome"][];
+            /** Sentence */
+            sentence: string;
+            /**
+             * With Block
+             * @description the upstream block whose constraint handling this one conflicts with
+             */
+            with_block: string;
+        };
+        /** BlockFlow */
+        BlockFlow: {
+            /**
+             * Block
+             * @description the block at the other end; null for the pipeline's own inputs
+             */
+            block: string | null;
+            /**
+             * Text
+             * @description what moves, in words
+             */
+            text: string;
+        };
+        /** BlockIdentity */
+        BlockIdentity: {
+            /** Engine */
+            engine: string;
+            /**
+             * Engine Note
+             * @description why no engine is named, where none is: smeltery's own arithmetic, or one the provider decides
+             * @default
+             */
+            engine_note: string;
+            /**
+             * Task
+             * @description what this block asks the engine for
+             */
+            task: string;
+            /**
+             * Version
+             * @description the installed build; null when this machine cannot be asked
+             */
+            version: string | null;
+            /**
+             * Version Basis
+             * @description how that version was read, or why there is none
+             */
+            version_basis: string;
+        };
+        /**
+         * BlockOutcome
+         * @description One real outcome of a constraint conflict, and the knob edit that puts it in force (apply it with
+         *     `POST /api/pipelines/edit`, op `set`).
+         */
+        BlockOutcome: {
+            /** Id */
+            id: string;
+            /** In Force */
+            in_force: boolean;
+            /** Method */
+            method: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Text */
+            text: string;
+        };
+        /** BlockParam */
+        BlockParam: {
+            /**
+             * Accepts
+             * @description what this knob takes, in words: its bound
+             */
+            accepts: string;
+            /**
+             * Choices
+             * @default []
+             */
+            choices: unknown[];
+            /** Default */
+            default: unknown;
+            /** Help */
+            help: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Optional */
+            optional: boolean;
+            /** Required */
+            required: boolean;
+            /** Value */
+            value: unknown;
+        };
+        /** BlockReuse */
+        BlockReuse: {
+            /**
+             * Basis
+             * @description why, in the words to print beside it; never a reading of a live run
+             */
+            basis: string;
+            /** From Baseline */
+            from_baseline: boolean;
+        };
+        /**
+         * BlockVerdict
+         * @description Whether a block fits the CHOSEN place. Its text names the place, because a block is not valid or invalid on
+         *     its own: it fits a place, or it does not, for a reason about that place.
+         */
+        BlockVerdict: {
+            /** Fits */
+            fits: boolean;
+            /** Text */
+            text: string;
         };
         /** BulkDecisionIn */
         BulkDecisionIn: {
@@ -1775,7 +2204,14 @@ export interface components {
             /** Body */
             body: string;
         };
-        /** CommentOut */
+        /**
+         * CommentOut
+         * @description One comment on a run, and whether this reader has read it.
+         *
+         *     `read` compares the comment's `created_at` with how far this reader has read the run (`POST .../comments/read`).
+         *     A run nobody has marked reads as unread rather than read, because the honest default for a comment someone left
+         *     you is that you have not seen it.
+         */
         CommentOut: {
             /** Anchor */
             anchor: string;
@@ -1787,6 +2223,41 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
+            /**
+             * Read
+             * @default false
+             */
+            read: boolean;
+        };
+        /**
+         * CommentsRead
+         * @description How far the reader has read one run's comments, after marking.
+         *
+         *     `read_through` is the id of the last comment they have seen, and `unread` counts what comes after it in the
+         *     run's own order. A mark behind the stored one is dropped rather than applied, so `read_through` may name a
+         *     later comment than the one just marked; `moved` says whether this call changed anything.
+         */
+        CommentsRead: {
+            /**
+             * Moved
+             * @default false
+             */
+            moved: boolean;
+            /** Read Through */
+            read_through?: string | null;
+            /**
+             * Unread
+             * @default 0
+             */
+            unread: number;
+        };
+        /**
+         * CommentsReadIn
+         * @description Which comment the reader has read through. Omitted, or null, means the newest on the run.
+         */
+        CommentsReadIn: {
+            /** Through */
+            through?: string | null;
         };
         /**
          * CompareRow
@@ -1832,6 +2303,56 @@ export interface components {
             };
             /** Unit */
             unit: string;
+        };
+        /**
+         * ConfigChange
+         * @description One setting that differs, as a dotted key with the value each run used. A side that does not set the key at
+         *     all reads `"<unset>"`, which is a different fact from setting it to null.
+         */
+        ConfigChange: {
+            /** A */
+            a?: unknown;
+            /** B */
+            b?: unknown;
+            /** Key */
+            key: string;
+        };
+        /**
+         * ConfigDiff
+         * @description What differs between two runs' configs.
+         *
+         *     `same` is True only when both texts were read and are identical, so a run whose config was not kept beside it
+         *     is never reported as matching anything. `changed` is None when either config will not parse, because "nothing
+         *     differs" is a claim about two configs that were both read; `lines` is None when either text is missing.
+         */
+        ConfigDiff: {
+            a: components["schemas"]["RunConfig"];
+            b: components["schemas"]["RunConfig"];
+            /** Changed */
+            changed: components["schemas"]["ConfigChange"][] | null;
+            /** Lines */
+            lines: components["schemas"]["ConfigDiffLine"][] | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Rebuilt
+             * @description a sentence when a side's config was rebuilt from a record rather than copied, because then the differences are real and still not edits somebody made; "" otherwise
+             * @default
+             */
+            rebuilt: string;
+            /** Same */
+            same: boolean;
+        };
+        /**
+         * ConfigDiffLine
+         * @description One line of the text diff: `tag` is "+", "-" or " ", and an unchanged line is kept so a reader sees it in
+         *     context.
+         */
+        ConfigDiffLine: {
+            /** Tag */
+            tag: string;
+            /** Text */
+            text: string;
         };
         /** DdeRow */
         DdeRow: {
@@ -2249,6 +2770,30 @@ export interface components {
              */
             size: number;
         };
+        /**
+         * InsertionPoint
+         * @description A named place in the ladder: the gap between two neighbouring stages. The user chooses one; it is `chosen`,
+         *     never `selected` -- a block is what gets selected.
+         */
+        InsertionPoint: {
+            /**
+             * After
+             * @description the stage above it; null just under the frozen inputs row
+             */
+            after: string | null;
+            /**
+             * Before
+             * @description the stage below it; null at the bottom of the ladder
+             */
+            before: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Name
+             * @description where it sits, e.g. "after Pocket field, before MMFF94 energy and strain"
+             */
+            name: string;
+        };
         /** Issue */
         Issue: {
             /**
@@ -2260,6 +2805,90 @@ export interface components {
             message: string;
             /** Stage */
             stage: string | null;
+        };
+        /** LadderBlock */
+        LadderBlock: {
+            /**
+             * Candidates In
+             * @description analogues reaching this stage, from the config's candidate list
+             */
+            candidates_in: number | null;
+            /**
+             * Candidates Out
+             * @description analogues leaving it; null for a stage that changes no count, and for a cut whose keep is unset or is not a number (an error Pipeline.check() reports rather than a count this row invents)
+             */
+            candidates_out: number | null;
+            conflict: components["schemas"]["BlockConflict"] | null;
+            identity: components["schemas"]["BlockIdentity"];
+            /**
+             * Implicit
+             * @description always runs; it is shown, not placed
+             */
+            implicit: boolean;
+            /** Issues */
+            issues: components["schemas"]["Issue"][];
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Params */
+            params: components["schemas"]["BlockParam"][];
+            /** Phase */
+            phase: string;
+            /** Read By */
+            read_by: components["schemas"]["BlockFlow"][];
+            /** Reads */
+            reads: components["schemas"]["BlockFlow"][];
+            reuse: components["schemas"]["BlockReuse"];
+            /** Role */
+            role: string;
+            /** Summary */
+            summary: string;
+        };
+        /**
+         * LadderInputs
+         * @description The frozen top row: what the pipeline starts from, which no block places.
+         */
+        LadderInputs: {
+            /** Campaign */
+            campaign: string;
+            /** Candidates */
+            candidates: {
+                [key: string]: string;
+            };
+            /** Parent */
+            parent: string;
+        };
+        /** LadderOut */
+        LadderOut: {
+            /** Blocks */
+            blocks: components["schemas"]["LadderBlock"][];
+            inputs: components["schemas"]["LadderInputs"];
+            /**
+             * Pipeline Issues
+             * @description issues about no one block
+             */
+            pipeline_issues: components["schemas"]["Issue"][];
+            /** Places */
+            places: components["schemas"]["InsertionPoint"][];
+            reuse: components["schemas"]["ReuseProjection"];
+        };
+        /** LadderRequest */
+        LadderRequest: {
+            /**
+             * Baseline From
+             * @description what the baseline is; the screen prints it beside every count from it
+             * @default last run
+             * @enum {string}
+             */
+            baseline_from: "last run" | "kept config";
+            /**
+             * Baseline Toml
+             * @description the config to project reuse against: the last run's, or the kept one
+             */
+            baseline_toml?: string | null;
+            /** Toml */
+            toml: string;
         };
         /** LigandCheck */
         LigandCheck: {
@@ -2387,6 +3016,18 @@ export interface components {
             unmeasured: components["schemas"]["UnmeasuredLimit"][];
         };
         /**
+         * LineWidth
+         * @description The Gaussian width (full width at half maximum, eV) a spectrum may be drawn with.
+         */
+        LineWidth: {
+            /** Default */
+            default: number;
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+        };
+        /**
          * Lineage
          * @description What made one candidate's paired ΔΔE: its poses, the steps that ran, and what the run recorded about itself.
          */
@@ -2401,7 +3042,8 @@ export interface components {
             engine: {
                 [key: string]: unknown;
             };
-            field: components["schemas"]["LineageField"];
+            /** @description None for a run whose method has no pocket field */
+            field: components["schemas"]["LineageField"] | null;
             /** Mean */
             mean: number;
             /**
@@ -2411,11 +3053,19 @@ export interface components {
             missing: string[];
             /** N */
             n: number;
+            /**
+             * Paired
+             * @description False for an excited-state run: each molecule's conformers are its own, so `mean` is a difference of means and a row's two values have nothing to do with each other
+             */
+            paired: boolean;
             /** Parent */
             parent: string;
             /** Poses */
             poses: components["schemas"]["LineagePose"][];
-            /** Quantity */
+            /**
+             * Quantity
+             * @description what the cut ranked on: dE_int, or an excited-state run's target_offset_nm
+             */
             quantity: string;
             /** Sem */
             sem: number;
@@ -2427,6 +3077,8 @@ export interface components {
             started_utc: string | null;
             /** Steps */
             steps: components["schemas"]["LineageStep"][];
+            /** Unit */
+            unit: string;
         };
         /** LineageCalcs */
         LineageCalcs: {
@@ -2455,14 +3107,23 @@ export interface components {
         };
         /** LineagePose */
         LineagePose: {
-            /** Difference */
-            difference: number;
-            /** Parent Value */
-            parent_value: number;
+            /**
+             * Difference
+             * @description None when the run's values are not paired
+             */
+            difference: number | null;
+            /**
+             * Parent Value
+             * @description None only when unpaired: the candidate has more conformers
+             */
+            parent_value: number | null;
             /** Pose */
             pose: number;
-            /** Value */
-            value: number;
+            /**
+             * Value
+             * @description None only when unpaired: the parent has more conformers
+             */
+            value: number | null;
         };
         /** LineageStep */
         LineageStep: {
@@ -2700,6 +3361,28 @@ export interface components {
             /** Stage */
             stage?: string | null;
         };
+        /** MoleculeSpectrum */
+        MoleculeSpectrum: {
+            /**
+             * Band Nm
+             * @description the band the cut ranked: calibrated when the run was, else as computed
+             */
+            band_nm: number | null;
+            /** Candidate */
+            candidate: string;
+            /** Conformers */
+            conformers: components["schemas"]["Root"][][];
+            /**
+             * Lambda Max Nm
+             * @description the band as computed, the mean over conformers
+             */
+            lambda_max_nm: number | null;
+            /**
+             * Target Offset Nm
+             * @description its distance from the target, the mean over conformers
+             */
+            target_offset_nm: number | null;
+        };
         /** NewName */
         NewName: {
             /** New Name */
@@ -2731,6 +3414,68 @@ export interface components {
              * @description the run whose decisions and proposals seed the next round
              */
             run: string;
+        };
+        /** PaletteBlock */
+        PaletteBlock: {
+            /**
+             * Geometry
+             * @description what it does to the geometry it is handed; "" where the code does not say, shown as not stated
+             * @default
+             */
+            geometry: string;
+            /**
+             * Gives
+             * @description what it gives, in words
+             */
+            gives: string[];
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Placed */
+            placed: boolean;
+            /** Summary */
+            summary: string;
+            /**
+             * Takes
+             * @description what it takes, in words
+             */
+            takes: string[];
+            /**
+             * Unavailable
+             * @description why no run on this machine could use it, or "" when one could; it is still listed and addable
+             * @default
+             */
+            unavailable: string;
+            /** @description null when no place is chosen: a verdict never floats */
+            verdict: components["schemas"]["BlockVerdict"] | null;
+        };
+        /** PaletteGroup */
+        PaletteGroup: {
+            /** Blocks */
+            blocks: components["schemas"]["PaletteBlock"][];
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** PaletteOut */
+        PaletteOut: {
+            chosen: components["schemas"]["InsertionPoint"] | null;
+            /** Groups */
+            groups: components["schemas"]["PaletteGroup"][];
+        };
+        /** PaletteRequest */
+        PaletteRequest: {
+            /**
+             * At
+             * @description the id of the chosen insertion point; null for none chosen
+             */
+            at?: string | null;
+            /** Toml */
+            toml: string;
         };
         /** ParamOut */
         ParamOut: {
@@ -2788,10 +3533,18 @@ export interface components {
             /** Name */
             name: string;
             next_round?: components["schemas"]["NextRoundIn"] | null;
+            /**
+             * Rebuild From Record
+             * @description when the run's config was not kept beside it, rebuild the pipeline from the run's record instead of refusing; the rebuild recovers the candidates, the parent, the gates and the cut, but not the comments or the atom sites behind the pocket charges, and it is recorded as a rebuild
+             */
+            rebuild_from_record?: boolean | null;
         };
         /**
          * PipelineDoc
          * @description A workspace pipeline: its config text as saved, the hash a save must quote, and what `check()` finds.
+         *
+         *     `pipeline_id` is stable across a rename and new after a clone, so a run launched from this pipeline can name it
+         *     without naming a folder. `parent_run` is the finished run it was built from, and None for one that was not.
          */
         PipelineDoc: {
             /** Folder */
@@ -2807,6 +3560,12 @@ export interface components {
             notes: string[];
             /** Ok */
             ok: boolean;
+            /** Parent Run */
+            parent_run?: {
+                [key: string]: unknown;
+            } | null;
+            /** Pipeline Id */
+            pipeline_id?: string | null;
             /** Sha256 */
             sha256: string;
             /** Toml */
@@ -2905,6 +3664,8 @@ export interface components {
         Prebuilt: {
             /** About */
             about: string;
+            /** Answer */
+            answer?: string | null;
             /** Name */
             name: string;
             /** Needs */
@@ -2915,10 +3676,10 @@ export interface components {
              * Tier
              * @enum {string}
              */
-            tier: "start_here" | "teaches_unranked" | "real_campaign" | "variant";
+            tier: "start_here" | "teaches_unranked" | "real_campaign" | "method_question" | "variant";
             /** Variant Of */
             variant_of?: string | null;
-            verdict: components["schemas"]["Verdict"];
+            verdict?: components["schemas"]["Verdict"] | null;
         };
         /** PreviewStarted */
         PreviewStarted: {
@@ -3048,6 +3809,42 @@ export interface components {
              */
             out: string;
         };
+        /** ReuseProjection */
+        ReuseProjection: {
+            /** Basis */
+            basis: string;
+            /**
+             * Blocks
+             * @description stages a run would start from the baseline's result for
+             */
+            blocks: number;
+            /**
+             * Label
+             * @description what the baseline is, for the screen to print, e.g. "last run"
+             */
+            label: string;
+            /** Of */
+            of: number;
+        };
+        /** Root */
+        Root: {
+            /** Energy Ev */
+            energy_eV: number;
+            /**
+             * Is Band
+             * @description the root the run read as this conformer's absorption band
+             */
+            is_band: boolean;
+            /**
+             * Oscillator Strength
+             * @description None where the method gives none (delta-SCF)
+             */
+            oscillator_strength: number | null;
+            /** Root */
+            root: number;
+            /** Wavelength Nm */
+            wavelength_nm: number;
+        };
         /**
          * RunConfig
          * @description The config file a run was executed from, as text.
@@ -3065,6 +3862,12 @@ export interface components {
             file: string | null;
             /** Reason */
             reason?: string | null;
+            /**
+             * Rebuilt From Record
+             * @description a sentence when this run's config was rebuilt from another run's record rather than copied from it, saying what the rebuild could not carry; "" for an ordinary config
+             * @default
+             */
+            rebuilt_from_record: string;
             /** Sha256 */
             sha256: string | null;
             /** Text */
@@ -3098,6 +3901,12 @@ export interface components {
             groups: string[][];
             /** Has Pose Output */
             has_pose_output: boolean;
+            /**
+             * Has Spectra
+             * @description the run has an [excited_states] step, so `spectra` and `spectrum` have an answer
+             * @default false
+             */
+            has_spectra: boolean;
             /** Id */
             id: string;
             /** Keep */
@@ -3131,6 +3940,157 @@ export interface components {
             verdict: components["schemas"]["Verdict"];
             /** Z */
             z: number;
+        };
+        /**
+         * RunLineage
+         * @description What a run recorded about itself: the steps it ran, their seconds, and its own provenance.
+         *
+         *     This is the body `GET /api/runs/{run_id}/lineage` serves when no candidate is named. It is `Lineage` without
+         *     the four fields that belong to a candidate (its mean, its standard error, how many poses stood behind them and
+         *     the poses themselves); everything left is the run's. `candidate` is null and is what tells the two bodies
+         *     apart.
+         */
+        RunLineage: {
+            calcs: components["schemas"]["LineageCalcs"] | null;
+            /**
+             * Candidate
+             * @description always present and always null: this body names no candidate, which is how a reader tells it from Lineage
+             */
+            candidate: null;
+            config: components["schemas"]["LineageConfig"] | null;
+            /** Digest */
+            digest: string;
+            /** Engine */
+            engine: {
+                [key: string]: unknown;
+            };
+            /** @description None for a run whose method has no pocket field */
+            field: components["schemas"]["LineageField"] | null;
+            /**
+             * Missing
+             * @description items above this run did not record (an older run, or no --out)
+             */
+            missing: string[];
+            /**
+             * Paired
+             * @description as in Lineage: False for an excited-state run, whose values are not paired
+             */
+            paired: boolean;
+            /** Parent */
+            parent: string;
+            /**
+             * Quantity
+             * @description what the cut ranked on: dE_int, or an excited-state run's target_offset_nm
+             */
+            quantity: string;
+            /** Smeltery */
+            smeltery: {
+                [key: string]: unknown;
+            } | null;
+            /** Started Utc */
+            started_utc: string | null;
+            /** Steps */
+            steps: components["schemas"]["LineageStep"][];
+            /** Unit */
+            unit: string;
+        };
+        /**
+         * RunRecheck
+         * @description A stage recheck that was submitted: the task running it, and where it will land.
+         *
+         *     `out` is the new run directory, relative to ROOT. It is a new directory on purpose: the record being checked is
+         *     what the recheck is compared against, so a run that wrote over it would have verified nothing. `stage` is the
+         *     stage that will run rather than be served, and `compare` names the field to compare the two records on --
+         *     `output_digest_timeless`, because a calc log carries each SCF's `seconds` and two identical measurements of one
+         *     geometry never share a plain `output_digest`.
+         */
+        RunRecheck: {
+            /**
+             * Compare
+             * @default output_digest_timeless
+             */
+            compare: string;
+            /** Out */
+            out: string;
+            /** Stage */
+            stage: string;
+            task: components["schemas"]["Task"];
+        };
+        /**
+         * RunReuse
+         * @description What a run reused and stored, as its record holds it.
+         *
+         *     `reuse` is the record's `results.reuse` block unchanged, `stages` and `scf` included. It is None when the run
+         *     was made without a stage store; `present` then says so and `reason` says why, because a run that reused nothing
+         *     and a run that was never offered a store are different facts.
+         */
+        RunReuse: {
+            /** Present */
+            present: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Reuse */
+            reuse: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * RunStage
+         * @description One stage of the funnel as it ran, with the settings it ran under (`use_cases.run_story`).
+         */
+        RunStage: {
+            /** Candidates In */
+            candidates_in: number | null;
+            /** Candidates Out */
+            candidates_out: number | null;
+            /**
+             * Gives
+             * @description what it gives, likewise from the method's declared artefacts
+             */
+            gives: string[];
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Role */
+            role: string | null;
+            /** Rung */
+            rung: string | null;
+            /** Seconds */
+            seconds: number | null;
+            /** Settings */
+            settings: components["schemas"]["StageSetting"][];
+            /**
+             * Settings From
+             * @description where the settings were read from ("tiers", "inputs.<section>", "gates"), null when the stage records none
+             */
+            settings_from: string | null;
+            /** Stage */
+            stage: string;
+            /**
+             * Summary
+             * @description the catalog's one-line summary of the method; empty when no method owns the stage
+             */
+            summary: string;
+            /**
+             * Takes
+             * @description what this stage takes, one sentence per artefact the catalog says its method needs; empty when no method owns the stage, which is not the same as taking nothing
+             */
+            takes: string[];
+            /** Unranked */
+            unranked: boolean;
+        };
+        /**
+         * RunStages
+         * @description The ladder this run climbed, in execution order, and what the cut ranked on.
+         */
+        RunStages: {
+            /** Quantity */
+            quantity: string;
+            /** Stages */
+            stages: components["schemas"]["RunStage"][];
+            /** Unit */
+            unit: string;
         };
         /** RunSummary */
         RunSummary: {
@@ -3212,6 +4172,48 @@ export interface components {
             /** Sha256 */
             sha256: string;
         };
+        /**
+         * Spectra
+         * @description `results.excited_records` of a run, in config order. Only the widths are not from the run.
+         */
+        Spectra: {
+            /** F Bright */
+            f_bright: number | null;
+            /** Floor Nm */
+            floor_nm: number;
+            line_width_eV: components["schemas"]["LineWidth"];
+            /**
+             * Method
+             * @description the level of theory's id
+             */
+            method: string | null;
+            /** Molecules */
+            molecules: components["schemas"]["MoleculeSpectrum"][];
+            /** Parent */
+            parent: string;
+            /**
+             * Rule
+             * @description how the band was read off the roots, in the record's words
+             */
+            rule: string | null;
+            /**
+             * Shift Nm
+             * @description what [calibration] moved every band by; None for an uncalibrated run
+             */
+            shift_nm: number | null;
+            /** Target Nm */
+            target_nm: number | null;
+        };
+        /**
+         * StageSetting
+         * @description One recorded knob of a stage. `value` is flattened to one cell: a nested table reads as `key=value` pairs.
+         */
+        StageSetting: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: unknown;
+        };
         /** StepEdit */
         StepEdit: {
             /** Baseline Toml */
@@ -3222,7 +4224,7 @@ export interface components {
              * Op
              * @enum {string}
              */
-            op: "add" | "remove" | "set" | "choose" | "site" | "revert";
+            op: "add" | "remove" | "set" | "choose" | "site" | "revert" | "move";
             /** Params */
             params?: {
                 [key: string]: unknown;
@@ -3479,6 +4481,66 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * TaskCalc
+         * @description One finished SCF of a live run, as its checkpoint line holds it.
+         *
+         *     The fields a progress panel needs and no more: which candidate and pose, which leg (vacuum or field), the rung,
+         *     how long it took, whether it converged, and whether the line was served from the store rather than computed
+         *     here. The line carries the measurement itself too; this route is about progress, so the energy stays in the
+         *     record.
+         *
+         *     `served` reads the line's own `reused_from`, which only a served leg carries, so it is a fact about the line
+         *     rather than a guess: a served leg has no `seconds` of its own, because nothing ran for it in this run.
+         *     `converged` is absent on a served line for the same reason, and on any line written before it was recorded.
+         */
+        TaskCalc: {
+            /** Candidate */
+            candidate?: string | null;
+            /** Converged */
+            converged?: boolean | null;
+            /** Leg */
+            leg?: string | null;
+            /** Pose */
+            pose?: number | null;
+            /** Rung */
+            rung?: number | null;
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Served
+             * @default false
+             */
+            served: boolean;
+        };
+        /**
+         * TaskCalcs
+         * @description What a live run has finished so far, line by line, from its own checkpoint.
+         *
+         *     `present` is False with a `reason` when there is no checkpoint to read: the task is not a run, it has not
+         *     written its first line, or it finished and deleted the file. A finished run's lines are in its record, not
+         *     here, so an empty list and a missing file are different facts and this says which.
+         *
+         *     `calcs` is the tail, oldest first, bounded by `lines`. `torn` counts lines that would not parse: a write cut
+         *     short by a kill is skipped rather than reported as a crash, and saying how many were skipped is better than
+         *     quietly showing fewer.
+         */
+        TaskCalcs: {
+            /**
+             * Calcs
+             * @default []
+             */
+            calcs: components["schemas"]["TaskCalc"][];
+            /** Present */
+            present: boolean;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Torn
+             * @default 0
+             */
+            torn: number;
+        };
         /** TaskLog */
         TaskLog: {
             /** Log */
@@ -3549,6 +4611,80 @@ export interface components {
             root: string;
             /** User */
             user: string;
+        };
+        /**
+         * WorkflowRunDoc
+         * @description One workflow run, read.
+         *
+         *     `table` is the workflow's own `format_results`, the same text `smeltery run` prints, so the app and the
+         *     terminal cannot disagree about what a run answered. `section` is the structured data behind it, for a later
+         *     screen that wants to draw it rather than show it.
+         */
+        WorkflowRunDoc: {
+            /** Answer */
+            answer?: string | null;
+            /** Calculations */
+            calculations?: {
+                [key: string]: unknown;
+            };
+            /** Campaign */
+            campaign?: string | null;
+            /** Digest */
+            digest?: string | null;
+            /**
+             * Files
+             * @description geometry and other files the run wrote beside it
+             */
+            files?: string[];
+            /** Id */
+            id: string;
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Section
+             * @description the workflow's own results section
+             */
+            section?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Table
+             * @description the workflow's own table; None when it could not render
+             */
+            table?: string | null;
+            /**
+             * Table Error
+             * @description why the table could not be rendered, if it could not
+             */
+            table_error?: string | null;
+            /** Workflow */
+            workflow: string;
+        };
+        /**
+         * WorkflowRunRow
+         * @description One workflow run in the listing.
+         */
+        WorkflowRunRow: {
+            /**
+             * Answer
+             * @description the run's own one-sentence answer, as it recorded it
+             */
+            answer?: string | null;
+            /** Campaign */
+            campaign?: string | null;
+            /** Digest */
+            digest?: string | null;
+            /** Id */
+            id: string;
+            /** Path */
+            path: string;
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Workflow
+             * @description which workflow wrote it: benchmark, refine or reaction
+             */
+            workflow: string;
         };
     };
     responses: never;
@@ -3844,6 +4980,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    compare_config_api_compare_config_get: {
+        parameters: {
+            query: {
+                a: string;
+                b: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigDiff"];
                 };
             };
             /** @description Validation Error */
@@ -4448,6 +5625,57 @@ export interface operations {
             };
         };
     };
+    pipeline_ladder_api_pipelines_ladder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LadderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadderOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     ligands_check_api_pipelines_ligands_post: {
         parameters: {
             query?: never;
@@ -4583,6 +5811,57 @@ export interface operations {
             };
             /** @description Request Entity Too Large */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pipeline_palette_api_pipelines_palette_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaletteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaletteOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5801,6 +7080,59 @@ export interface operations {
             };
         };
     };
+    mark_comments_read_api_runs__run_id__comments_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CommentsReadIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentsRead"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     run_config_api_runs__run_id__config_get: {
         parameters: {
             query?: never;
@@ -6256,8 +7588,8 @@ export interface operations {
     };
     run_lineage_api_runs__run_id__lineage_get: {
         parameters: {
-            query: {
-                candidate: string;
+            query?: {
+                candidate?: string | null;
             };
             header?: never;
             path: {
@@ -6273,7 +7605,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Lineage"];
+                    "application/json": components["schemas"]["Lineage"] | components["schemas"]["RunLineage"];
                 };
             };
             /** @description Validation Error */
@@ -6584,6 +7916,46 @@ export interface operations {
             };
         };
     };
+    run_reuse_api_runs__run_id__reuse_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunReuse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     run_scene_api_runs__run_id__scene_get: {
         parameters: {
             query: {
@@ -6648,6 +8020,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Snapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    run_spectra_api_runs__run_id__spectra_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Spectra"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    run_spectrum_api_runs__run_id__spectrum_get: {
+        parameters: {
+            query: {
+                candidate: string;
+                fwhm_eV?: number;
+                theme?: "light" | "dark";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    run_stages_api_runs__run_id__stages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStages"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    recompute_stage_api_runs__run_id__stages__stage__recompute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                stage: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRecheck"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Validation Error */
@@ -6994,6 +8542,48 @@ export interface operations {
             };
         };
     };
+    task_calcs_api_tasks__task_id__calcs_get: {
+        parameters: {
+            query?: {
+                lines?: number;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskCalcs"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     cancel_task_api_tasks__task_id__cancel_post: {
         parameters: {
             query?: never;
@@ -7092,6 +8682,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhoAmI"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_workflow_runs_api_workflow_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunRow"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_workflow_run_api_workflow_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunDoc"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Error */

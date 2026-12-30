@@ -61,13 +61,13 @@ def export_run(run, dest: str | Path) -> Path:
 
     receptor = results.get("receptor")
     if isinstance(receptor, dict):
-        (dest / "receptor.pdb").write_text(receptor_pdb(run) or "")
+        (dest / "receptor.pdb").write_text(receptor_pdb(run) or "", encoding="utf-8")
     elif isinstance(receptor, str) and (out_dir / receptor).exists():  # an older record: a bare path
         (dest / "receptor.pdb").write_bytes((out_dir / receptor).read_bytes())
 
     for name, entry in (results.get("poses") or {}).items():
         if isinstance(entry, dict):
-            (dest / pose_file_name(name)).write_text(pose_sdf(run, name))
+            (dest / pose_file_name(name)).write_text(pose_sdf(run, name), encoding="utf-8")
         elif (out_dir / entry).exists():  # an older record: a bare path
             (dest / pose_file_name(name)).write_bytes((out_dir / entry).read_bytes())
 
@@ -79,7 +79,7 @@ def export_run(run, dest: str | Path) -> Path:
             # Avogadro needs an element; use a dummy 'X' with the charge in the name is not
             # ideal, but keeps the file openable. The provenance JSON is authoritative.
             lines.append(f"X {x:.6f} {y:.6f} {z:.6f}")
-        (dest / "field.xyz").write_text("\n".join(lines) + "\n")
+        (dest / "field.xyz").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     index = dest / "README.txt"
     index.write_text(
@@ -88,7 +88,8 @@ def export_run(run, dest: str | Path) -> Path:
         f"candidates: {', '.join(run.candidates)}\n"
         f"survivors: {run.survivors}\n"
         f"unranked: {run.unranked}\n"
-        "\nOpen any .sdf / .pdb / .xyz in this directory with Avogadro 2.\n"
+        "\nOpen any .sdf / .pdb / .xyz in this directory with Avogadro 2.\n",
+        encoding="utf-8",
     )
     return dest
 

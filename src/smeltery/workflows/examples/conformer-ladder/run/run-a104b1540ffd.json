@@ -1,0 +1,2705 @@
+{
+  "blocks": [
+    {
+      "engines": [
+        "rdkit"
+      ],
+      "stage": "optimize",
+      "task": "geometry_optimization"
+    },
+    {
+      "engines": [
+        "ferric"
+      ],
+      "stage": "optimize",
+      "task": "geometry_optimization"
+    },
+    {
+      "engines": [
+        "ferric"
+      ],
+      "stage": "optimize",
+      "task": "geometry_optimization"
+    },
+    {
+      "engines": [
+        "ferric"
+      ],
+      "stage": "energy",
+      "task": "single_point"
+    }
+  ],
+  "campaign": "conformer-ladder",
+  "engines": {
+    "ferric": {
+      "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+      "dirty": false,
+      "kind": "python",
+      "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+      "source": "ferric.__build__",
+      "version": "0.1.0rc15"
+    },
+    "rdkit": {
+      "commit": null,
+      "dirty": false,
+      "kind": "python",
+      "provenance": "VERIFIED: index release 2026.9.3 (immutable)",
+      "source": "package index",
+      "version": "2026.9.3"
+    }
+  },
+  "ferric": {
+    "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+    "dirty": false,
+    "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+    "source": "ferric.__build__",
+    "version": "0.1.0rc15"
+  },
+  "host": {
+    "node": "vm",
+    "python": "3.12.3"
+  },
+  "input_digest": "a104b1540ffdfda952f0f3cbe33a7b6670fb5bf07f2925e37f37bb11b1968e34",
+  "inputs": {
+    "refine": {
+      "conformers": 40,
+      "keep": null,
+      "molecules": {
+        "aminoethanol": "NCCO"
+      },
+      "seed": 61453,
+      "window": [
+        8.0,
+        2.5
+      ]
+    }
+  },
+  "record_sha256": "f66583b7df985ef4c2527b1d28211153c3d543209cfbbc8b15f7a8a03529ac6b",
+  "results": {
+    "answer": "aminoethanol: 40 geometries came down to 7 at PBE-D3BJ/def2-svp. The lowest was also the lowest at MMFF94. Conformer 28 was 2.3 kcal/mol up at HF/sto-3g, close to the 2.5 window: a wider one may bring more.",
+    "calculations": {
+      "failed": 0,
+      "file": "calcs.jsonl",
+      "reused": 68,
+      "total": 68
+    },
+    "config": {
+      "file": "config.toml",
+      "inputs": {},
+      "sha256": "c4732e8e9f74fab6323dbfc0b3e6fa19437dd093f5d37516853265de840c0bbf"
+    },
+    "files": [
+      "aminoethanol.xyz"
+    ],
+    "funnel": [
+      {
+        "candidates_in": 40,
+        "candidates_out": 12,
+        "kind": "optimize",
+        "seconds": 0.14789213199992446,
+        "stage": "optimize-mmff94"
+      },
+      {
+        "candidates_in": 12,
+        "candidates_out": 8,
+        "kind": "optimize",
+        "seconds": 0.036759252999672754,
+        "stage": "optimize-hf.sto-3g"
+      },
+      {
+        "candidates_in": 8,
+        "candidates_out": 7,
+        "kind": "optimize",
+        "seconds": 0.044206420999671536,
+        "stage": "optimize-pbe-d3bj.def2-svp"
+      }
+    ],
+    "metrics": [
+      {
+        "direction": null,
+        "labels": {
+          "level": "PBE-D3BJ/def2-svp",
+          "molecule": "aminoethanol"
+        },
+        "name": "refine.lowest_energy",
+        "unit": "hartree",
+        "value": -209.9780302650416
+      },
+      {
+        "direction": null,
+        "labels": {
+          "level": "PBE-D3BJ/def2-svp",
+          "molecule": "aminoethanol"
+        },
+        "name": "refine.conformers",
+        "unit": null,
+        "value": 7.0
+      }
+    ],
+    "refine": {
+      "levels": [
+        "MMFF94",
+        "HF/sto-3g",
+        "PBE-D3BJ/def2-svp"
+      ],
+      "molecules": {
+        "aminoethanol": {
+          "conformers": [
+            {
+              "conformer": "3",
+              "energy_hartree": -209.9780302650416,
+              "geometry": {
+                "charge": 0,
+                "coords": [
+                  [
+                    -1.0563595897313747,
+                    -0.2651216535788804,
+                    0.753644127592137
+                  ],
+                  [
+                    -0.43628253276357537,
+                    -0.057938914292018966,
+                    -0.5617190121566406
+                  ],
+                  [
+                    1.0703308799897875,
+                    0.10655009453162946,
+                    -0.32592803937156917
+                  ],
+                  [
+                    1.28217799744368,
+                    1.0803435964190482,
+                    0.6646476699728554
+                  ],
+                  [
+                    -2.0713705101206976,
+                    -0.12423421185083945,
+                    0.7209608411314012
+                  ],
+                  [
+                    -0.8949339649368948,
+                    -1.2302600497789082,
+                    1.0679189490614236
+                  ],
+                  [
+                    -0.6418154131472085,
+                    -0.8583911408396905,
+                    -1.3152173569337817
+                  ],
+                  [
+                    -0.8345607018753527,
+                    0.894332247328999,
+                    -0.9723232092543809
+                  ],
+                  [
+                    1.4922055295166288,
+                    -0.8933323167780919,
+                    -0.03212609426996431
+                  ],
+                  [
+                    1.581164628264833,
+                    0.41505437844625626,
+                    -1.2630384004647637
+                  ],
+                  [
+                    0.5094436766821574,
+                    0.9329979706152736,
+                    1.263180524730616
+                  ]
+                ],
+                "symbols": [
+                  "N",
+                  "C",
+                  "C",
+                  "O",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H"
+                ]
+              },
+              "height": 0.0,
+              "heights": {
+                "HF/sto-3g": 0.0,
+                "MMFF94": 0.0,
+                "PBE-D3BJ/def2-svp": 0.0
+              }
+            },
+            {
+              "conformer": "29",
+              "energy_hartree": -209.973363236832,
+              "geometry": {
+                "charge": 0,
+                "coords": [
+                  [
+                    1.4635310909726813,
+                    0.6085783699672823,
+                    0.22884034825525876
+                  ],
+                  [
+                    0.48839614162394973,
+                    -0.04838533048220699,
+                    -0.632541744924171
+                  ],
+                  [
+                    -0.9561511585514166,
+                    -0.032736962104499966,
+                    -0.1174489791260266
+                  ],
+                  [
+                    -1.0807773663352434,
+                    -0.5840551201866326,
+                    1.185019316845309
+                  ],
+                  [
+                    1.1713954203157757,
+                    1.585713979813823,
+                    0.3725164934974134
+                  ],
+                  [
+                    1.4019473039353056,
+                    0.18820778624921813,
+                    1.1682630026187328
+                  ],
+                  [
+                    0.5094451989630511,
+                    0.42734086978216734,
+                    -1.63905648848457
+                  ],
+                  [
+                    0.8105647673268569,
+                    -1.1040657209796318,
+                    -0.7947908115763334
+                  ],
+                  [
+                    -1.6379373634222358,
+                    -0.5292800240449145,
+                    -0.8534128399893636
+                  ],
+                  [
+                    -1.2863020879023346,
+                    1.0255178696860063,
+                    -0.029307908041613734
+                  ],
+                  [
+                    -0.8841119468271592,
+                    -1.5368357178000234,
+                    1.11191961062472
+                  ]
+                ],
+                "symbols": [
+                  "N",
+                  "C",
+                  "C",
+                  "O",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H"
+                ]
+              },
+              "height": 2.9286044172501353,
+              "heights": {
+                "HF/sto-3g": 1.228377026346395,
+                "MMFF94": 2.569964942350917,
+                "PBE-D3BJ/def2-svp": 2.9286044172501353
+              }
+            },
+            {
+              "conformer": "28",
+              "energy_hartree": -209.97274035716217,
+              "geometry": {
+                "charge": 0,
+                "coords": [
+                  [
+                    1.3597133984503609,
+                    0.27318580880762344,
+                    -0.5910826836148636
+                  ],
+                  [
+                    0.46998779555363634,
+                    -0.4972790139234471,
+                    0.2631762630575776
+                  ],
+                  [
+                    -0.9715819621048577,
+                    -0.31083981286038936,
+                    -0.20778635476451635
+                  ],
+                  [
+                    -1.3792526002406815,
+                    1.0508681598378313,
+                    -0.11960069980671015
+                  ],
+                  [
+                    2.3021693597613706,
+                    0.3283672163962225,
+                    -0.1881654459072549
+                  ],
+                  [
+                    0.9973158112842799,
+                    1.2358120545573568,
+                    -0.6314087956831412
+                  ],
+                  [
+                    0.48952081437590855,
+                    -0.22566828674341513,
+                    1.3560019495114966
+                  ],
+                  [
+                    0.7294886913136363,
+                    -1.5780584739514218,
+                    0.21017239794146197
+                  ],
+                  [
+                    -1.6490181468605194,
+                    -0.9887557220000458,
+                    0.3672382006385304
+                  ],
+                  [
+                    -1.0412578247735023,
+                    -0.583151685518486,
+                    -1.2804915685156584
+                  ],
+                  [
+                    -1.3070853368228084,
+                    1.2955197553668263,
+                    0.8219467370349827
+                  ]
+                ],
+                "symbols": [
+                  "N",
+                  "C",
+                  "C",
+                  "O",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H"
+                ]
+              },
+              "height": 3.3194673112721182,
+              "heights": {
+                "HF/sto-3g": 2.254066175313089,
+                "MMFF94": 3.4202514874173704,
+                "PBE-D3BJ/def2-svp": 3.3194673112721182
+              }
+            },
+            {
+              "conformer": "34",
+              "energy_hartree": -209.972697195182,
+              "geometry": {
+                "charge": 0,
+                "coords": [
+                  [
+                    -1.4820236485865639,
+                    0.6744360126025816,
+                    0.19987387174947413
+                  ],
+                  [
+                    -0.671352388462096,
+                    -0.34422432417178866,
+                    -0.4617511637464718
+                  ],
+                  [
+                    0.7618240938246614,
+                    -0.46035976614668245,
+                    0.0605502229835278
+                  ],
+                  [
+                    1.3796292459649344,
+                    0.796012655555869,
+                    -0.17465909545137046
+                  ],
+                  [
+                    -1.5521478607050143,
+                    0.43492603320006396,
+                    1.1990999526153336
+                  ],
+                  [
+                    -0.934487177871959,
+                    1.5473621803172948,
+                    0.1848879678370999
+                  ],
+                  [
+                    -0.6077599382828489,
+                    -0.09727763514740259,
+                    -1.544070908754702
+                  ],
+                  [
+                    -1.1817905056490434,
+                    -1.330603740865548,
+                    -0.3961561920453067
+                  ],
+                  [
+                    0.7323082266079439,
+                    -0.7146378402750506,
+                    1.150970281033239
+                  ],
+                  [
+                    1.2953072241356414,
+                    -1.2972001669644042,
+                    -0.4573024335937231
+                  ],
+                  [
+                    2.2604927289237984,
+                    0.7915665917944098,
+                    0.23855749727290004
+                  ]
+                ],
+                "symbols": [
+                  "N",
+                  "C",
+                  "C",
+                  "O",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H"
+                ]
+              },
+              "height": 3.3465518627411246,
+              "heights": {
+                "HF/sto-3g": 1.3880635765882587,
+                "MMFF94": 2.863084855320572,
+                "PBE-D3BJ/def2-svp": 3.3465518627411246
+              }
+            },
+            {
+              "conformer": "21",
+              "energy_hartree": -209.97243446460158,
+              "geometry": {
+                "charge": 0,
+                "coords": [
+                  [
+                    1.2442685042660475,
+                    -0.29066367461384485,
+                    0.8337909508827274
+                  ],
+                  [
+                    0.4326702675990437,
+                    -0.594749293786768,
+                    -0.33873334371870295
+                  ],
+                  [
+                    -0.945936452779528,
+                    0.025742832599950957,
+                    -0.16384495721121234
+                  ],
+                  [
+                    -0.7698458795528769,
+                    1.437442117039603,
+                    -0.14235700805299142
+                  ],
+                  [
+                    1.2689626414627877,
+                    0.7334341357343674,
+                    0.9322246617225878
+                  ],
+                  [
+                    2.216458251099013,
+                    -0.5895894954443719,
+                    0.6917990534248478
+                  ],
+                  [
+                    0.3163089608250453,
+                    -1.6960262878500996,
+                    -0.4389794864802482
+                  ],
+                  [
+                    0.8353478102959822,
+                    -0.21862904337339892,
+                    -1.3150827442095163
+                  ],
+                  [
+                    -1.6196835108902041,
+                    -0.29327413629038684,
+                    -0.9973084461505693
+                  ],
+                  [
+                    -1.372019909514423,
+                    -0.35592901389420034,
+                    0.794613881150571
+                  ],
+                  [
+                    -1.606530682711124,
+                    1.8422418600792578,
+                    0.14387743864291694
+                  ]
+                ],
+                "symbols": [
+                  "N",
+                  "C",
+                  "C",
+                  "O",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H"
+                ]
+              },
+              "height": 3.5114177910876903,
+              "heights": {
+                "HF/sto-3g": 1.743683845293457,
+                "MMFF94": 2.2503364612893115,
+                "PBE-D3BJ/def2-svp": 3.5114177910876903
+              }
+            },
+            {
+              "conformer": "14",
+              "energy_hartree": -209.9711300170221,
+              "geometry": {
+                "charge": 0,
+                "coords": [
+                  [
+                    -1.7031558451091118,
+                    -0.25775064060648867,
+                    -0.08027741839610333
+                  ],
+                  [
+                    -0.35870339365934795,
+                    -0.029167971074213466,
+                    -0.5908066054169812
+                  ],
+                  [
+                    0.7614394252307289,
+                    -0.02146605055700099,
+                    0.46015016634600475
+                  ],
+                  [
+                    2.05579412998426,
+                    0.1401176013591467,
+                    -0.08521703178052059
+                  ],
+                  [
+                    -1.7588410955488782,
+                    -1.1836103198142487,
+                    0.365319642569263
+                  ],
+                  [
+                    -1.9208319944774654,
+                    0.42109307214404873,
+                    0.6622041684682892
+                  ],
+                  [
+                    -0.3446755873835876,
+                    0.9424820734072031,
+                    -1.138804850266225
+                  ],
+                  [
+                    -0.12117765379756507,
+                    -0.8039437489896111,
+                    -1.3520046398080012
+                  ],
+                  [
+                    0.7653964199925767,
+                    -0.997998576990506,
+                    0.9939758827201602
+                  ],
+                  [
+                    0.5243383568825454,
+                    0.7550200663381362,
+                    1.235300742779005
+                  ],
+                  [
+                    2.100417237887123,
+                    1.0352244949805995,
+                    -0.46984005703601556
+                  ]
+                ],
+                "symbols": [
+                  "N",
+                  "C",
+                  "C",
+                  "O",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H"
+                ]
+              },
+              "height": 4.329971005633626,
+              "heights": {
+                "HF/sto-3g": 2.4224036821399215,
+                "MMFF94": 5.826069481342883,
+                "PBE-D3BJ/def2-svp": 4.329971005633626
+              }
+            },
+            {
+              "conformer": "20",
+              "energy_hartree": -209.97010313144463,
+              "geometry": {
+                "charge": 0,
+                "coords": [
+                  [
+                    1.4700616367508537,
+                    0.043614974089142715,
+                    -0.7143260687729353
+                  ],
+                  [
+                    0.46150410047774587,
+                    0.11595828190037037,
+                    0.3379580480775081
+                  ],
+                  [
+                    -0.9299467460208061,
+                    -0.15382899137454006,
+                    -0.23822507716329536
+                  ],
+                  [
+                    -1.9590614906267179,
+                    -0.07743203875729307,
+                    0.7284279075044802
+                  ],
+                  [
+                    2.4098824590571217,
+                    0.1552312743245891,
+                    -0.31536979580013047
+                  ],
+                  [
+                    1.3512976633924714,
+                    0.8397327085295195,
+                    -1.355306709931046
+                  ],
+                  [
+                    0.42019927995694867,
+                    1.0824975050955772,
+                    0.9053186409440733
+                  ],
+                  [
+                    0.6886037584243169,
+                    -0.6707984046340769,
+                    1.0944561531797496
+                  ],
+                  [
+                    -0.9121871590727237,
+                    -1.1310189540962146,
+                    -0.7819899022990383
+                  ],
+                  [
+                    -1.1654172535496126,
+                    0.6216476631536777,
+                    -1.0014707535054297
+                  ],
+                  [
+                    -1.8349362490108578,
+                    -0.8256040182266627,
+                    1.3405275577386708
+                  ]
+                ],
+                "symbols": [
+                  "N",
+                  "C",
+                  "C",
+                  "O",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H",
+                  "H"
+                ]
+              },
+              "height": 4.974351434268395,
+              "heights": {
+                "HF/sto-3g": 2.3659675382903314,
+                "MMFF94": 4.5109749393246155,
+                "PBE-D3BJ/def2-svp": 4.974351434268395
+              }
+            }
+          ],
+          "nearly_dropped": [
+            {
+              "conformer": "28",
+              "height": 2.254066175313089,
+              "level": "HF/sto-3g",
+              "window": 2.5
+            },
+            {
+              "conformer": "14",
+              "height": 2.4224036821399215,
+              "level": "HF/sto-3g",
+              "window": 2.5
+            },
+            {
+              "conformer": "20",
+              "height": 2.3659675382903314,
+              "level": "HF/sto-3g",
+              "window": 2.5
+            }
+          ],
+          "smiles": "NCCO",
+          "stages": [
+            {
+              "dropped": [
+                {
+                  "conformer": "18",
+                  "why": "the same conformer as 15"
+                },
+                {
+                  "conformer": "26",
+                  "why": "the same conformer as 15"
+                },
+                {
+                  "conformer": "5",
+                  "why": "the same conformer as 15"
+                },
+                {
+                  "conformer": "27",
+                  "why": "the same conformer as 15"
+                },
+                {
+                  "conformer": "13",
+                  "why": "the same conformer as 15"
+                },
+                {
+                  "conformer": "24",
+                  "why": "the same conformer as 3"
+                },
+                {
+                  "conformer": "9",
+                  "why": "the same conformer as 29"
+                },
+                {
+                  "conformer": "17",
+                  "why": "the same conformer as 29"
+                },
+                {
+                  "conformer": "11",
+                  "why": "the same conformer as 29"
+                },
+                {
+                  "conformer": "31",
+                  "why": "the same conformer as 29"
+                },
+                {
+                  "conformer": "40",
+                  "why": "the same conformer as 29"
+                },
+                {
+                  "conformer": "8",
+                  "why": "the same conformer as 29"
+                },
+                {
+                  "conformer": "4",
+                  "why": "the same conformer as 29"
+                },
+                {
+                  "conformer": "1",
+                  "why": "the same conformer as 29"
+                },
+                {
+                  "conformer": "37",
+                  "why": "the same conformer as 29"
+                },
+                {
+                  "conformer": "2",
+                  "why": "the same conformer as 29"
+                },
+                {
+                  "conformer": "33",
+                  "why": "the same conformer as 34"
+                },
+                {
+                  "conformer": "30",
+                  "why": "the same conformer as 28"
+                },
+                {
+                  "conformer": "12",
+                  "why": "the same conformer as 28"
+                },
+                {
+                  "conformer": "32",
+                  "why": "the same conformer as 28"
+                },
+                {
+                  "conformer": "7",
+                  "why": "the same conformer as 6"
+                },
+                {
+                  "conformer": "16",
+                  "why": "the same conformer as 6"
+                },
+                {
+                  "conformer": "39",
+                  "why": "the same conformer as 23"
+                },
+                {
+                  "conformer": "25",
+                  "why": "the same conformer as 23"
+                },
+                {
+                  "conformer": "36",
+                  "why": "the same conformer as 19"
+                },
+                {
+                  "conformer": "22",
+                  "why": "the same conformer as 14"
+                },
+                {
+                  "conformer": "38",
+                  "why": "the same conformer as 14"
+                },
+                {
+                  "conformer": "10",
+                  "why": "the same conformer as 35"
+                }
+              ],
+              "in": 40,
+              "kept": 12,
+              "level": "MMFF94",
+              "moved_angstrom": [
+                0.1997,
+                0.1202,
+                0.3647,
+                0.3136,
+                0.5008,
+                0.3364,
+                0.1632,
+                0.3643,
+                0.2591,
+                0.295,
+                0.2455,
+                0.279,
+                0.4794,
+                0.1633,
+                0.308,
+                0.3537,
+                0.1997,
+                0.5244,
+                0.2106,
+                0.2818,
+                0.4562,
+                0.2138,
+                0.2669,
+                0.3412,
+                0.3418,
+                0.3513,
+                0.4911,
+                0.3557,
+                0.2933,
+                0.305,
+                0.1635,
+                0.3672,
+                0.2623,
+                0.2578,
+                0.2098,
+                0.2507,
+                0.3236,
+                0.1643,
+                0.2107,
+                0.4029
+              ],
+              "seconds": 0.14789213199992446,
+              "steps": [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "window": 8.0
+            },
+            {
+              "dropped": [
+                {
+                  "conformer": "19",
+                  "why": "2.7 kcal/mol up, past the 2.5 window"
+                },
+                {
+                  "conformer": "23",
+                  "why": "2.8 kcal/mol up, past the 2.5 window"
+                },
+                {
+                  "conformer": "6",
+                  "why": "3.1 kcal/mol up, past the 2.5 window"
+                },
+                {
+                  "conformer": "35",
+                  "why": "4.1 kcal/mol up, past the 2.5 window"
+                }
+              ],
+              "in": 12,
+              "kept": 8,
+              "level": "HF/sto-3g",
+              "moved_angstrom": [
+                0.0682,
+                0.0647,
+                0.053,
+                0.0657,
+                0.0323,
+                0.0849,
+                0.1026,
+                0.0432,
+                0.0538,
+                0.0227,
+                0.0329,
+                0.0536
+              ],
+              "seconds": 0.036759252999672754,
+              "steps": [
+                7,
+                6,
+                7,
+                6,
+                5,
+                9,
+                9,
+                6,
+                6,
+                5,
+                5,
+                8
+              ],
+              "window": 2.5
+            },
+            {
+              "dropped": [
+                {
+                  "conformer": "15",
+                  "why": "the same conformer as 3"
+                }
+              ],
+              "in": 8,
+              "kept": 7,
+              "level": "PBE-D3BJ/def2-svp",
+              "moved_angstrom": [
+                0.1128,
+                0.0398,
+                0.0675,
+                0.0563,
+                0.5331,
+                0.067,
+                0.0351,
+                0.0317
+              ],
+              "seconds": 0.044206420999671536,
+              "steps": [
+                10,
+                8,
+                8,
+                7,
+                66,
+                21,
+                35,
+                52
+              ],
+              "window": null
+            }
+          ]
+        }
+      },
+      "windows": [
+        8.0,
+        2.5
+      ]
+    },
+    "reuse": {
+      "enabled": true,
+      "engines": {
+        "ferric": {
+          "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+          "dirty": false,
+          "kind": "python",
+          "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+          "source": "ferric.__build__",
+          "version": "0.1.0rc15"
+        },
+        "rdkit": {
+          "commit": null,
+          "dirty": false,
+          "kind": "python",
+          "provenance": "VERIFIED: index release 2026.9.3 (immutable)",
+          "source": "package index",
+          "version": "2026.9.3"
+        }
+      },
+      "identity": {
+        "ferric": {
+          "commit": "322c0016012a3f161e3b94ebf8e99b73f2ad3b6b",
+          "dirty": false,
+          "provenance": "VERIFIED from ferric.__build__ (stamped at build time)",
+          "version": "0.1.0rc15"
+        },
+        "numpy": "2.5.3",
+        "python": "3.12.3",
+        "smeltery_source_sha256": "9b6e96f83c9e5221c5d20c962a9546712d4e0b724612a66de6712fd7e718ae08"
+      },
+      "plan_digest": null,
+      "reusable": 68,
+      "reused": 68,
+      "schema": "smeltery.reuse/1",
+      "stages": [
+        {
+          "cacheable": true,
+          "digest": "1f5461064fdf38551e6b3d5d6cab7bf60e85c4ac2a8c86e1496b5d42e0430e3c",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 1 MMFF94",
+          "kind": "measure",
+          "output_digest": "7d87b375c17376d72fbf12554e93f0adb6f2bea54d0f87ad8e89dff872415590",
+          "output_digest_timeless": "ac5e6820efece38568394a991368c93822c63a90882639f388833cfedbe017f2",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "1f5461064fdf38551e6b3d5d6cab7bf60e85c4ac2a8c86e1496b5d42e0430e3c",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "db0da98c0b2d5762b729e0bc1ca3115ef86d192948adc9781c0a651baa4e2e29",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "1d2468e108f3338d5d704961eccbe3133f0b30126092e952e169c407a35397f2",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 2 MMFF94",
+          "kind": "measure",
+          "output_digest": "692681ffc2faa277c7bf13fbed4c51160e2e109b9850e88968555744b40e4a88",
+          "output_digest_timeless": "e57cd2f01585ae0dbc4418bf460469a84ccbd70df899d28ec45371124f0beb10",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "1d2468e108f3338d5d704961eccbe3133f0b30126092e952e169c407a35397f2",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "f0ee910377ed1004b65b82d306bc6db003d8cbaf618d42da46b60d88e80b09fb",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "727eec7a394d6268979fc8248284c738c8e106cbf7a10b4e9446851adf837c5c",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 3 MMFF94",
+          "kind": "measure",
+          "output_digest": "bce2a197419874edd00bfbcd49f5fa7511b1330f8c2a2d9ab44c98be4369b100",
+          "output_digest_timeless": "9423228cabd1a8083b5f138a9fc024d053b302bca29845552c3e7dfc223c0939",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "727eec7a394d6268979fc8248284c738c8e106cbf7a10b4e9446851adf837c5c",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "7b8c587cbe9c06b9d50e74c8bc3b5af020debea22985b0af65da18054c48c606",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "f14e1f171304333c428ff2e9d2d97aa74b30657795c3a2a780a656fd8a8e23f9",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 4 MMFF94",
+          "kind": "measure",
+          "output_digest": "5e25db4dd2aa561f3b8872fe142b4806b5e181880805cacf066f92f5ba3853a5",
+          "output_digest_timeless": "22a8b5473ed0a40dc772ec40c1ef40a454cbe8c2fcbcc794f96b6d3c461ec4a6",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "f14e1f171304333c428ff2e9d2d97aa74b30657795c3a2a780a656fd8a8e23f9",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "7aea0335de7eb1797a1419b110d826bd9266fc0a272e09db4c774e03c3abdd81",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "9cac07ee71180ec9ada53e91f8658d7b89f43d5f5ecaf5be6b623a8800a87e7c",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 5 MMFF94",
+          "kind": "measure",
+          "output_digest": "80372ce34a765f4a5292d5078b9861033419f9a35d99f0f1dd18786446607957",
+          "output_digest_timeless": "bc3c0b299645ab85a1996d17eb6f8e45a1d75e6a24ac74fdd76324814e5e0994",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "9cac07ee71180ec9ada53e91f8658d7b89f43d5f5ecaf5be6b623a8800a87e7c",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "0cfb255a5d2ae8e1978e7b4fd354d2350d882e811c459954a6ac0f68ab2b93b3",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "c5098860dd1b225932fb3a96e69bdbb3ab38f1b7704c2d31db3027f6712cb292",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 6 MMFF94",
+          "kind": "measure",
+          "output_digest": "b65ea9c72849a9f87a18641a00a3ef8640e985d26a71e0866d8b5866346487b0",
+          "output_digest_timeless": "fa3e73a8470f76ed5d10ab0ff2adbb92d95a11189e9e7834eeb09e79667b4e9e",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "c5098860dd1b225932fb3a96e69bdbb3ab38f1b7704c2d31db3027f6712cb292",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "1d08ebc6775004ec86bdd36caf9721613d3469f556e05b08342d45e382230b51",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "9576f5836db7c3bc00603c0efb6decf07391f7e3a670748ab2ca26ea313c6820",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 7 MMFF94",
+          "kind": "measure",
+          "output_digest": "21132aef8c0aee1c38c37c9b437aed0f95d9ba47267cedeedfcb7192356bfb55",
+          "output_digest_timeless": "38528b68b1056fdcad292ddb83f8a9a71a9a88e6dd50e685bcf178c635b0ab01",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "9576f5836db7c3bc00603c0efb6decf07391f7e3a670748ab2ca26ea313c6820",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "5b6632a1258184b8fcc9fe6b7103bb5b73a18e27d914d063dfaad27246388727",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "94f3f14ee2f7e8a753f3f15ad65fb3eda17cf4bdcb5ec93e0e76ed3e7adc0697",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 8 MMFF94",
+          "kind": "measure",
+          "output_digest": "896c4f3524e0db25b65270f7ac244ae2772cf30e6b62d070de09cd262f10ec60",
+          "output_digest_timeless": "6002f793980d78bc991aeea076ecd504e98c5a28c6c20e92632a09e376896091",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "94f3f14ee2f7e8a753f3f15ad65fb3eda17cf4bdcb5ec93e0e76ed3e7adc0697",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "4b1889ae4cbedd02bcf2d5a42ae56281708f411a264f0878a6e5629dc533029f",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "75db96c8547ff8becc19ad13d85dea6f0729a6481c8f332057a3fd776afd68bf",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 9 MMFF94",
+          "kind": "measure",
+          "output_digest": "4cbf3644354a9af79f698f4da42c76ac5e1f278e5f4c21905bfc18d1557561cd",
+          "output_digest_timeless": "295eac21606cb5db731e22afcdd80ab76bdf829ff8bd5af20cd49f2ac0fc1ead",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "75db96c8547ff8becc19ad13d85dea6f0729a6481c8f332057a3fd776afd68bf",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "19fa2b1401fd84ed7b6845f210bfd117ef6956811a86ef2e6f48260b7425702d",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "926939d41174dcbfcd379e3fc501684fd374046b584ce042b6bf8962be2aa6c2",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 10 MMFF94",
+          "kind": "measure",
+          "output_digest": "860f8b2b8adf9615f3ce6abfe39d2f45aab9fa49bf8708a6236287d443314128",
+          "output_digest_timeless": "8d89e49f632c3d07bf9c2ff6b5eb26f0abc0d20dc9fc58c113363c6fe979d11d",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "926939d41174dcbfcd379e3fc501684fd374046b584ce042b6bf8962be2aa6c2",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "dcb93b4f5004e78548c058e9b158b308c2c41276f300a41d9abbf8aa3a3d940b",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "b35c6140e231dc4c9be5939e314632bb3adfd2259b2f59394363b193d1da0692",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 11 MMFF94",
+          "kind": "measure",
+          "output_digest": "9b9073df1f04dbfb0043e38a1b7f06ce05119ec293017a3977bc93dbffa37f12",
+          "output_digest_timeless": "b703a526e1ee2583a2aabb3c3377c45f065eafb496668537016af35acc5cd4dc",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "b35c6140e231dc4c9be5939e314632bb3adfd2259b2f59394363b193d1da0692",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "c43c092cba73c27881218046fd12ac9a48b1bb582bb0aec172b044e2f555e48f",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "03bb49f9d698f93dfe464bb9c2b5500a2545adc91a92afc870e33f976778081c",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 12 MMFF94",
+          "kind": "measure",
+          "output_digest": "d3354f11062c5eafdd0b20e2b7b5942b08f43f030cef4a9d1b9df8b7091895e7",
+          "output_digest_timeless": "dddf83334e4796a1fa54c9b6297ba08a0cc9be75734152866fb7997195dfb15d",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "03bb49f9d698f93dfe464bb9c2b5500a2545adc91a92afc870e33f976778081c",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "296d5e7bad4ebf21616a006cba659949630b034e96abc9d6627f08581a7529a7",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "c5a0280d229d6a194813ed9552bc621f09d7e0f777ee1e38a6b2e821c56c57ca",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 13 MMFF94",
+          "kind": "measure",
+          "output_digest": "b2a98650ed71f94c2d3b8e83f1032eb177f250e5be71a59c4623a48d34e1854d",
+          "output_digest_timeless": "a84fbfbd9eb2a1f0192c953999821f3805c7a779ce663b57c9ec18b61b6d444f",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "c5a0280d229d6a194813ed9552bc621f09d7e0f777ee1e38a6b2e821c56c57ca",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "ec9018abf72a76169aedab48707b231dfbe3296c831f923f50da218b0e120dec",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "3458c4a4db9598cf13f17244e137adc5d99c38cafeb7532a65319ece4206c8fd",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 14 MMFF94",
+          "kind": "measure",
+          "output_digest": "d56f14738fb80d619ebb68880c37f7289f9d5ec1bda47ae8efb9ab546acb5419",
+          "output_digest_timeless": "14eefb33b14c2f39d1448fc670027a716b4a431e6300644732026b2ee5263b6c",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "3458c4a4db9598cf13f17244e137adc5d99c38cafeb7532a65319ece4206c8fd",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "39697c5004197f94baa2a104b7b486f2aa9474d22698c65de0bd4c9c18961144",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "7d2ed91175a4f7a2f9a34cbcf04f137f8d93f4f7765e62d4f42330f61ea8dc9f",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 15 MMFF94",
+          "kind": "measure",
+          "output_digest": "2c44365087b4590e73a98edff50f0d71ee022b7064e96ba5543d248627012fb2",
+          "output_digest_timeless": "4a42e62990f62c7c19efaa4d0adc818a965e6fbfa8ef8ced71078f66f586a1ca",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "7d2ed91175a4f7a2f9a34cbcf04f137f8d93f4f7765e62d4f42330f61ea8dc9f",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "db74bd8842b757df2218fa3c078a0d1768df681831b11f73c544083ced647f73",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "387d698ecedaa37f460708cb4672d74bbb9b8533c8bb69e192c40106705dc6ee",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 16 MMFF94",
+          "kind": "measure",
+          "output_digest": "b4a0633ed5a420d163c2d4115e975bbb7fe5f0fd6e65ad8a3399d2c3ca24d753",
+          "output_digest_timeless": "0e4666a52a38c8d05c901787ef2f83fdaadd8794b586a87e7a6c5be1711ed970",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "387d698ecedaa37f460708cb4672d74bbb9b8533c8bb69e192c40106705dc6ee",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "9b78c49301b758b4f7416d673db518a9429017c5b6bd1e27795138cd9af619d2",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "7ad5ab7c15652a3e16c57188daf86191b65260f8dc91c0009e2306ded2f208d7",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 17 MMFF94",
+          "kind": "measure",
+          "output_digest": "ef1a8dbc9386df713e729ba0bd951aba1f3463733397dbbb6975627fce700321",
+          "output_digest_timeless": "270e4ed58bee4cc05ac1d1834caba572cd989199c84412bbe67cb9239e41883c",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "7ad5ab7c15652a3e16c57188daf86191b65260f8dc91c0009e2306ded2f208d7",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "20dc80469f4350f386983158540643c8170e2a307fc5f4ba08642fa44220b39c",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "eec9dfddb6882c67844ff6e8efe94097bc627fbed2365070cb6d6800ec52a146",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 18 MMFF94",
+          "kind": "measure",
+          "output_digest": "d875731bb866e2119f566214629e18f54aef4625676c1b2797eb6e11e0f7c7b8",
+          "output_digest_timeless": "e63e42546cf16a8b508f638994dfb2ebc58da59beb2c915097ff1b1f2e014355",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "eec9dfddb6882c67844ff6e8efe94097bc627fbed2365070cb6d6800ec52a146",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "d0104c36566dbdaa16e5969d99168dc0087ecd0495c0dd553e843f3a59d3d1d4",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "fe33692ca9d707e2eb8e939df9fb3ae7c29f86df75e273a50a490f47f8bbbd4c",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 19 MMFF94",
+          "kind": "measure",
+          "output_digest": "d8afb1152bb61f6020071e51ab46ed695dffd2dce4bd960a1a2ef7245e830142",
+          "output_digest_timeless": "b8bd3fc7dd0d77682ac9af247e2e5e75da74edd8f653f2d082d012d98f5121a7",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "fe33692ca9d707e2eb8e939df9fb3ae7c29f86df75e273a50a490f47f8bbbd4c",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "b5983229b9ee8f77d374a5d624fa85879d27630e31a5e2ad1c60ca65295cb228",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "b8d53d7c640d010d0621881d6388d4df2da1b99f9cb52045e1fe7260df57f09c",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 20 MMFF94",
+          "kind": "measure",
+          "output_digest": "1b4f8f0548b992f1eb7588c32f6bd6e6d2d48affa27c93ee981ac21662f2011a",
+          "output_digest_timeless": "bcb0bb673c3c519f56a7205f3cbd09031039995d4e3ee650d60fb10ed5521e5c",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "b8d53d7c640d010d0621881d6388d4df2da1b99f9cb52045e1fe7260df57f09c",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "3b86b7c044f44248f9e7e4e1e5354498a3cc82604c6a0dc2787e1e926eab8489",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "b20833a6bd7d5e5958e21541184adf20bcb5646bdfd6a24232bc80fa63f232dd",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 21 MMFF94",
+          "kind": "measure",
+          "output_digest": "768449bcaf82e49a5687590aad4d3258bfa1daa31273a4e019a04dc3aac10ff6",
+          "output_digest_timeless": "9dd37cabb134209169fbc7b3e6b9a420c77123f0077067577e24abbc5ee092cb",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "b20833a6bd7d5e5958e21541184adf20bcb5646bdfd6a24232bc80fa63f232dd",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "52dc2ada945aca01cb7e12116627707c145c233f427e99e31348caa995a7d2a9",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "6988a13a074aeb4d921d9eab0055f78689b6296aa223fd01d615a6ef640db3d2",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 22 MMFF94",
+          "kind": "measure",
+          "output_digest": "b1d3c54c0bdce7ba2cfaee21a1f0411519705754e9747b8eafc5864202c6b67a",
+          "output_digest_timeless": "68c3bed41478c8052649224da8da24c6bf97bb888beff8fcb462f1dd48a6a70c",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "6988a13a074aeb4d921d9eab0055f78689b6296aa223fd01d615a6ef640db3d2",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "b9b92584f37e0a7e90c9dee737c7fb528169dae052257fe0ef46221e7fb7e9bf",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "a831ea2c7285185cafac5d065813b0385b652f83f6c71302437e5ddcf8ae27d6",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 23 MMFF94",
+          "kind": "measure",
+          "output_digest": "8a1ae6e18f56c983d86950864c86a70e13a0bb4876bd265ebb65103facbe0683",
+          "output_digest_timeless": "a264b4dc8af1b1141d644a09c9520d5225caed886c042c258473d048a1da194b",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "a831ea2c7285185cafac5d065813b0385b652f83f6c71302437e5ddcf8ae27d6",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "3214f5bbe62e93fa425f7f96f7f4e50168f40de179616f2c07fc3e833a8e5c7e",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "5a5110d9bf709ca35d2fd5e335e8aff4960bb1d2057112286bf9c21d210ea66b",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 24 MMFF94",
+          "kind": "measure",
+          "output_digest": "788e73571d3b7715d0415fc38af51a7d75baf21bc799ba5cde4347d32bcb63a2",
+          "output_digest_timeless": "570ed5688f4aa6fa70788cc0a46da9cf262a79e725b0ef8d661497e15d4da0ad",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "5a5110d9bf709ca35d2fd5e335e8aff4960bb1d2057112286bf9c21d210ea66b",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "42182a9425fde15c0021a927602edcb6f3427372084278f7d30cdb866ce86f2c",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "1c2ce05ce55b60fed09277d01a8458675df896e04c8baa0c38ffbc99f023b69d",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 25 MMFF94",
+          "kind": "measure",
+          "output_digest": "ee25bd902dedd49ea59d40568b20d237a987ed99fd3e9e995c991ebb81c79da1",
+          "output_digest_timeless": "4bb1791298dcd8a70391ebc01b035647b8bc3dcff2006c31b153e4c306a8eab2",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "1c2ce05ce55b60fed09277d01a8458675df896e04c8baa0c38ffbc99f023b69d",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "48526ea80968da9efef11d633313b12161f4864102926ce05165b08a145246d6",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "13199fdc38678ba23e6a08cb8948a096fb2c1de30f6811e87873a6d06617c732",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 26 MMFF94",
+          "kind": "measure",
+          "output_digest": "0b7db61f06b9216c71cfef837584e54e5654b02747436cefff67423072264dd9",
+          "output_digest_timeless": "bd3c32e0a862b3cefe7bc093dc1878b5fee5daf913f7abf3c0b9e4548d2acbab",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "13199fdc38678ba23e6a08cb8948a096fb2c1de30f6811e87873a6d06617c732",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "15e5adf315acc8f28a6f29054e14834b1700a062eb222216f43f87f2f69f1ac9",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "ce69af30696f069aa9e3220f8f60b696c53214a9a81cb93492c46fb2f5349cc2",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 27 MMFF94",
+          "kind": "measure",
+          "output_digest": "ef3a7fbf7eef08fc5d33b8706f99bf87a808f7f5bb71c591ed7c8c51b7b7afed",
+          "output_digest_timeless": "f45d5019daf1236715f41efac8ec4427bfcccdb33a9db2bf95694ae1e3cb5e48",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "ce69af30696f069aa9e3220f8f60b696c53214a9a81cb93492c46fb2f5349cc2",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "fcdc4ce3c74a38377ece9d72bf00e3315cde36172c94bbc008f506afa5628a93",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "1b086955c16c680061c9236b02aa3399961bd8965282bbed2501f2b73e6a7e97",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 28 MMFF94",
+          "kind": "measure",
+          "output_digest": "1ac773a32de45414ee4bcbeccb8380feba5038f690402e61b5ca29446e893d8a",
+          "output_digest_timeless": "7d7085a96a2d4b67844fb72d081d66fa845d45492e98ca1e7e1d5b595f19a13b",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "1b086955c16c680061c9236b02aa3399961bd8965282bbed2501f2b73e6a7e97",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "e49906280e52e33c810c6831042b0035b02231699304a99f03065ccb5d1a9812",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "99088a0d1828f44a658fa02351c5bce6a3b743360a2aeac9b7cf5bcdd9fa64b9",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 29 MMFF94",
+          "kind": "measure",
+          "output_digest": "191d18b02cf23eb81db172bdcb24225199e9ad58bdea894622fb6e707b210bb9",
+          "output_digest_timeless": "49f469c0c50d8a4f4f04af8546bbbf71c101c566c6a173f1259c57bcd8f2621b",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "99088a0d1828f44a658fa02351c5bce6a3b743360a2aeac9b7cf5bcdd9fa64b9",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "19731f110c9ec1ad0343d615d26cd8fa9c61b6b7edb44678a54490859930774e",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "d3a051489258383aede595ec43aa3953208a2613d386975fcf739bcdcd95fbeb",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 30 MMFF94",
+          "kind": "measure",
+          "output_digest": "1fa5b0499c445d90e656dfb9dad3cdb2dc81ef59b6a8be8c4e38c7dd36321311",
+          "output_digest_timeless": "a1ea647d352109bd5a4f281eee2d43481bf0cfde016e5268a70fa31a2e7435ff",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "d3a051489258383aede595ec43aa3953208a2613d386975fcf739bcdcd95fbeb",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "27ac0936184e33c1f0872640367d28e3caa5f98c44aea5679d4038c2be25257e",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "8cc0423f511dbac1d58257c090a617ddb3194990a437e6d64522b4013c3677c1",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 31 MMFF94",
+          "kind": "measure",
+          "output_digest": "480ee9ce5960ad1b808796aec703ed08ad07e04ae92f599f03b75bd8e9369762",
+          "output_digest_timeless": "f72644cb9e1fc9c64b3f9c0f3e8559b2370f01c2738de5f26b4198aaafe0bced",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "8cc0423f511dbac1d58257c090a617ddb3194990a437e6d64522b4013c3677c1",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "d7978098aebb35a5e69852885620b0eb80b4d798675cc145ae71e4ecb16efd90",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "64974a2f90740dd2ab61ab425de1d68c24b00943087ce1db54b5654fe73a492e",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 32 MMFF94",
+          "kind": "measure",
+          "output_digest": "a313c60a062fd4ab5d01e7a8d33c673cf7cd2755813aa1e0ead56ec540648f0b",
+          "output_digest_timeless": "08664789f463a28416708a8475a82df3cfaa2f83b9c0bccc13465bb03599c461",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "64974a2f90740dd2ab61ab425de1d68c24b00943087ce1db54b5654fe73a492e",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "5e3e3fbff5976b515d59d26549f855445d34b0f2f153ffbb0d9f8c3cd8967838",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "738d857a7724dff13011a89a138bfc9e44d3cd349fff23fac852628220e53ae0",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 33 MMFF94",
+          "kind": "measure",
+          "output_digest": "0bd7ebd6c2a0d40d377d21c70627e80ff1de25bc740c5294e8654654def9fb2d",
+          "output_digest_timeless": "eb9806402225160b2c961fa63fc2068a8e3f17d750075b7fd1369d8dd8b6927e",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "738d857a7724dff13011a89a138bfc9e44d3cd349fff23fac852628220e53ae0",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "2a6f5b0e46e22d48c27446eead9e0fc3579e6583399a7d4affc12d3c6ae708b0",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "22576e9969d196b95d0b4bb73c7772a7e77e9fb11c2cabfc90500eaabe0d7cda",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 34 MMFF94",
+          "kind": "measure",
+          "output_digest": "af307ddace60e9f4d3d71961d8a973d81c1aef79a3c796f6d0ce003819351ec9",
+          "output_digest_timeless": "f8514842ba2aae9ed29742ee54da84889834a56274e10c83168ae0748dcb692d",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "22576e9969d196b95d0b4bb73c7772a7e77e9fb11c2cabfc90500eaabe0d7cda",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "32607c3007467f4af6aab5c0a79aca264a1a979906de293227901ded27ddbca6",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "db1f3ecad5e0a3631c98396b1f379feb972775b474aa71a622c46a810994d817",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 35 MMFF94",
+          "kind": "measure",
+          "output_digest": "d92eb936775d3ce9d4630fbf2e3d1d3bf48973eb50e1846c4c9a2aae8d7de29d",
+          "output_digest_timeless": "e74561774581c2a853a7973afb091274f4ce6a9c912d1563d549e9e6969a7bb2",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "db1f3ecad5e0a3631c98396b1f379feb972775b474aa71a622c46a810994d817",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "29bdfc2ffea894de570064b51829b37f8921630ffd38143e7d767b48b4d829a9",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "ce38ff9a15d79090743526a30da3a210015fb0f7a322dabf6cb0829a4cc2f5de",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 36 MMFF94",
+          "kind": "measure",
+          "output_digest": "547e694335b5746215869661c157ecd9565cbe4309ee7453839141cf503de4c1",
+          "output_digest_timeless": "4f28ee4a6acac47c4bb518284ed30a418cf66e0a1d1b6510928dbdffdd0d877f",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "ce38ff9a15d79090743526a30da3a210015fb0f7a322dabf6cb0829a4cc2f5de",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "6cc3b29e6d9a9cfab7dc92091b549991f516814f1a0dba59994b47bb07841719",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "e4e7244f9044568f7819def577cd02d2536424fa0cdf898bf2d95dd8f834c680",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 37 MMFF94",
+          "kind": "measure",
+          "output_digest": "4007271ffaa863bbbc0a46cb1b736d81481bea261d3078ba7f44db7f0a748048",
+          "output_digest_timeless": "b74c0c34d4247632997119d97bab8ebf6bacffa5999f84f2ece419057eedb27e",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "e4e7244f9044568f7819def577cd02d2536424fa0cdf898bf2d95dd8f834c680",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "4112c1e0cac2a94322a4fa31f4e020aa0d857a74a1c57dab61331a7b59bc9ded",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "9a479b073bac4c7b7f0aec49a6722892b1fcbd40a5233329667f6a67b195dea6",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 38 MMFF94",
+          "kind": "measure",
+          "output_digest": "80c4d84bbb5393bb7d8b5466e75ffbcd79362737710b9c28bd511347e7291da0",
+          "output_digest_timeless": "84b820409d82a27eb389b9418b62c98d3f7072757852d1730eb8e3d83e453e13",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "9a479b073bac4c7b7f0aec49a6722892b1fcbd40a5233329667f6a67b195dea6",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "8b081cd26e9945caf734dac4711de13797223728fa1b74934e3ae0966ae2bfd4",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "596572058443c79bca5a5b8f90b867420efd6d11e59e2a670fe88efc49239410",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 39 MMFF94",
+          "kind": "measure",
+          "output_digest": "468624a727d7c52b20561d0e831fc925075e3706acdf4211610bb814eda5c23c",
+          "output_digest_timeless": "ebf9dc110f9b481df8e6a819e56dd721323d56b75a82b6a197f5eaa0606604a3",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "596572058443c79bca5a5b8f90b867420efd6d11e59e2a670fe88efc49239410",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "41469f9575ef8c38520caafe3a7ea235f031541ba1016bfb5e64b21cf66d355d",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "7b01201e2cdb0a0061d344dec7623f2aa56f13c39439f846390e2f8fedc962cf",
+          "engines": [
+            "rdkit"
+          ],
+          "item": "aminoethanol 40 MMFF94",
+          "kind": "measure",
+          "output_digest": "d81f8e95193db5a7a2ca01c878f69cb2fefb6b1d6dbc41371059bea5c2ff7636",
+          "output_digest_timeless": "65653a88d9f8fdadd8239703bb8c359ffd3bd2c231401fce3ac90e493e64f866",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:57Z",
+            "digest": "7b01201e2cdb0a0061d344dec7623f2aa56f13c39439f846390e2f8fedc962cf",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "bde79bd47ac1dfad357a8311f3a1ad32c825c3b662cf856ff220b365d5085b70",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "903de0655d723bdfd10d373a9f4a419af32ca0e9ed483aa64836eb231a7cee97",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 15 HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "d2062aa7cabf23c2ccf30c30d4d17f5b5accc2e4cf42bce0df60cb533aca4c39",
+          "output_digest_timeless": "0a2654d9b9f0b5aadbbcdd08e30941f990a3a766bd0ff1eed4f739fe7504ec66",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:50:59Z",
+            "digest": "903de0655d723bdfd10d373a9f4a419af32ca0e9ed483aa64836eb231a7cee97",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "5f08ac9132f30d4c608580073f79716e50dcbc50e4ea858b074a37efc07e1c50",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "6366a59d29ffbe7bd29f9cdb050062da9b66ba1eb9a54f1f7c457c1b13f31d40",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 3 HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "4459e7e41ddfde808817511f9fe285f8b258038d802b503af45eb1e148bb479a",
+          "output_digest_timeless": "bcd57ffe0298062e770721eec7e4cc1e74e4a4680e531b69571eb9b872e7e959",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:00Z",
+            "digest": "6366a59d29ffbe7bd29f9cdb050062da9b66ba1eb9a54f1f7c457c1b13f31d40",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "ab34734bc8b887ea88ad42eca56dc764f14bb0259e91cf42d99831dcb30e3db8",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "7b6a5927ad0cc6205b4c95111ef556f4a53bfdded9b187f4eb6cf086c4a62e6a",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 21 HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "e0830aff12fc188f66c670f595a9aaca0376398ffd92227547f1e7e56d2fb8c1",
+          "output_digest_timeless": "28d1e82b56b3cff5383d34aab1903bba513240c85fbd39d55bda3532f41815d7",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:01Z",
+            "digest": "7b6a5927ad0cc6205b4c95111ef556f4a53bfdded9b187f4eb6cf086c4a62e6a",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "869be8baf447a3faec2a4e28532caecca39abb412bf0aa3f9eb7c245f315bdd2",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "d80fb5c911eba76e1c6aad205fe24d3bb4a9e900168afb6d37164cba9646808a",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 29 HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "f064c6793befff28cf10a55ec4c2a6af44ff7c248687fb27da155e4180530b74",
+          "output_digest_timeless": "2452ff14dfc278a43843ce0fd37e91c3c0f2cdcf10ad305612748c1bc8488206",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:02Z",
+            "digest": "d80fb5c911eba76e1c6aad205fe24d3bb4a9e900168afb6d37164cba9646808a",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "41ce6b5a679d1927763c370bac604a338c50796f9fde98eecf08f2945cc6c360",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "223b02e23154471281856c101a8d1bff4974d51149ff9a1479ca45a3b13a1e3b",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 34 HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "f0d440f8bbe0539a614f63c502b75835e814a06fb1dff06c091b686512f62cff",
+          "output_digest_timeless": "b9988dff0b3ce5c0e719ebe3c4ad0bab195c2513c057e069940c57949d81c279",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:03Z",
+            "digest": "223b02e23154471281856c101a8d1bff4974d51149ff9a1479ca45a3b13a1e3b",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "2499c24129befe470c1808cd005b1f5b02c84ecaa8855b7c7e87075dc10083cd",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "b845a583092203da5a83af22c253ffd11fee59f4260a28aa234edb77dd51f38c",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 28 HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "d669f0940433f7a5e437b47f75cf91caaed9f78afef983c0f9fc685656a9bef5",
+          "output_digest_timeless": "85508867ef14f03d8bc69244e37881b5a7c2f486080858b69d9999ddf38ccbc5",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:04Z",
+            "digest": "b845a583092203da5a83af22c253ffd11fee59f4260a28aa234edb77dd51f38c",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "69df12a69acba3a9d6be2b3548b436d90e1b83a7aad08b5686dcf2d94a297435",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "66808eec654e5f0fcc098a38536a278a0b7d8c44370f58aaec382b6e906c1d9e",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 6 HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "58064282f2f361612562e747d0cd2e3ec28ac75a22b0602dd3a4aedbdab7c8a9",
+          "output_digest_timeless": "122436ff23c01eece9f4f44d495d9f4ffbf59d3499213e23a20fe1c06b231ac1",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:06Z",
+            "digest": "66808eec654e5f0fcc098a38536a278a0b7d8c44370f58aaec382b6e906c1d9e",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "2f2ed57b3aa74f53cd3a755d4d652093ff600c3dcd82a46a4d254c39445a1906",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "0c846f356c2bbabb0ce5323c76bd590f61fc9d5fd33fd3f0f9365208f8c6e50b",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 20 HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "80efd4789301459d6e52687a91c12e8bbdfc6022ffbaab8de8961129007cc5af",
+          "output_digest_timeless": "b10a078667721c2cfb217ac2cc83c383c2dc81be899a3ff6561c0883ec1c8b9c",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:07Z",
+            "digest": "0c846f356c2bbabb0ce5323c76bd590f61fc9d5fd33fd3f0f9365208f8c6e50b",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "4580dcd57535202f6d2a8f12bba2a666fa9a9f444e0cc14262e1a4decad64df6",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "870227b7e0f5012f7a1546562a2b4d03d59805f74eae2c6001912266f09e2899",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 23 HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "04432e8124fc736d2e683df823ee0e495f2a4dbfabba2b33f4a3c429a27f3c75",
+          "output_digest_timeless": "bb0079b411b27df8c607d0fda91f874eff1ee297a335ec137cd2871e51e58b5c",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:08Z",
+            "digest": "870227b7e0f5012f7a1546562a2b4d03d59805f74eae2c6001912266f09e2899",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "de5e6577ae415af6df96451b34988c3a180e6a263a67c3bdb1559d9b42011584",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "afecffa893173a8873b1ca33d5b5c05c96479402697f90d298a206c0acd449df",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 19 HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "81126ccf249f6ab04c4ec57d176251e1bd2cc39c63f96dcf40c0640801c19e2d",
+          "output_digest_timeless": "783acffaf3514fd0527073061a703675c6b45a22fbd3971f7991bd14de09aad3",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:09Z",
+            "digest": "afecffa893173a8873b1ca33d5b5c05c96479402697f90d298a206c0acd449df",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "9425755d8ccd408dcea381013274b21fed34feb97a372001d847f50c6d62777d",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "b74483fd34ec195c6f133af7a9532197e70565b7607aeb762778580d107e2e66",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 14 HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "612914edb302fe36b32d6e6080eecda6321a573d6b907f3e56bbc734dd688754",
+          "output_digest_timeless": "dec322250445ee3d4ae59d524604bc1d9337f5c03295188c3caaa8ea5d8f9546",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:09Z",
+            "digest": "b74483fd34ec195c6f133af7a9532197e70565b7607aeb762778580d107e2e66",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "cbf143cf27de2cb245250c82b4ce5c779c2acf140d1a34eac56db76c6594e694",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "eab63e176948b6ec7ebe0bbf632619b3e564ed10f93a8d7ae81fd81d91ef05e1",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 35 HF/sto-3g",
+          "kind": "measure",
+          "output_digest": "4d7c42603c3db1a26fe1f99b2451334d3ababbd725a49ce356f83eb70dfbc826",
+          "output_digest_timeless": "070ad98196dbad5abd0ff5f5640d976673b807b903e3b47e5010687d419d2581",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:11Z",
+            "digest": "eab63e176948b6ec7ebe0bbf632619b3e564ed10f93a8d7ae81fd81d91ef05e1",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "84ce99e018c46212581cd8abc50f70c9917972104fa1e93fb8615f9cd1be07b8",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "f62e77a9ce68e4c7586141d9d8e02d62668c94b803c3b1fef3bab67079832094",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 15 PBE-D3BJ/def2-svp",
+          "kind": "measure",
+          "output_digest": "fb30462757f75d3cb265d78970dda53b724f3bc0c416180889462c566552bb66",
+          "output_digest_timeless": "a2977310611b4beead3498dcb350134880286c6af8bcabd7448fbc05f5a91833",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:20Z",
+            "digest": "f62e77a9ce68e4c7586141d9d8e02d62668c94b803c3b1fef3bab67079832094",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "439f4e656df516673bcc989375e3654f4406e75265fb4303dd378cd621d6604c",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "21c173534fc98029173bb22554056623d7e996b8d60a37fb6aad5ca0bb3d5288",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 15 PBE/def2-svp",
+          "kind": "measure",
+          "output_digest": "7b7c103e6c534185e1b24f77fd249b7d4d4254d4a43b2974317b4f84887ae795",
+          "output_digest_timeless": "82d8decb86d86ac08919ff4afe26cf642b86e1daee15afc34b5e6c257e53aeb6",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:22Z",
+            "digest": "21c173534fc98029173bb22554056623d7e996b8d60a37fb6aad5ca0bb3d5288",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "e711fb1a12476a839c42d90a7ef54721b872cb150db6063ad4304b4c0fb8fb37",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "f95016b9ae3ff74341b0bca4e93a3ee158a7a46acbee1db8c0be7b661dcaebd5",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 29 PBE-D3BJ/def2-svp",
+          "kind": "measure",
+          "output_digest": "5c4c7802fb563262e3eda2819f29188db9bb5ccb89de69500065ef53c017ce67",
+          "output_digest_timeless": "2047555ca3abe61bf3af1898824f182a4480e6cf21d4bf32a0480d25ddcda6fa",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:29Z",
+            "digest": "f95016b9ae3ff74341b0bca4e93a3ee158a7a46acbee1db8c0be7b661dcaebd5",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "e4cc5bb6e64093c57163876be04db91bd85273810f76fd65ad56afefd935d238",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "8bdabeeff013441da87fc36b7078f8fd7ae05495e9d2f61c1b2814605b289c5d",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 29 PBE/def2-svp",
+          "kind": "measure",
+          "output_digest": "56d8872e8a9abcd586d796daea38d898f0ac07bc9c3604b0e84de2bdac6aa990",
+          "output_digest_timeless": "58035ecccbd53d36fdd9f70d9ac8e996f62fc2772e25866bbad86d795a3f1401",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:30Z",
+            "digest": "8bdabeeff013441da87fc36b7078f8fd7ae05495e9d2f61c1b2814605b289c5d",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "682644e192f23050519af7226e8fa41cf141474b3d0f49110b863eff1a030961",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "161dcd2da849de973032b1575c0ba68e3b8e9e5e2ae214d5b98322996461f825",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 34 PBE-D3BJ/def2-svp",
+          "kind": "measure",
+          "output_digest": "54ccc13c8a251e76e937c98fdca7e7adbda07b09b61d2f68460843f9cc14479f",
+          "output_digest_timeless": "25e24a4fa4c650e58f4162957f435631843726180af5d28ce38f67c7347b8498",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:37Z",
+            "digest": "161dcd2da849de973032b1575c0ba68e3b8e9e5e2ae214d5b98322996461f825",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "02158f572216ccc2c5e55823a8eddfcf0eacc410457d6eddc184fe630f937c18",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "56c78e07084567c7b92b9da6ac4cf8aab6ca675ab9b3a319febb38800caf4a3f",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 34 PBE/def2-svp",
+          "kind": "measure",
+          "output_digest": "f308de6c3f28c01d6a54071ffd11219ed32d8fa2acc33ea1300b3e0a5078eee7",
+          "output_digest_timeless": "d5724c749bee1d1a290005dbd3264f795b845eafb2d8680b8994bca6500d8155",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:38Z",
+            "digest": "56c78e07084567c7b92b9da6ac4cf8aab6ca675ab9b3a319febb38800caf4a3f",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "d333408ca3cb005828f4e07d7cfadcd3e7b323bf467794531b9f91a08d2b6cb3",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "7c0938f24ecd3abdea6906947ea0b088042b7aa7642beafb9057c4e9b9c452c1",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 21 PBE-D3BJ/def2-svp",
+          "kind": "measure",
+          "output_digest": "fae74c1d8304f0ddc046467a86aca36c16db0af4f723ee5a67b08a8ec43c9f69",
+          "output_digest_timeless": "952a5195548f5135dcea84562426b859ab49b3d521915b6735f2facdb0312803",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:45Z",
+            "digest": "7c0938f24ecd3abdea6906947ea0b088042b7aa7642beafb9057c4e9b9c452c1",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "ea9e440831aee5e5f614ba5a6b59793dd03795f7188191f38f5f0ce6588be5f6",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "08c801003660fff3bc404760d91e179ad318ed79b2b4e35f96000dae7243755b",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 21 PBE/def2-svp",
+          "kind": "measure",
+          "output_digest": "8a1375cd866473ef21f06762de1c41aa5cea2a8163ec8cb7b3f7a155e7e8c629",
+          "output_digest_timeless": "a7b94f51758dcbd71c9aa21a971ed9170e7e8de35a15fda90cbec44d96282668",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:51:46Z",
+            "digest": "08c801003660fff3bc404760d91e179ad318ed79b2b4e35f96000dae7243755b",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "7e94ce26dda29b0354ce1f95ff7f6eea9484e8161ce2324f860d7e2cab58eb7c",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "82c55dbda91a75111a7f0c74a054a5cfd8a251efc22152dd95dee3af64275a1d",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 3 PBE-D3BJ/def2-svp",
+          "kind": "measure",
+          "output_digest": "3b700776e061be4b4066a6fa9125af8d133da05024202c79c239af97f7f3b63e",
+          "output_digest_timeless": "260e9020de0e42dbb414e06dc3ae1d84ad9d87a197b6c80c33f2a17f092e2459",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:52:37Z",
+            "digest": "82c55dbda91a75111a7f0c74a054a5cfd8a251efc22152dd95dee3af64275a1d",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "1be50ac84e24a1bdd268db955cd5bea04f7681313cf3fb4e0f83157e6e94943c",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "3079ea74aa5ce6627858da09102b5018c9e95b38f05b401f0217d52908ed1597",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 3 PBE/def2-svp",
+          "kind": "measure",
+          "output_digest": "8988f4c9aa2fc22143fdb8f149e48028ba4b1743c1aa4da9f2f2fdb72085019c",
+          "output_digest_timeless": "816e0f1f58e8a7bef1d206b773515a779ed864ba8ce8674ababbc8c050c79a52",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:52:38Z",
+            "digest": "3079ea74aa5ce6627858da09102b5018c9e95b38f05b401f0217d52908ed1597",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "bfd018481221f066ed99e14c570027a4b1b263bc3fb6d362a9864323313b72c2",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "dac41d9ff90ecfe4b36005cef03ee7dc88e458bd6d8ca32473f8361d52661b40",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 28 PBE-D3BJ/def2-svp",
+          "kind": "measure",
+          "output_digest": "b03a672086015d3f060e28d2d76c14b2ecbb5a20882b0ed318d43bd991f5ac2f",
+          "output_digest_timeless": "5f3eaaa5437a76b2a9926f997bc3bf3a304b38e14e4d483b4345376ed74638c7",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:52:57Z",
+            "digest": "dac41d9ff90ecfe4b36005cef03ee7dc88e458bd6d8ca32473f8361d52661b40",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "91a0066a4bfc67ffcae835de5310bcf4de2d5dc2272be293c6460c14f9d84d6f",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "59e3c1c3b8b40fdba29c4a2e9bcd789de3345ae7b3fb2fd94dc3d89ba59f3203",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 28 PBE/def2-svp",
+          "kind": "measure",
+          "output_digest": "24795e723e214db6edc571b1f3c8f67d15a6d34a45c82a8f2a187547b27a3653",
+          "output_digest_timeless": "d6be25404af8dc83919486044df67b7a4600eaf1de8ebf344f14908c7451149a",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:52:59Z",
+            "digest": "59e3c1c3b8b40fdba29c4a2e9bcd789de3345ae7b3fb2fd94dc3d89ba59f3203",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "d4b602cf2878b41eb31902bf89ea15863bd0c72c87e6f911ddff6cee6688ff1e",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "3728d6262ddab746ebbdb590a7ef0f1ce77dca74b13a11c3b2c7cdf40184e4b1",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 20 PBE-D3BJ/def2-svp",
+          "kind": "measure",
+          "output_digest": "b568c9d64ff80ca5ca40f37c478c1146288785aa8da917a70eb0c99b4f755c1e",
+          "output_digest_timeless": "110a6ba1f81f877c17cbdbf0fd6eb681db6fa24cfae9e9fb4ccd042e16757389",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:53:30Z",
+            "digest": "3728d6262ddab746ebbdb590a7ef0f1ce77dca74b13a11c3b2c7cdf40184e4b1",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "b7e5cb6942445caccbe9f05009bf483217ea7c27ccebe69a1bd9e543ed559efd",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "11981c331405ab173ceb30e47317c0e30500a9a935cf535154c7076d330e292f",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 20 PBE/def2-svp",
+          "kind": "measure",
+          "output_digest": "9e0c2a00879192e6076c6a5f32ba271ecf6e5e751de0d33cc85af1fca6554dc6",
+          "output_digest_timeless": "ed8c1bc4af5b5b22a6d2232dba47d05376e7d846c1b215295d7b86c8607eb0ce",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:53:31Z",
+            "digest": "11981c331405ab173ceb30e47317c0e30500a9a935cf535154c7076d330e292f",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "e6410b6cfefb0f5a48dc4d4c6194e3bcafd12b6f0c3f987ab6176f0b0e6226d0",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "969422951ad62fa7596278e59cd59818172c51a38815ea2d069b9d3d77dce8a9",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 14 PBE-D3BJ/def2-svp",
+          "kind": "measure",
+          "output_digest": "af9642a75717fa85af5d871c4cba34f30305f1a459c3b079d42b315b20f885ff",
+          "output_digest_timeless": "6acb4baa2b27e6565c83f85456300bde42886c666dbd63527316bc919013a1dd",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:54:14Z",
+            "digest": "969422951ad62fa7596278e59cd59818172c51a38815ea2d069b9d3d77dce8a9",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "optimize",
+          "task": "geometry_optimization",
+          "upstream": "beea0e81ef378b773db2c893c9c04c7a72e8e7ef623e9b999759bf5100fae982",
+          "why": null
+        },
+        {
+          "cacheable": true,
+          "digest": "89e820a15ecc30d40e3c85f8f8a0c7502d69281c4cd34cf37589a9626dd4ecfe",
+          "engines": [
+            "ferric"
+          ],
+          "item": "aminoethanol 14 PBE/def2-svp",
+          "kind": "measure",
+          "output_digest": "171a552ad0b456ecf31593fbdf8fd3ea4014821cd533d71c893ea0a87d2e3414",
+          "output_digest_timeless": "eafbe042950f5a6d81ec153840ac6bf6667a14539afa265819c6c3d56064a533",
+          "recomputed": false,
+          "reused": true,
+          "reused_from": {
+            "at": "2026-12-26T21:54:15Z",
+            "digest": "89e820a15ecc30d40e3c85f8f8a0c7502d69281c4cd34cf37589a9626dd4ecfe",
+            "run_dir": "/home/claude/wt/exruns/src/smeltery/workflows/examples/conformer-ladder/run.new",
+            "run_id": "a104b1540ffd"
+          },
+          "stage": "energy",
+          "task": "single_point",
+          "upstream": "85b42ba28dec289d09fa8cb93b2e6ffeaea038da4c2fe64daa8c3c4b8137a9fd",
+          "why": null
+        }
+      ],
+      "why_not": null
+    },
+    "seconds": 0.25280810599997494,
+    "workflow": "refine"
+  },
+  "schema_version": 1,
+  "smeltery": {
+    "commit": "d1b1821e1f4716dddfae56b305cfd52e12ed0e6a",
+    "dirty": false,
+    "git_branch": "claude/example-runs",
+    "git_remote": "https://github.com/mgoldey/smeltery",
+    "provenance": "INFERRED from the local source directory's current git state",
+    "source": "file:///home/claude/wt/exruns",
+    "version": "0.1.1.dev231+g4d90d44fd"
+  },
+  "smeltery_version": "0.1.1.dev231+g4d90d44fd",
+  "started_utc": "2026-12-26T22:29:11Z",
+  "tiers": [
+    {
+      "level": "MMFF94",
+      "max_steps": 200,
+      "method": "mmff94",
+      "name": "optimize",
+      "task": "geometry_optimization"
+    },
+    {
+      "basis": "sto-3g",
+      "level": "HF/sto-3g",
+      "max_steps": 200,
+      "method": "hf",
+      "name": "optimize",
+      "scf": {
+        "density_conv": 1e-07,
+        "energy_conv": 1e-08
+      },
+      "task": "geometry_optimization"
+    },
+    {
+      "basis": "def2-svp",
+      "dispersion": "d3bj",
+      "functional": "pbe",
+      "grid": "defgrid3",
+      "level": "PBE-D3BJ/def2-svp",
+      "max_steps": 200,
+      "method": "dft",
+      "name": "optimize",
+      "scf": {
+        "density_conv": 1e-07,
+        "energy_conv": 1e-08
+      },
+      "task": "geometry_optimization"
+    }
+  ]
+}

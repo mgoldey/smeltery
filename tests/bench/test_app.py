@@ -1,5 +1,6 @@
 """The app shell: health, the run list, independent failure, verdicts, composition, and the built UI."""
 
+import json
 import time
 from pathlib import Path
 
@@ -7,6 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from smeltery.bench.app import BUILD_HINT, Settings, build_app, create_app, main
+
+from .conftest import record_path
 
 
 class BrokenTaskQueue:
@@ -200,17 +203,39 @@ def _seed(root):
     return seed_demo(FilesystemPipelineStore(root), PackagedPrebuilts())
 
 
-def test_demo_seeds_every_prebuilt_and_lists_six_runs_without_scf(tmp_path):
+def test_demo_seeds_every_prebuilt_and_lists_their_runs_without_scf(tmp_path):
     from fastapi.testclient import TestClient
 
     from smeltery.bench.app import build_app
 
     root = tmp_path / "demo"
     added = _seed(root)
-    assert added == ["azo-dyes", "benzoic-pbe", "benzoic-rhf", "danuglipron-halogen", "docking", "structure"]
+    # Every example the landing page offers, from both packages that ship them.
+    assert added == [
+        "alkane-benchmark",
+        "azo-dyes",
+        "benzoic-2tier",
+        "benzoic-funnel",
+        "benzoic-pbe",
+        "benzoic-rhf",
+        "conformer-ladder",
+        "danuglipron-halogen",
+        "docking",
+        "proton-relay",
+        "structure",
+    ]
+    #: Every example ships a finished run, but the two kinds are listed apart, because the run store files a
+    #: record with `results.workflow` as a method run. So a method question seeded here gives an answer to read
+    #: and not only a pipeline to run, and it gives it in the method table.
+    method_questions = ["alkane-benchmark", "conformer-ladder", "proton-relay"]
+    ranking = [n for n in added if n not in method_questions]
     c = TestClient(build_app(root, web_dir=tmp_path / "no-web"), base_url="http://localhost")
     runs = c.get("/api/runs").json()
-    assert len(runs) >= 6
+    assert len(runs) >= len(ranking)  # one finished run ships with each of those
+    method_runs = c.get("/api/workflow-runs").json()
+    assert sorted(r["campaign"] for r in method_runs) == method_questions
+    # The point of shipping their runs: the answer is readable before anyone spends the minutes to reproduce it.
+    assert all(r["answer"].strip() for r in method_runs), method_runs
     assert sorted(c.get("/api/pipelines").json()) == added
     assert c.get("/api/tasks").json() == []  # nothing was submitted: finished runs only
 
@@ -273,3 +298,33 @@ def test_a_taken_port_prints_a_message_naming_it_and_exits_nonzero(monkeypatch, 
         assert appmod.main([str(tmp_path / "r"), "--port", str(port)]) == 1
     err = capsys.readouterr().err
     assert f"port {port}" in err and "--port" in err and "Traceback" not in err
+
+
+def test_the_reuse_route_serves_the_block_and_says_when_there_is_none(client_for, run_dir):
+    """`GET /api/runs/{id}/reuse` answers the ladder's question: computed here, or served from the store. The
+    fixture run was made without one, so the honest answer is that its record says nothing, not a block of zeros."""
+    c, _ = client_for(run_dir)
+    none = c.get("/api/runs/0/reuse")
+    assert none.status_code == 200
+    assert none.json() == {
+        "present": False,
+        "reuse": None,
+        "reason": "this run was made without a stage store, so its record says nothing about reuse",
+    }
+
+    p = record_path(run_dir)
+    rec = json.loads(p.read_text())
+    block = {
+        "schema": 1,
+        "enabled": True,
+        "reused": 1,
+        "reusable": 1,
+        "stages": [{"stage": "field_interaction", "reused": True, "reused_from": {"run_dir": "/elsewhere/a"}}],
+        "scf": {"reused": ["abc", "def"], "computed": 0},
+    }
+    rec["results"]["reuse"] = block
+    p.write_text(json.dumps(rec))
+
+    served = c.get("/api/runs/0/reuse").json()
+    assert served["present"] is True and served["reason"] is None
+    assert served["reuse"] == block, "served unchanged: the stage entries and the scf sub-block are the answer"

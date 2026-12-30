@@ -92,7 +92,7 @@ class Cache:
         p = self.path(key)
         if not p.is_file():
             return None
-        d = json.loads(p.read_text())
+        d = json.loads(p.read_text(encoding="utf-8"))
         return Entry(**d)
 
     def put(

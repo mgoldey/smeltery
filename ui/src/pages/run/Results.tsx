@@ -13,6 +13,7 @@ import { useScheme } from "../../styles/scheme";
 import { useRunId } from "./RunLayout";
 import { Attrition } from "../../components/Attrition";
 import { CalibrationPanel } from "../../components/CalibrationPanel";
+import { SpectrumPanel } from "../../components/SpectrumPanel";
 import { attritionQuery, ddeQuery, figureQuery, perPoseQuery, runQuery, verdictQuery } from "../../api/queries";
 
 function useFigure(runId: string, name: "forest" | "matrix" | "per_pose" | "per_pose_values", enabled: boolean) {
@@ -43,6 +44,8 @@ export function Results() {
     <div className="body">
       <main className="work">
         <VerdictBanner runId={runId} />
+        {/* An absorption screen is read as spectra first; its ranking, the same views every run has, sits under them. */}
+        {detail.data?.has_spectra ? <SpectrumPanel runId={runId} /> : null}
         {/* A failed ΔΔE read used to leave the verdict banner over empty space, which reads as "this run has no
             analogues" rather than "the table could not be fetched". The two are different facts. */}
         {table.isError ? (
@@ -58,13 +61,23 @@ export function Results() {
             <Attrition data={attrition.data} />
             <CalibrationPanel data={detail.data?.calibration} />
             <h2>{delta} against the parent</h2>
-            {/* One measurement per candidate (an excited-state screen: one optimised geometry each) has no spread, so a
-                "SEM 0.00" would read as perfect certainty. The floor is the uncertainty there, and the page says so. */}
-            {table.data.rows.length && table.data.rows.every((r) => r.n <= 1) ? (
+            {/* One measurement per candidate (an excited-state screen: one optimised geometry each) has no spread of
+                its own, so a "SEM 0.00" would read as perfect certainty. But such a run can still carry a finite SEM:
+                the unpaired spread, recorded per candidate, which `funnel.resolved` tests like any other (it tests
+                whether the SEM is finite, not how many measurements are behind it). So which sentence is true here
+                depends on whether a spread was recorded, not on `n`. A spread is a POSITIVE finite SEM: zero is
+                what a single geometry with nothing else to compare against records, and is the no-spread case. */}
+            {table.data.rows.length && table.data.rows.every((r) => r.n <= 1 && !(Number.isFinite(r.sem) && r.sem > 0)) ? (
               <p className="lede" data-testid="single-measurement">
-                One measurement per candidate, so there is no SEM: the uncertainty is the cut&apos;s floor (above), the
-                error this method was measured to make. Candidates within the floor of each other share a group; their
-                order inside it means nothing.
+                One measurement per candidate and no spread recorded, so the uncertainty is the cut&apos;s floor
+                (above), the error this method was measured to make. Candidates within the floor of each other share a
+                group; their order inside it means nothing.
+              </p>
+            ) : table.data.rows.length && table.data.rows.every((r) => r.n <= 1) ? (
+              <p className="lede" data-testid="single-measurement-unpaired">
+                One measurement per candidate, so the ± here is not a spread over repeats of that candidate: it is the
+                unpaired spread this run recorded. The cut tested it as well as the floor (above). Candidates it could
+                not separate share a band and a label; their order inside it means nothing.
               </p>
             ) : (
               <p className="lede">

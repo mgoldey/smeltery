@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
 
-Tier = Literal["start_here", "teaches_unranked", "real_campaign", "variant"]
+Tier = Literal["start_here", "teaches_unranked", "real_campaign", "method_question", "variant"]
 
 
 @dataclass(frozen=True)

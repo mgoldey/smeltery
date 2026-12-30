@@ -29,11 +29,83 @@ strain in the docked heavy-atom frame is still there.
 
 from __future__ import annotations
 
-__all__ = ["parse_smiles_idx_remark", "restore_hydrogens"]
+__all__ = ["parse_smiles_idx_remark", "restore_hydrogens", "template_order"]
 
 
 class StereochemistryError(ValueError):
     """A restored pose whose stereocentres are not the molecule ones."""
+
+
+class AtomPairingError(ValueError):
+    """Two builds of one molecule whose atoms could not be paired one to one."""
+
+
+def template_order(built, template) -> list[int]:
+    """For each atom of `template`, the index of the SAME atom in `built`.
+
+    `restore_hydrogens` builds its topology from a SMILES STRING, and a SMILES
+    round trip does not preserve atom order. Meeko rewrites the ligand SMILES
+    (canonically identical, atoms reordered) and the pose comes back in THAT
+    order, not the caller's. MEASURED on benzoic acid: ours is `OC(=O)c1ccccc1`
+    and meeko's `O=C(O)c1ccccc1`, which swaps the two carboxyl oxygens. The
+    element SEQUENCE is unchanged, so `check_heavy_atom_count` and
+    `check_full_pose` both pass, and the molecule is achiral so the stereo
+    guard cannot fire either -- but the hydroxyl hydrogen now sits 2.21 A from
+    the oxygen the caller's topology bonds it to. Downstream that surfaces as
+    PoseBusters rejecting every docked pose on internal energy and, after that
+    gate is off, as a geometry gate refusing the pose as "not this molecule":
+    two unrelated-looking failures from one relabelling.
+
+    Reordering a pose through this map is what makes the returned atom order
+    the caller's own, which every consumer assumes: the gates, `PairedPoses`'
+    core copy (it copies coordinates BY INDEX) and the SCF input builder.
+
+    Pairing is by canonical rank with ties broken, so it is a bijection and it
+    is deterministic across two builds of one molecule. Where the molecule has
+    a symmetry -- a phenyl ring's two halves -- either pairing names the same
+    structure, because the atoms exchanged are interchangeable.
+
+    Raises `AtomPairingError` rather than returning a partial map: a pose whose
+    atoms cannot be paired is not the molecule that was asked for.
+    """
+    from rdkit import Chem
+
+    if built.GetNumAtoms() != template.GetNumAtoms():
+        raise AtomPairingError(
+            f"{built.GetNumAtoms()} atoms restored against a template of {template.GetNumAtoms()}: "
+            "these are different molecules, not an atom-order difference"
+        )
+    # The molecules must BE the same molecule, checked before the ranks are trusted.
+    # `CanonicalRankAtoms(breakTies=True)` returns a permutation of 0..n-1 for ANY molecule, so
+    # equal rank SETS say only that the atom counts agree: benzoic acid and 4-chlorobenzoic acid
+    # both have 15 atoms and would pair without complaint. Canonical SMILES is the check that
+    # actually separates them.
+    if Chem.MolToSmiles(Chem.RemoveHs(built)) != Chem.MolToSmiles(Chem.RemoveHs(template)):
+        raise AtomPairingError(
+            f"{Chem.MolToSmiles(Chem.RemoveHs(built))} and {Chem.MolToSmiles(Chem.RemoveHs(template))} "
+            "are different molecules, so no atom order relates them"
+        )
+    rank_built = list(Chem.CanonicalRankAtoms(built, breakTies=True))
+    rank_template = list(Chem.CanonicalRankAtoms(template, breakTies=True))
+    index_of = {r: i for i, r in enumerate(rank_built)}
+    if len(index_of) != built.GetNumAtoms() or set(index_of) != set(rank_template):
+        raise AtomPairingError(
+            "canonical ranks do not pair these two builds one to one, so the restored pose "
+            "cannot be put into the template's atom order"
+        )
+    order = [index_of[r] for r in rank_template]
+    # Element-wise, on the map itself. Two builds of one molecule can still rank differently if
+    # one carries something the other does not (an isotope, a charge, an explicit H the other left
+    # implicit), and a map that moved an oxygen's coordinates onto a carbon would otherwise come
+    # back as a complete, plausible pose. The elements are the cheapest evidence that it did not.
+    for k, src in enumerate(order):
+        got, want = built.GetAtomWithIdx(src).GetSymbol(), template.GetAtomWithIdx(k).GetSymbol()
+        if got != want:
+            raise AtomPairingError(
+                f"atom {k} of the template is {want} but the pairing gives it atom {src}, which is "
+                f"{got}: the two builds do not agree about which atom is which"
+            )
+    return order
 
 
 def parse_smiles_idx_remark(pdbqt_text: str) -> dict[int, int]:

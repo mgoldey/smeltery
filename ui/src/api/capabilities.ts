@@ -20,3 +20,14 @@ export function useCanWrite(): boolean {
   const { readOnly, known } = useCapabilities();
   return known && !readOnly;
 }
+
+/**
+ * True once the server has answered, whether or not it is read-only: the predicate for a comment or a proposal.
+ *
+ * Those two are the writes a read-only Bench accepts (`security.READ_ONLY_WRITES`), because they only record
+ * what a reader said about a run and start no work. `useCanWrite` is the wrong gate for them: it hid the comment
+ * box on exactly the server a shared demo runs on, which left a reader able to read a discussion and not join it.
+ */
+export function useCanDiscuss(): boolean {
+  return useCapabilities().known;
+}

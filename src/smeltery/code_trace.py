@@ -17,6 +17,14 @@ What this covers and what it does not:
 
 When `sys.monitoring` has no free tool slot (a profiler and a coverage tool both attached), `trace()` falls back to
 every source file of the package: the old whole-package identity, never a partial one.
+
+**Concurrency.** Traces are per thread, because Temporal runs stage activities concurrently
+(`asyncio.to_thread`) and two open traces used to share one list, so each recorded what the other ran. A file that
+runs in a thread holding no trace of its own (a worker pool a traced computation started) is recorded into EVERY
+open trace: over-recording keeps a manifest a superset of what the computation depended on, which costs a reuse and
+never serves a stale one. `sys.monitoring.DISABLE` silences a code object for the whole process, so a package file
+is disabled only once every open trace has seen it; while traces are open in several threads the callback keeps
+reporting (one lock per package call, instead of one per code object).
 """
 
 from __future__ import annotations
@@ -27,12 +35,18 @@ import functools
 import hashlib
 import os
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 _ROOT_STR = str(ROOT) + os.sep
 _TOOL_NAME = "smeltery-code-trace"
-_active: list[set[str]] = []
+#: This thread's open traces, innermost last. Never shared: see "Concurrency" above.
+_local = threading.local()
+#: Guards `_open`, `_all_active` and `_tool_id`; reentrant because the callback may fire under it.
+_lock = threading.RLock()
+#: Every open trace's set, in no order: what a thread with no trace of its own records into.
+_all_active: list[set[str]] = []
 _tool_id: int | None = None
 
 
@@ -40,34 +54,49 @@ def _all_files() -> set[str]:
     return {str(p) for p in ROOT.rglob("*.py") if "__pycache__" not in p.parts}
 
 
+def _mine() -> list[set[str]]:
+    sets = getattr(_local, "active", None)
+    if sets is None:
+        sets = _local.active = []
+    return sets
+
+
 def _on_start(code, _offset):
     f = code.co_filename
-    if f.startswith(_ROOT_STR):
-        for s in _active:
+    if not f.startswith(_ROOT_STR):
+        return sys.monitoring.DISABLE  # outside the package: never recorded, by any trace, ever
+    with _lock:
+        mine = getattr(_local, "active", None) or ()
+        for s in mine or _all_active:  # a thread with no trace of its own feeds every open trace
             s.add(f)
-    return sys.monitoring.DISABLE  # once per code object per trace; `trace` re-arms with restart_events
+        # Disabling is process-wide, so it is safe only once every open trace holds this file. A trace opened
+        # later re-arms the code object itself (`restart_events` below).
+        if not mine or len(mine) == len(_all_active):
+            return sys.monitoring.DISABLE
+    return None
 
 
 def _claim() -> int | None:
     global _tool_id
-    if _tool_id is not None:
-        return _tool_id
-    mon = getattr(sys, "monitoring", None)
-    if mon is None:  # pragma: no cover - Python < 3.12
+    with _lock:
+        if _tool_id is not None:
+            return _tool_id
+        mon = getattr(sys, "monitoring", None)
+        if mon is None:  # pragma: no cover - Python < 3.12
+            return None
+        for tid in (5, 4, 3, 2):  # 5 is the last free id; 0-1 are the debugger/coverage ids by convention
+            if mon.get_tool(tid) is None:
+                mon.use_tool_id(tid, _TOOL_NAME)
+                mon.register_callback(tid, mon.events.PY_START, _on_start)
+                _tool_id = tid
+                return tid
         return None
-    for tid in (5, 4, 3, 2):  # 5 is the last free id; 0-1 are the debugger/coverage ids by convention
-        if mon.get_tool(tid) is None:
-            mon.use_tool_id(tid, _TOOL_NAME)
-            mon.register_callback(tid, mon.events.PY_START, _on_start)
-            _tool_id = tid
-            return tid
-    return None
 
 
 @contextlib.contextmanager
 def trace():
-    """Yield the set of smeltery source files (absolute paths) whose functions ran inside the block. Nested traces
-    each see everything that ran inside them."""
+    """Yield the set of smeltery source files (absolute paths) whose functions ran inside the block, in THIS thread
+    (and in any thread holding no trace of its own). Nested traces each see everything that ran inside them."""
     files: set[str] = set()
     tid = _claim()
     if tid is None:
@@ -75,16 +104,21 @@ def trace():
         yield files
         return
     mon = sys.monitoring
-    _active.append(files)
-    if len(_active) == 1:
-        mon.set_events(tid, mon.events.PY_START)
-    mon.restart_events()  # code objects disabled by an earlier trace report again
+    mine = _mine()
+    with _lock:
+        mine.append(files)
+        _all_active.append(files)
+        if len(_all_active) == 1:
+            mon.set_events(tid, mon.events.PY_START)
+        mon.restart_events()  # code objects disabled by an earlier trace report again
     try:
         yield files
     finally:
-        _active.remove(files)
-        if not _active:
-            mon.set_events(tid, mon.events.NO_EVENTS)
+        with _lock:
+            mine.remove(files)
+            _all_active.remove(files)
+            if not _all_active:
+                mon.set_events(tid, mon.events.NO_EVENTS)
 
 
 @functools.lru_cache(maxsize=None)
@@ -154,6 +188,25 @@ def manifest(files: set[str]) -> dict[str, str]:
         if digest is not None:
             out[Path(f).relative_to(ROOT).as_posix()] = digest
     return out
+
+
+def whole_package() -> dict[str, str]:
+    """`manifest` of every source file of the package: the whole-package identity, under which an entry is reusable
+    exactly while nothing in smeltery changes. What an entry adopted from the old key gets (`reuse.adopt_stages`):
+    as strong as the entry it came from, and no stronger."""
+    return manifest(_all_files())
+
+
+def manifest_or_whole(files: set[str] | None) -> dict[str, str]:
+    """`manifest(files)`, or the whole package when nothing of smeltery was recorded.
+
+    An EMPTY manifest constrains nothing -- `matches({})` is true however the package changes -- so an entry stored
+    with one would be served forever. That cannot happen for a real measurement, which runs smeltery code by
+    definition, and it must not be a silent hole for anything that does not: the same rule as a missing tool slot,
+    the whole-package identity rather than a partial one.
+    """
+    got = manifest(files) if files else {}
+    return got or whole_package()
 
 
 def matches(stored: dict[str, str]) -> bool:

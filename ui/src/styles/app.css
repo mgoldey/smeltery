@@ -265,6 +265,13 @@ label.check { display: block; color: var(--ink); font-size: 14px; margin: 4px 0;
 .error-boundary { max-width: 640px; margin: 64px auto; padding: 0 16px; }
 .error-boundary p.mono { color: var(--ink-muted); overflow-wrap: anywhere; }
 
+/* A stage's recorded knobs on the Summary page. A plain list rather than a nested table: there are two or three
+   of them on most stages and a dozen on an SCF tier, and the row they sit in has to stay scannable. */
+.stage-settings { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.stage-settings li { font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
+/* A row header in a two-column fact table (Summary's "what it was asked") reads as a label, not as a column head. */
+table.grid tbody th[scope="row"] { width: 10rem; border-bottom: 1px solid var(--hairline); }
+
 /* The handoff from reading a result to acting on it, and the round-closing sections that end Decisions and
    Proposals. A link styled as the primary action gets the button's look without losing link behaviour. */
 .next-step {
@@ -300,3 +307,96 @@ a.button {
   border-top: 1px solid var(--hairline);
   padding-top: 1rem;
 }
+
+/* The pipeline editor: palette | ladder, with the inspector in the shell's own right-hand column.
+   The ladder is a grid whose rows alternate place, card, place, card; the places are one radio group laid out with
+   `display: contents`, so each radio lands in its own row without the group owning the cards. */
+.editor-cols { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.editor-cols > * { min-width: 0; }
+.editor-actions { margin: 0 0 14px; }
+.palette h2, .ladder-wrap h2 { margin-top: 0; }
+.palette-group { margin: 0 0 18px; }
+.palette-group h3 { font-size: 11px; letter-spacing: 0.02em; color: var(--ink-muted); margin: 0 0 6px; font-weight: 600; text-transform: uppercase; }
+.palette-count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--sunken); color: var(--ink-muted); font-size: 11px; text-align: center; }
+.palette-list { list-style: none; margin: 0; padding: 0; }
+.palette-block { border: 1px solid var(--hairline); border-radius: 4px; background: var(--panel); padding: 8px 10px; margin: 0 0 8px; }
+.palette-block[data-fits="false"] { opacity: 0.82; }
+.palette-pick { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: 0; }
+.palette-pick[aria-pressed="true"] .palette-name { text-decoration: underline; text-decoration-color: var(--accent); }
+.palette-name { font-weight: 600; }
+.palette-badge { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); font-weight: 700; }
+.palette-block .flow { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 10px; margin: 6px 0 0; }
+.palette-block .flow dt { font-size: 11px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.02em; }
+.palette-block .flow dd { margin: 0; font-size: 12.5px; }
+.verdict-line { margin: 8px 0 6px; font-size: 12.5px; }
+.verdict-line[data-fits="true"] { color: var(--ok); }
+.verdict-line[data-fits="false"] { color: var(--ink-muted); }
+.palette-block button.primary { font-size: 12px; padding: 3px 9px; }
+
+.ladder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.ladder-places { display: contents; }
+.ladder-inputs { border: 1px solid var(--hairline); border-radius: 4px; background: var(--sunken); padding: 8px 12px; }
+.ladder-inputs h3 { font-size: 11px; letter-spacing: 0.02em; color: var(--ink-muted); margin: 0 0 4px; font-weight: 600; text-transform: uppercase; }
+.ladder-inputs p { margin: 0 0 2px; }
+.ladder-place { display: flex; gap: 8px; align-items: center; margin: 0; padding: 5px 12px; color: var(--ink-muted); font-size: 12.5px; border-left: 2px dashed var(--hairline); margin-left: 14px; }
+.ladder-place:has(input:checked) { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+.ladder-place input { margin: 0; }
+.block-card { border: 1px solid var(--hairline); border-radius: 4px; background: var(--panel); padding: 8px 12px; }
+.block-card[data-selected] { border-color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
+.block-card[data-role="rank"] { background: var(--sunken); }
+.block-head { display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: 0; }
+.block-name { font-weight: 600; }
+.block-engine { color: var(--ink-muted); }
+.block-task, .block-reuse { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-muted); }
+.conflict { border-left: 3px solid var(--pending); background: var(--ground); padding: 6px 10px; margin: 8px 0 0; }
+.conflict-sentence { margin: 0 0 6px; }
+.conflict-outcome { display: flex; gap: 8px; align-items: start; margin: 0 0 4px; color: var(--ink); font-size: 12.5px; }
+.conflict-outcome input { margin-top: 3px; }
+.conflict-in-force { color: var(--accent); }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin: 0 0 12px; }
+.facts dd { margin: 0; }
+.flow-list { list-style: none; margin: 0 0 12px; padding: 0; }
+
+/* Trace: the ladder, the numbers that open it, and the panel beside it.
+   The panel is part of the screen, not an overlay: it reuses `.inspector`'s column so a click changes something
+   already in view. Below 980px the shell drops the second column, so the panel stacks under the work and the
+   ladder's rows keep their full width. */
+.ladder { list-style: none; margin: 0 0 8px; padding: 0; }
+.ladder > li { display: flex; gap: 10px; align-items: stretch; }
+.ladder .rail { display: flex; flex-direction: column; align-items: center; width: 24px; flex: none; padding-top: 10px; border: 0; background: none; }
+.ladder .dot { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--hairline); background: var(--panel); font-size: 11px; line-height: 18px; text-align: center; color: var(--ink-muted); font-variant-numeric: tabular-nums; flex: none; }
+.ladder .wire { flex: 1; width: 1px; background: var(--hairline); margin: 2px 0; }
+.ladder > li:last-child .wire { background: transparent; }
+.ladder button.stage { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 120px 180px; gap: 3px 12px; text-align: left; background: var(--panel); border: 1px solid var(--hairline); border-radius: 4px; padding: 8px 10px; margin-bottom: 6px; font: inherit; color: inherit; cursor: pointer; }
+.ladder button.stage:hover { border-color: var(--accent); }
+.ladder button.stage[aria-current="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.ladder .stage .name { grid-column: 1; font-weight: 600; }
+.ladder .stage .takes { grid-column: 1; color: var(--ink-muted); font-size: 12.5px; }
+.ladder .stage .count { grid-column: 2; grid-row: 1 / span 2; color: var(--ink-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ladder .stage .where { grid-column: 3; grid-row: 1 / span 2; color: var(--ink-muted); font-size: 12.5px; }
+.ladder .stage .where b { display: block; font-weight: 600; color: var(--ink); }
+@media (max-width: 980px) {
+  .ladder button.stage { grid-template-columns: minmax(0, 1fr); }
+  .ladder .stage .count, .ladder .stage .where { grid-column: 1; grid-row: auto; }
+}
+
+/* A number that opens what produced it. Underlined as well as coloured, so it does not rely on colour alone. */
+button.val { font: inherit; font-variant-numeric: tabular-nums; background: none; border: 0; padding: 1px 3px; margin: -1px -3px; border-radius: 3px; color: var(--accent); border-bottom: 1px dotted var(--accent); cursor: pointer; }
+button.val:hover { background: var(--sunken); }
+button.val[aria-current="true"] { background: var(--accent); color: var(--accent-ink); border-bottom-color: var(--accent); }
+
+.trace-panel { width: 420px; }
+.trace-panel h2:focus-visible, .trace-panel h3:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.trace-panel h3 { font-size: 11px; letter-spacing: 0.02em; color: var(--ink-muted); margin: 16px 0 6px; font-weight: 600; text-transform: uppercase; }
+.panel-headline { font-size: 15px; margin: 0 0 2px; }
+.kv { margin: 0; font-size: 13px; }
+.kv > div { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--hairline); }
+.kv dt { flex: none; width: 42%; color: var(--ink-muted); }
+.kv dd { margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* A route this screen would need and does not have, or one a figure was read at: a name, never a link. */
+.route { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.consequence { font-size: 12px; color: var(--ink-muted); margin: 6px 0 0; }
+/* Something the record does not carry: set apart so it is never read as a figure that came back empty. */
+.unrecorded { border: 1px solid var(--hairline); border-left: 3px solid var(--pending); background: var(--sunken); border-radius: 4px; padding: 8px 10px; font-size: 13px; }
+.unrecorded p { margin: 0 0 6px; }
+.unrecorded p:last-child { margin: 0; }

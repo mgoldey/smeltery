@@ -11,7 +11,14 @@ const tasksNow = vi.hoisted(() => ({ current: [] as unknown[] }));
 const posted = vi.hoisted(() => ({ calls: [] as { path: string; body: unknown }[] }));
 vi.mock("../api/client", () => ({
   api: {
-    GET: async (path: string) => ({ data: path === "/api/runs" ? [] : tasksNow.current }),
+    GET: async (path: string) => ({
+      data:
+        path === "/api/runs"
+          ? []
+          : path === "/api/tasks/{task_id}/calcs"
+            ? calcsNow.current
+            : tasksNow.current,
+    }),
     POST: async (path: string, init?: { body?: unknown }) => {
       posted.calls.push({ path, body: init?.body });
       return { data: { ...base, id: "t2", name: "resumed", status: "queued" } };
@@ -27,6 +34,9 @@ vi.mock("../api/capabilities", () => ({ useCanWrite: () => true }));
 
 const base = { command: ["smeltery", "run"], cwd: "/x", status: "running", log_path: "", note: "" };
 
+/** What `GET /api/tasks/{id}/calcs` answers; a test sets it to put the panel in another state. */
+const calcsNow: { current: unknown } = { current: { present: false, calcs: [], torn: 0, reason: "no checkpoint" } };
+
 afterEach(cleanup);
 
 describe("RunProgress", () => {
@@ -41,6 +51,35 @@ describe("RunProgress", () => {
   it("says how much of a resumed run was reused", () => {
     render(<RunProgress progress={{ done: 6, total: 10, reused: 6 }} />);
     expect(screen.getByTestId("run-progress").textContent).toContain("6 of 10 SCFs (6 reused from an earlier attempt)");
+  });
+
+  it("says which candidate and pose the run is on, from the run's own lines", async () => {
+    // The bar counts SCFs and cannot answer this: a candidate with six poses and one with two are not half the
+    // run each. So the line comes from the checkpoint rather than from the totals above it.
+    calcsNow.current = {
+      present: true,
+      torn: 0,
+      calcs: [{ candidate: "an1", pose: 2, leg: "field", rung: 0, seconds: 11.5, converged: true, served: false }],
+    };
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RunProgress progress={{ done: 5, total: 12, reused: 0 }} taskId="t1" />
+      </QueryClientProvider>,
+    );
+    const line = await screen.findByTestId("run-measuring");
+    expect(line.textContent).toBe("Measuring an1, pose 2 (field)");
+  });
+
+  it("says nothing under the bar when the run has no line to report", async () => {
+    // A finished run deletes its checkpoint, and an empty line under the bar would read as a stall.
+    calcsNow.current = { present: false, calcs: [], torn: 0, reason: "this run finished and deleted its checkpoint" };
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RunProgress progress={{ done: 12, total: 12, reused: 0 }} taskId="t1" />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId("run-progress");
+    expect(screen.queryByTestId("run-measuring")).toBeNull();
   });
 
   it("draws nothing without progress", () => {

@@ -88,6 +88,11 @@ class Rescoring:
     """
 
     name = "rescoring"
+    task = "single_point"  # it scores poses it is given; it never moves one
+
+    def engines(self) -> tuple[str, ...]:
+        """Whatever the provider drives; a provider that declares none declares none."""
+        return tuple(getattr(self.provider, "engines", ()))
 
     def __init__(self, provider: ScoringProvider, quantity: str = "rescore", floor: float | None = None) -> None:
         self.provider = provider

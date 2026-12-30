@@ -13,6 +13,12 @@ const Compare = lazy(() =>
 const Methods = lazy(() =>
   import("./pages/Methods").then((m) => ({ default: m.Methods })),
 );
+const WorkflowRun = lazy(() =>
+  import("./pages/WorkflowRun").then((m) => ({ default: m.WorkflowRun })),
+);
+const PipelineEditor = lazy(() =>
+  import("./pages/PipelineEditor").then((m) => ({ default: m.PipelineEditor })),
+);
 const Notebook = lazy(() =>
   import("./pages/Notebook").then((m) => ({ default: m.Notebook })),
 );
@@ -37,6 +43,12 @@ const Poses = lazy(() =>
 const Results = lazy(() =>
   import("./pages/run/Results").then((m) => ({ default: m.Results })),
 );
+const Summary = lazy(() =>
+  import("./pages/run/Summary").then((m) => ({ default: m.Summary })),
+);
+const Trace = lazy(() =>
+  import("./pages/run/Trace").then((m) => ({ default: m.Trace })),
+);
 const Structure = lazy(() =>
   import("./pages/run/Structure").then((m) => ({ default: m.Structure })),
 );
@@ -60,11 +72,22 @@ export function App() {
           <Route path="/campaigns/:id" element={<Notebook />} />
           <Route path="/compare" element={<Compare />} />
           <Route path="/methods" element={<Methods />} />
+          <Route path="/workflow-run/:runId" element={<WorkflowRun />} />
           <Route
             path="/pipelines/:name"
             element={
               <NeedsWrite what="Pipeline editor">
                 <Workspace />
+              </NeedsWrite>
+            }
+          />
+          {/* The editor screen: the palette, the ladder of named places and the inspector. The step workspace at
+              /pipelines/:name stays as it is; this is the same draft seen as blocks filling the fixed funnel. */}
+          <Route
+            path="/pipelines/:name/editor"
+            element={
+              <NeedsWrite what="Pipeline editor">
+                <PipelineEditor />
               </NeedsWrite>
             }
           />
@@ -79,8 +102,14 @@ export function App() {
             }
           />
           <Route path="/run/:runId" element={<RunLayout />}>
-            <Route index element={<Navigate to="results" replace />} />
+            {/* A run opens on what it is and what it answered, not on the ΔΔE table: Results answers a question
+                the reader has not been told yet. Every link that names a tab still lands on that tab. */}
+            <Route index element={<Navigate to="summary" replace />} />
+            <Route path="summary" element={<Summary />} />
             <Route path="results" element={<Results />} />
+            {/* The walk from a result to the computation behind it: the clickable ladder and the provenance panel.
+                Summary stays the plain read it is; nothing on it is a control. */}
+            <Route path="trace" element={<Trace />} />
             <Route path="poses" element={<Poses />} />
             <Route
               path="decisions"

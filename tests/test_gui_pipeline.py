@@ -32,6 +32,48 @@ def runnable() -> Pipeline:
     return p
 
 
+# ---------------------------------------------------------------- one rule about where a block may go
+
+
+def test_the_palette_offers_exactly_the_blocks_nothing_rules_out():
+    """`addable` and the editor's per-place verdict were two expressions of one rule, and the plan names that as one
+    of the four facts two components can be wrong about. They now read the same predicate, so the list of blocks
+    offered and the sentence said about one cannot drift apart."""
+    from smeltery.gui.blocks import why_not_placeable
+
+    p = runnable()
+    offered = set(p.addable())
+    assert offered, "a runnable pipeline has something to offer"
+    for key in catalog():
+        why = why_not_placeable(p, key)
+        assert (key in offered) == (why is None), (key, why, key in offered)
+
+
+def test_a_block_the_palette_offers_is_never_refused_for_a_reason_that_is_not_about_the_place():
+    """The refusal a reader sees for an offered block names the place, the funnel's order or a missing artefact --
+    never that the block is already in the run or cannot run at all, which are the reasons it would not be offered."""
+    from smeltery.gui.blocks import fit, places
+
+    p = runnable()
+    for key in p.addable():
+        for place in places(p):
+            verdict = fit(p, key, place)
+            if verdict.fits:
+                continue
+            for reason in ("already in this run", "never placed", "cannot run in a pipeline yet", "cannot share a run"):
+                assert reason not in verdict.text, (key, place.id, verdict.text)
+
+
+def test_a_placed_block_is_refused_everywhere_and_says_the_same_thing_each_time():
+    from smeltery.gui.blocks import fit, places
+
+    p = runnable()
+    placed = next(k for k in p.keys() if k in catalog())
+    assert placed not in p.addable()
+    for place in places(p):
+        assert fit(p, placed, place).text.endswith("it is already in this run.")
+
+
 # ---------------------------------------------------------------- catalog
 
 
@@ -156,12 +198,49 @@ def test_dataflow_refuses_a_stage_before_what_it_needs():
 
 
 def test_order_that_moves_no_data_is_a_note_with_the_real_order():
+    """Two stages that read the same artefacts and provide none can be drawn either way round, and the registry
+    still decides which runs first. The note says so rather than letting the drawing claim otherwise."""
+    p = runnable()
+    p.add("pocket_relax")
+    p.add("field_clash", at=p.keys().index("pocket_relax"))
+    assert errors(p) == []
+    notes = [i.message for i in p.check() if i.level == "note" and i.stage is None]
+    assert notes and "pocket_relax -> field_clash" in notes[0]
+
+
+def test_a_reordered_gate_runs_where_it_is_drawn_and_gets_no_note():
+    """Gate order is the user's (`[gates] order`), so the drawing is what runs and there is nothing to warn of.
+
+    This used to be the case above: the editor drew the force field first and the note said the run would do
+    the opposite, because the runner's gate sequence was written into `planning._run_gates`.
+    """
     p = runnable()
     p.add("forcefield")
     p.add("posebusters", at=p.keys().index("forcefield") + 1)
     assert errors(p) == []
-    notes = [i.message for i in p.check() if i.level == "note" and i.stage is None]
-    assert notes and "posebusters -> forcefield" in notes[0]
+    assert [i.message for i in p.check() if i.level == "note" and i.stage is None] == []
+    assert p.to_config()["gates"]["order"] == ["forcefield", "posebusters"]
+    assert [k for k in Pipeline.from_config(p.to_config()).keys() if k in ("forcefield", "posebusters")] == [
+        "forcefield",
+        "posebusters",
+    ]
+
+
+def test_the_shipped_gate_order_writes_no_order_key():
+    """So a config that never reordered anything keeps the text it had, and its digest with it."""
+    p = runnable()
+    p.add("posebusters")
+    p.add("forcefield")
+    assert "order" not in p.to_config()["gates"]
+
+
+def test_the_force_field_before_posebusters_is_warned_about():
+    """It runs, so it is not an error; but a rejected pose is strained, and the record then carries that."""
+    p = runnable()
+    p.add("forcefield")
+    p.add("posebusters", at=p.keys().index("forcefield") + 1)
+    warnings = [i.message for i in p.check() if i.level == "warning" and i.stage == "forcefield"]
+    assert warnings and "before PoseBusters" in warnings[0]
 
 
 def test_unwired_tiers_are_shown_but_not_runnable():
@@ -270,8 +349,15 @@ def test_rigour_is_comparable_within_a_quantity_and_not_across_one():
     design, esp = by["designability"], by["surface_esp"]
 
     # same quantity, different rigour: a real ordering
-    assert gfn2.comparable_rigour(pbe) and pbe.comparable_rigour(rhf)
-    assert RIGOUR_ORDER(gfn2) < RIGOUR_ORDER(pbe), "GFN2 is a cheaper estimate of the same dE_int"
+    assert pbe.comparable_rigour(rhf), "RHF and KS-DFT measure the same dE_int at different rigour"
+    assert RIGOUR_ORDER(rhf) == RIGOUR_ORDER(pbe), "both are ab-initio rungs of one quantity"
+
+    # GFN2 is NOT a cheaper estimate of that quantity: its tier writes E_gfn2, a total energy, and its measured
+    # ordering against DFT carries no information (Spearman 0.011, n=20). The catalog said dE_int anyway, and
+    # that label alone put it on the ab-initio ladder; `measures` now names what the tier produces.
+    assert gfn2.measures == "E_gfn2" and gfn2.ranks_on is None
+    assert not gfn2.comparable_rigour(pbe), "a GFN2 total and a PBE interaction energy are different quantities"
+    assert RIGOUR_ORDER(gfn2) < RIGOUR_ORDER(pbe), "it is still the cheaper physics, of something else"
 
     # different quantities: no ordering exists, whatever their rigour labels say
     assert not pbe.comparable_rigour(design), "an energy and a synthesizability heuristic are not ranked"
@@ -290,10 +376,13 @@ def test_the_three_goal_quantities_are_distinct_and_unranked():
     different quantities; collapsing them into one order is what lets 'scores better' pass for
     'is better', which is how an unnormalised dE_int rewards added greasy mass."""
     by = catalog()
-    affinity = {k for k, m in by.items() if m.quantity == "dE_int"}
-    assert {"gfn2", "field_interaction", "field_dft_interaction"} <= affinity
-    assert by["designability"].quantity == "designability"
-    assert by["designability"].quantity not in {by[k].quantity for k in affinity}
+    affinity = {k for k, m in by.items() if m.measures == "dE_int"}
+    assert {"field_interaction", "field_dft_interaction"} <= affinity
+    # and GFN2 is not in it: it measures its own total energy and ranks on nothing, which is why a cut cannot
+    # be configured against it and why it never joins the ab-initio ladder.
+    assert "gfn2" not in affinity and by["gfn2"].ranks_on is None
+    assert by["designability"].measures == "designability"
+    assert by["designability"].measures not in {by[k].measures for k in affinity}
     for k in affinity:
         assert not by[k].comparable_rigour(by["designability"])
 
@@ -465,3 +554,102 @@ def test_a_method_without_a_model_says_it_cannot_say():
     from smeltery.gui.catalog import cost_model, memory_model
 
     assert cost_model("structure").startswith("cannot say") and memory_model("cut").startswith("cannot say")
+
+
+def test_a_blocks_identity_comes_from_the_catalog_not_a_table_of_the_screens_own():
+    """`gui.blocks` carried its own engine table, which was a second answer and wrong in two places.
+
+    It named AutoDock Vina for docking, whose engine follows from the provider a run was built with, and smeltery
+    for every block whose tier declares nothing. Both now read from the block itself.
+    """
+    from smeltery.gui.blocks import identity
+    from smeltery.methods.catalog import catalog
+
+    assert not hasattr(__import__("smeltery.gui.blocks", fromlist=["x"]), "ENGINES")
+
+    docking = identity("docking")
+    assert docking.engine == "none declared" and "provider" in docking.engine_note
+
+    # Every block answers now, where eleven of them reported nothing before.
+    for key, m in catalog().items():
+        ident = identity(key)
+        assert ident.task, key
+        if m.engines:
+            assert ident.engine == ", ".join(m.engines), key
+        else:
+            # No engine to name, so the block says why: smeltery's own arithmetic, a package the engine registry
+            # does not key, or an engine the provider decides.
+            assert ident.engine == "none declared", key
+            assert ident.engine_note, key
+
+
+def test_a_block_says_what_it_does_to_the_geometry_it_is_handed():
+    """Three blocks treat a paired core three ways, and nothing said so until now.
+
+    An analogue's pose is paired to its parent's by copying the common core exactly, so pose noise cancels in a
+    difference; whether a later block keeps that core fixed decides whether the cancellation survives it. The
+    answers below are each read from the block's own code, not inferred from its role.
+    """
+    from smeltery.gui.blocks import geometry_words
+    from smeltery.methods.catalog import catalog
+
+    c = catalog()
+    # Relaxes the substituent with every mapped atom fixed, and copies the mapped coordinates back.
+    assert c["paired_poses"].geometry == "holds_core"
+    # Relaxes each pose in place against the pocket wall, holding the core, returned bit for bit.
+    assert c["pocket_relax"].geometry == "holds_core"
+    # Minimizes a PRIVATE COPY for the strain number: the pose the later stages measure is untouched.
+    assert c["forcefield"].geometry == "reads"
+    # One shared rigid motion, so no atom moves relative to another and a paired core stays paired.
+    assert c["given_poses"].geometry == "rigid" and c["bound_pose"].geometry == "rigid"
+    # Which engine docking drives follows from its provider, so what it does to a geometry is not fixed here.
+    assert c["docking"].geometry is None
+
+    assert "holding the parent-mapped core fixed" in geometry_words(c["pocket_relax"])
+    assert geometry_words(c["docking"]) == "", "unstated is shown as unstated, never as changing nothing"
+
+
+def test_an_unknown_geometry_stance_is_refused_rather_than_carried():
+    """A typo must not become a fourth stance: a wrong word here reads as a promise that a core is safe."""
+    import pytest
+
+    from smeltery.methods import MethodSpec
+
+    with pytest.raises(ValueError, match="unknown geometry"):
+        MethodSpec("x", "X", "check", "gate", geometry="holds-core")
+
+
+def test_a_block_whose_engine_is_absent_says_so_and_stays_in_the_palette():
+    """A pipeline is a document; whether it runs on this machine is a different question.
+
+    So a block whose engine is missing is still listed and still addable, with a line saying what is missing.
+    Hiding it would answer "where did that block go?" with silence.
+    """
+    from smeltery.gui.blocks import unavailable_here
+    from smeltery.methods.catalog import catalog
+
+    c = catalog()
+    # A block that declares no engine can never be unavailable: it is smeltery's own arithmetic, or the engine
+    # follows a provider this screen cannot know.
+    assert unavailable_here(c["cut"]) == "" and unavailable_here(c["docking"]) == ""
+    # One that does declare an engine answers from the same reader the run record uses.
+    gfn2 = unavailable_here(c["gfn2"])
+    assert gfn2 == "" or ("xtb" in gfn2 and "not available here" in gfn2)
+
+
+def test_availability_is_a_narrower_question_than_whether_a_build_can_be_named():
+    """`engines.refusal` turns down a build it cannot NAME, including a dirty one that runs perfectly well.
+
+    A palette must not grey such a block: it can run, it simply could not key a cached result. So availability asks
+    only whether the engine is present, and the two helpers are kept apart on purpose.
+    """
+    from smeltery import engines
+
+    # rdkit is a dependency, so it is present wherever the tests run.
+    assert engines.installed("rdkit") is None
+    assert engines.unavailable(("rdkit",)) is None
+    # An engine that is absent names what is missing rather than saying "unavailable".
+    missing = [n for n in engines.known() if engines.installed(n)]
+    for name in missing:
+        why = engines.installed(name)
+        assert "not on PATH" in why or "is not installed" in why, (name, why)

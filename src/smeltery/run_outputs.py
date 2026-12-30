@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from rdkit import Chem
 
+from . import sdf_io
 from .calc_log import _tag, primary_model
 from .config import StageError
 from .gates import AtomOrderError, mol_for_poses
@@ -105,7 +106,7 @@ def write_pose_sdfs(plan: Plan, results: dict, out_dir: Path) -> dict:
                 paired = paired_ddE[c.name].get("per_pose")
         mol = mols[c.name]
         index = (results.get("pose_index") or {}).get(c.name)  # original indices after a pairwise drop
-        with Chem.SDWriter(str(path)) as w:
+        with sdf_io.sdf_writer(path) as w:
             for i, conf in enumerate(mol.GetConformers()):
                 m = Chem.Mol(mol)
                 m.RemoveAllConformers()
@@ -143,10 +144,10 @@ def merged_partial_calcs(out_dir: Path, partials: list[Path]) -> list[dict]:
     """Every SCF line of the partial runs being combined, read from the calc logs their records name."""
     rows: list[dict] = []
     for p in partials:
-        calcs = (json.loads(p.read_text()).get("results") or {}).get("calcs")
+        calcs = (json.loads(p.read_text(encoding="utf-8")).get("results") or {}).get("calcs")
         f = Path(out_dir) / calcs["file"] if calcs else None
         if f is not None and f.is_file():
-            rows += [json.loads(x) for x in f.read_text().splitlines() if x.strip()]
+            rows += [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines() if x.strip()]
     return rows
 
 
@@ -202,7 +203,7 @@ def _analysis_calcs(plan: Plan, results: dict) -> list[dict]:
 
 def _count_models(path: Path) -> dict[str, int]:
     out: dict[str, int] = {}
-    for x in path.read_text().splitlines():
+    for x in path.read_text(encoding="utf-8").splitlines():
         if x.strip():
             r = json.loads(x)
             if "outcome" not in r:  # a --temporal vacuum leg has no model: it is shared by every model
@@ -228,7 +229,9 @@ def write_plan_preview(plan: Plan, digest: str, out_dir: Path, config: Path) -> 
     """`--plan --out OUT`: OUT/plan.json (`digest`, `seconds` = the measurement tier's `estimate_cost`, `memory`,
     `poses_key`, `poses`) and the pose SDFs under OUT/poses/. No SCF ran; Bench's impact reads these."""
     poses = write_pose_sdfs(plan, {"per_pose": {c.name: {} for c in plan.candidates}}, out_dir)
-    raw = tomllib.loads(Path(config).read_text())  # the config as written: before decisions drop candidates
+    raw = tomllib.loads(
+        Path(config).read_text(encoding="utf-8")
+    )  # the config as written: before decisions drop candidates
     rec = {
         "digest": digest,
         "seconds": plan.tier.estimate_cost(plan.candidates),

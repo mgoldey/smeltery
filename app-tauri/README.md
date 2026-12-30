@@ -93,9 +93,9 @@ entries of the last one). `SMELTERY_BENCH_*` is cleared too: a token meant for a
 change stops being valid.
 
 **Accents in Windows paths.** RDKit opens files by a name in bytes, which Windows reads in the old code page of its
-region, so nothing could be written under `C:\Users\José`. `build_runtime.py` sets UTF-8 as the code page in the bundled
-`python.exe`'s manifest, which reaches every library in the process (Windows 10 1903 or newer). A Smeltery installed with
-pip on Windows still has the limit.
+region, so a run could not write its poses under `C:\Users\José`. Smeltery now opens the SDF files itself (#185), but
+not yet a `[bound_pose]` XYZ, and other libraries may do the same as RDKit. So `build_runtime.py` sets UTF-8 as the code
+page in the bundled `python.exe`'s manifest, which reaches every library in the process (Windows 10 1903 or newer).
 
 **One workspace, one app.** A lock file in the workspace stops a second copy from running a second server over it.
 

@@ -220,7 +220,20 @@ def test_run_temporal_host_and_task_queue_flags(monkeypatch, tmp_path):
     assert cli.main(["run", str(cfg), "--out", out, "--temporal", "--host", "h:1", "--task-queue", "q"]) == 0
     a, k = seen[-1]
     # (config, out, workers, host, queue, config_info): flags win, env fills the rest
-    assert a[2:5] == (5, "h:1", "q") and k == {"namespace": "lab", "run_id": None, "arm": None, "ext": None}
+    assert a[2:5] == (5, "h:1", "q")
+    # stage_cache, recompute and the lineage flags ride along: the workflow sees the argv nowhere else
+    assert k == {
+        "namespace": "lab",
+        "run_id": None,
+        "arm": None,
+        "ext": None,
+        "stage_cache": None,
+        "recompute": (),
+        "from_pipeline": None,
+        "from_run": None,
+        "forked_at": None,
+        "rebuilt_from_record": None,
+    }
     monkeypatch.delenv("SMELTERY_WORKERS")
     monkeypatch.delenv("SMELTERY_TEMPORAL_NAMESPACE")
     assert cli.main(["run", str(cfg), "--out", out, "--temporal"]) == 0
@@ -230,6 +243,12 @@ def test_run_temporal_host_and_task_queue_flags(monkeypatch, tmp_path):
         "run_id": None,
         "arm": None,
         "ext": None,
+        "stage_cache": None,
+        "recompute": (),
+        "from_pipeline": None,
+        "from_run": None,
+        "forked_at": None,
+        "rebuilt_from_record": None,
     }
 
 

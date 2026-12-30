@@ -135,7 +135,7 @@ def residue_fragment_from_pqr(
     element cannot be read from its name), any contact within bonding distance other than C-N (peptide) or SG-SG
     (disulfide), and coincident atoms.
     """
-    text = pqr if isinstance(pqr, str) and "\n" in pqr else Path(pqr).read_text()
+    text = pqr if isinstance(pqr, str) and "\n" in pqr else Path(pqr).read_text(encoding="utf-8")
     atoms = parse_pqr_atoms(text)
     charges = _pqr_charges(text)
 

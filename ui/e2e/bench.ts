@@ -32,7 +32,7 @@ export function fixture(): Fixture {
  *
  * A position is a deprecated run reference (B04): it still resolves, so routes.ts can use it at collection time, but
  * a test that can read .fixture.json uses `id(name)` instead -- that is what the app itself links to. */
-export const IDX = { a_resolved: 0, b_unranked: 1, c_incomplete: 2, d_floor: 3, e_noposes: 4 } as const;
+export const IDX = { a_resolved: 0, b_unranked: 1, c_incomplete: 2, d_floor: 3, e_noposes: 4, f_spectra: 5 } as const;
 
 /** A fixture run's stable id, from .fixture.json (so only inside a test, not at collection time). */
 export function id(name: keyof typeof IDX): string {
@@ -86,7 +86,11 @@ export async function newPipeline(
   edit?: (text: string) => string,
 ): Promise<{ name: string; toml: string }> {
   const name = `w-${Date.now().toString(36)}-${made++}`;
-  const r = await page.request.post("/api/pipelines", { data: { name, from_run: id("a_resolved") } });
+  // The fixture runs are built in code and record no config file, so a fork of one is refused unless the rebuild
+  // is asked for. Asking is the honest thing here: a rebuild is what this has always been.
+  const r = await page.request.post("/api/pipelines", {
+    data: { name, from_run: id("a_resolved"), rebuild_from_record: true },
+  });
   expect(r.status(), await r.text()).toBe(201);
   let doc = (await r.json()) as { toml: string; sha256: string };
   if (edit) {

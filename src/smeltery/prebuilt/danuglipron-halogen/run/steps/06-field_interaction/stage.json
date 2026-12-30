@@ -1,0 +1,11 @@
+{
+  "funnel": {
+    "candidates_in": 13,
+    "candidates_out": 13,
+    "kind": "measure",
+    "seconds": 119065.8730971989,
+    "seconds_kind": "summed_cpu_seconds",
+    "stage": "field_interaction"
+  },
+  "log": []
+}

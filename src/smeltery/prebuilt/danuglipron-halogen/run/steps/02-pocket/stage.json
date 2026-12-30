@@ -1,0 +1,18 @@
+{
+  "funnel": {
+    "candidates_in": 13,
+    "candidates_out": 13,
+    "kind": "field",
+    "stage": "pocket"
+  },
+  "log": [
+    {
+      "candidates_in": 13,
+      "candidates_out": 13,
+      "kind": "field",
+      "seconds": 2.609343329037074,
+      "stage": "pocket",
+      "summary": "pocket 7LCJ_pocket.pdb: 6458 point charges"
+    }
+  ]
+}

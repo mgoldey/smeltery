@@ -97,7 +97,7 @@ class Site:
     distance: float = 3.0
 
 
-StepOp = Literal["add", "remove", "set", "choose", "site", "revert"]
+StepOp = Literal["add", "remove", "set", "choose", "site", "revert", "move"]
 
 
 def revert_step(p: Pipeline, step: str, kept: Pipeline) -> None:
@@ -146,6 +146,16 @@ def _step_edit(
         p.remove(key)
     elif op == "set":
         p.set(key, **(params or {}))
+    elif op == "move":  # a gate past another gate: the only reordering the run honours (`[gates] order`)
+        before = [k for k in p.keys() if method(k).gate_key]
+        if key not in before:
+            raise EditRefused(f"{key!r} is not a gate; only the gates can be reordered")
+        at = (params or {}).get("at")
+        if not isinstance(at, int) or isinstance(at, bool) or not 0 <= at < len(before):
+            raise EditRefused(f"a move needs at: which gate place to take, 0 to {len(before) - 1}")
+        target = before[at]
+        if target != key:
+            p.move(key, p.keys().index(target))
     elif op == "choose":  # the other method of a step: drop the ones it excludes, then place it
         for other in method(key).exclusive:
             if other in p.keys():

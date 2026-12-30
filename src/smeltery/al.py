@@ -354,7 +354,7 @@ def _record_in(run_dir: Path) -> dict | None:
     if not found:
         return None
     try:
-        return json.loads(found[0].read_text())
+        return json.loads(found[0].read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
@@ -711,7 +711,7 @@ def _calibrate_target(plan, screener, out_dir: Path) -> float:
     target = plan.target_nm - cal["shift_nm"]
     out_dir.mkdir(parents=True, exist_ok=True)
     doc = {"target_nm": plan.target_nm, "computed_target_nm": target, **cal}
-    (out_dir / "calibration.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+    (out_dir / "calibration.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(ec.describe(cal))
     print(f"the loop approaches {target:.1f} nm computed = {plan.target_nm:g} nm calibrated")
     return target
@@ -878,7 +878,7 @@ def al_main(argv: list[str] | None = None, env: Mapping[str, str] | None = None)
             proposer: Proposer = load_proposer(args.proposer)
             proposer_ref = args.proposer
         elif args.pool:
-            pool = [line.strip() for line in Path(args.pool).read_text().splitlines() if line.strip()]
+            pool = [line.strip() for line in Path(args.pool).read_text(encoding="utf-8").splitlines() if line.strip()]
             if args.acquisition:
                 from .al_proposers import UncertaintyProposer
 

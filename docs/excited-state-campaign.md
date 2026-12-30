@@ -2,7 +2,37 @@
 
 Starting points for the BHQ-type campaign, with what was measured to support each and what was not. Nothing here has
 been compared against the collaborator's spectra yet: the first campaign step is the one that makes the rest
-defensible (see "Order of work").
+defensible (see "Order of work"). The method has been compared with published spectra of other dyes, and that
+comparison sets the starting config below.
+
+## Start from this config
+
+```toml
+[excited_states]
+target_nm = 520.0                   # the emission to quench
+preset = "tda-b3lyp-svp"
+solvent = "dichloromethane"         # the solvent your spectra were measured in
+n_roots = 12
+n_conformers = 1
+geometry_optimization = "pbe-svp"   # do not leave this out
+band = "first"
+f_bright = 0.1
+```
+
+**The geometry step decides whether the numbers mean anything.** On 13 azo dyes with published spectra, averaged over
+the solvents each was measured in ([the calibration](../campaigns/azo_calib/README.md)):
+
+| geometry | mean absolute error | rank correlation with the lab |
+|---|---|---|
+| PBE/def2-SVP optimized (`geometry_optimization = "pbe-svp"`) | 31 nm | +0.60 |
+| the default MMFF94 conformer | 111 nm | -0.02 |
+
+The default is the MMFF94 conformer, so the line has to be in the config. It is also most of the cost: a median of 20
+minutes over the seven dyes with a recorded time, against 4 minutes for a spectrum.
+
+`smeltery new my-dyes --from azo-dyes` writes this config with a `[calibration]` step to edit; put the collaborator's
+measured dyes in its `reference.csv`. [pipelines.md](pipelines.md) has how to run it, what it costs and how to keep
+finished dyes if it is interrupted.
 
 ## Order of work
 
@@ -16,6 +46,9 @@ defensible (see "Order of work").
 3. Only then consider a learned surrogate (below).
 
 ## Method tier
+
+These timings and bands are on **unoptimized MMFF94 geometries**, the setting the table above rules out for labels: read
+them for relative cost, not accuracy.
 
 Measured here, one vacuum conformer, 4 threads, `n_roots=6`. Trans-azobenzene (24 atoms) has a literature π→π* near
 320 nm, which is my recollection and not a number checked in this repo:
@@ -38,12 +71,14 @@ moves S1 from 2.57 eV, the bright charge-transfer state, to 3.10 eV).
 - **Start with `tda-b3lyp-svp`, and include `tda-camb3lyp-svp` in the calibration, not instead of it.** The
   range-separated functional is the usual advice for charge-transfer bands, but it was further from the literature
   value than B3LYP on both dyes (252 vs 288 nm on azobenzene; 316 vs 483 nm on the push-pull dye). Two molecules in
-  vacuum are not evidence about the series; the calibration step is.
-- Both TDA variants run on a single vacuum conformer here. Solvent and conformer averaging are not modelled beyond
-  the unweighted ETKDG/MMFF conformer mean, and each moves an azo band by tens of nm.
-- **`drpa` and `bse` run now, but neither is a calibrated choice for dyes.** Both are HF-reference methods (`drpa-svp`,
-  `bse-svp`), with no solvent; `bse` is closed shell and G0W0@HF, and ferric has not compared it with a published
-  BSE code. They need a ferric build that carries `run_tddft(kernel=)` / `run_bse_full` (not yet in a release); the tier refuses
+  vacuum are not evidence about the series; the calibration step is. On the 27 reference dyes of `azo-dyes`, with
+  optimized geometries and solvent, the order was the other way: a leave-one-out error of 37.5 nm for CAM-B3LYP after
+  its +42.8 nm shift, against 49.1 nm for B3LYP ([pipelines.md](pipelines.md)). So calibrate both on your dyes.
+- The timing table has no solvent and one conformer. Both can be set (`solvent`, `n_conformers`), and each moves an azo
+  band by tens of nm.
+- **`drpa` and `bse` run now, but neither is a calibrated choice for dyes.** Their presets (`drpa-svp`,
+  `bse-svp`) start from Hartree-Fock in vacuum; `bse` is closed shell, and ferric has not compared it with a published
+  BSE code. They need ferric 0.1.0rc14 or later (a functional or solvent on `bse` needs 0.1.0rc15); the tier refuses
   with `ExcitedMethodUnavailable` otherwise. Treat them as arms to calibrate against `tda-b3lyp-svp`, not replacements.
 - A dark S1 below a bright band is the normal case (azobenzene's n→π*), which is why the tier records `S1_eV`/`f_S1`
   separately from `lambda_max_nm`. A quencher is judged on the bright band; do not pick S1 as the absorption.
@@ -73,15 +108,16 @@ Recommendations:
 - **Substituent palette that spans the push–pull axis:** donors `OMe`, `Me`, `NH2`, `OH`; acceptors `CN`, `CF3`, `F`,
   `Cl`. This is a Hammett-style spread chosen for chemistry, not tuned; add `NMe2`/`NO2` if the parent lacks them.
 - **Start with the full CH scan on the chromophore model, then narrow, and mind the cost.** On the push-pull
-  parent TDA-B3LYP takes 78 s per conformer on 4 threads, so 32 analogues × 3 conformers is about 7,500 s, roughly
-  two hours of wall time (CAM-B3LYP: about 3.5 hours). That is fine for one sweep and too slow to repeat every loop
-  iteration on one machine, so use `n_conformers=1` for exploration and narrow to the donor/acceptor-adjacent sites
-  (8–16 analogues) once the first labels show where λmax actually moves.
+  parent TDA-B3LYP takes 78 s per conformer on 4 threads, but the geometry optimization in front of it is the real
+  cost: at the calibration's median of about 24 minutes per dye, 32 analogues are roughly 13 hours (an estimate, not a
+  timed scan). So use `n_conformers=1`, keep every dye with `--stage-cache`, and narrow to the donor/acceptor-adjacent
+  sites (8–16 analogues) once the first labels show where λmax actually moves.
 - **Model the chromophore, not the whole quencher.** A BHQ-type molecule carries a linker for oligo attachment: cap it
   (hydroxyethyl → methyl/ethyl) for the calculation, and exclude the attachment atom from `site_smarts` so no
   analogue changes the part the lab cannot change. Cost grows steeply with atom count.
-- `n_conformers=3`, `n_roots=6–8` (enough that the bright π→π* root is not cut off above a dark n→π* pair),
-  `window_nm=(300, 800)` for a visible quencher so a UV root is not read as the absorption.
+- `n_conformers=1`, `n_roots=12`, `band="first"`, `f_bright=0.1` and `geometry_optimization="pbe-svp"`: the settings
+  the calibration used. `band="first"` is what keeps a bright UV root from being read as the visible band. A pipeline
+  keeps the tier's 250–1000 nm window: `window_nm` is not one of its keys, and `smeltery run` refuses it.
 - **Loop settings:** `--quantity lambda_max_nm`, direction chosen by the campaign (`arm_direction`): `max` to red-shift
   toward an emitter, but a quencher is usually *matched* to an emitter's wavelength, which is neither min nor max. If
   the goal is "close to 520 nm", score `abs(λmax − target)` as the quantity rather than the raw band.
@@ -132,13 +168,15 @@ The first two gaps listed here earlier are closed ([surrogate-evaluation.md](sur
   loss recommended above, tracked with `propose.tracking.track_fit` including checkpoints). It has only been trained on
   a synthetic additive label ([surrogate-evaluation.md](surrogate-evaluation.md)); pretraining and multi-fidelity (Δ)
   learning are built (`propose.neural.pretrain`, `propose.multifidelity`) but only exercised on synthetic data.
-  Solvent features exist (`propose.solvent`) from an unverified table, and the QM tier itself still computes in
-  vacuum. A vetted public pretraining set and a 3D equivariant model are not built.
+  Solvent features exist (`propose.solvent`) from an unverified table; the QM tier computes in vacuum unless `solvent`
+  is set. A vetted public pretraining set and a 3D equivariant model are not built.
 - **The replay needs retrospective labels.** The collaborator's measured dyes are the natural set; until there are enough
   of them the only replay is the synthetic example, which says nothing about measured spectra.
 
 ## What is not claimed
 
-No preset has been compared against measured spectra, so every λmax here is a computed number with an unknown,
-possibly tens-of-nm, systematic error. The timing table is one molecule on one machine. The network
+No preset has been compared against the collaborator's spectra. The starting config has been compared with published
+ones: 31 nm mean absolute error on 13 azo dyes, in-sample, and 49 nm leave-one-out over 27 dyes of six classes. Dyes
+closer together than that are not resolved. The bands in the timing table have no measured error. That table is two
+molecules on one machine, and the run times for a whole pipeline or scan are estimates. The network
 configurations are conventional starting points that nobody has trained on this problem.

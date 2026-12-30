@@ -95,6 +95,9 @@ class RunDetail(BaseModel):
     # False for a run whose method has no poses at all (an [excited_states] screen ranks molecules by their absorption
     # band: no pocket, poses or receptor), so an empty pose view is what the run is, not an old record to re-run.
     makes_poses: bool = True
+    has_spectra: bool = Field(
+        default=False, description="the run has an [excited_states] step, so `spectra` and `spectrum` have an answer"
+    )
     calibration: Calibration | None = None
     n_poses: dict[str, int]
     unit: str
@@ -207,7 +210,11 @@ class Issue(BaseModel):
 
 
 class PipelineDoc(BaseModel):
-    """A workspace pipeline: its config text as saved, the hash a save must quote, and what `check()` finds."""
+    """A workspace pipeline: its config text as saved, the hash a save must quote, and what `check()` finds.
+
+    `pipeline_id` is stable across a rename and new after a clone, so a run launched from this pipeline can name it
+    without naming a folder. `parent_run` is the finished run it was built from, and None for one that was not.
+    """
 
     name: str
     toml: str
@@ -216,6 +223,8 @@ class PipelineDoc(BaseModel):
     ok: bool
     issues: list[Issue]
     notes: list[str] = []
+    pipeline_id: str | None = None
+    parent_run: dict[str, Any] | None = None
 
 
 class PipelinePut(BaseModel):
@@ -247,6 +256,14 @@ class PipelineCreate(BaseModel):
     from_prebuilt: str | None = None
     blank: BlankPipeline | None = None
     next_round: NextRoundIn | None = None
+    rebuild_from_record: bool | None = Field(
+        None,
+        description=(
+            "when the run's config was not kept beside it, rebuild the pipeline from the run's record instead of "
+            "refusing; the rebuild recovers the candidates, the parent, the gates and the cut, but not the comments "
+            "or the atom sites behind the pocket charges, and it is recorded as a rebuild"
+        ),
+    )
 
 
 class Provisional(BaseModel):
@@ -321,11 +338,38 @@ class CommentIn(BaseModel):
 
 
 class CommentOut(BaseModel):
+    """One comment on a run, and whether this reader has read it.
+
+    `read` compares the comment's `created_at` with how far this reader has read the run (`POST .../comments/read`).
+    A run nobody has marked reads as unread rather than read, because the honest default for a comment someone left
+    you is that you have not seen it.
+    """
+
     id: str
     anchor: str
     author: str
     body: str
     created_at: str
+    read: bool = False
+
+
+class CommentsReadIn(BaseModel):
+    """Which comment the reader has read through. Omitted, or null, means the newest on the run."""
+
+    through: str | None = None
+
+
+class CommentsRead(BaseModel):
+    """How far the reader has read one run's comments, after marking.
+
+    `read_through` is the id of the last comment they have seen, and `unread` counts what comes after it in the
+    run's own order. A mark behind the stored one is dropped rather than applied, so `read_through` may name a
+    later comment than the one just marked; `moved` says whether this call changed anything.
+    """
+
+    read_through: str | None = None
+    unread: int = 0
+    moved: bool = False
 
 
 class ProposalIn(BaseModel):
@@ -369,6 +413,82 @@ class RunConfig(BaseModel):
     text: str | None
     reason: str | None = None
     changed: bool = False
+    rebuilt_from_record: str = Field(
+        default="",
+        description=(
+            "a sentence when this run's config was rebuilt from another run's record rather than copied from it, "
+            'saying what the rebuild could not carry; "" for an ordinary config'
+        ),
+    )
+
+
+class TaskCalc(BaseModel):
+    """One finished SCF of a live run, as its checkpoint line holds it.
+
+    The fields a progress panel needs and no more: which candidate and pose, which leg (vacuum or field), the rung,
+    how long it took, whether it converged, and whether the line was served from the store rather than computed
+    here. The line carries the measurement itself too; this route is about progress, so the energy stays in the
+    record.
+
+    `served` reads the line's own `reused_from`, which only a served leg carries, so it is a fact about the line
+    rather than a guess: a served leg has no `seconds` of its own, because nothing ran for it in this run.
+    `converged` is absent on a served line for the same reason, and on any line written before it was recorded.
+    """
+
+    candidate: str | None = None
+    pose: int | None = None
+    leg: str | None = None
+    rung: int | None = None
+    seconds: float | None = None
+    converged: bool | None = None
+    served: bool = False
+
+
+class TaskCalcs(BaseModel):
+    """What a live run has finished so far, line by line, from its own checkpoint.
+
+    `present` is False with a `reason` when there is no checkpoint to read: the task is not a run, it has not
+    written its first line, or it finished and deleted the file. A finished run's lines are in its record, not
+    here, so an empty list and a missing file are different facts and this says which.
+
+    `calcs` is the tail, oldest first, bounded by `lines`. `torn` counts lines that would not parse: a write cut
+    short by a kill is skipped rather than reported as a crash, and saying how many were skipped is better than
+    quietly showing fewer.
+    """
+
+    present: bool
+    calcs: list[TaskCalc] = []
+    torn: int = 0
+    reason: str | None = None
+
+
+class RunRecheck(BaseModel):
+    """A stage recheck that was submitted: the task running it, and where it will land.
+
+    `out` is the new run directory, relative to ROOT. It is a new directory on purpose: the record being checked is
+    what the recheck is compared against, so a run that wrote over it would have verified nothing. `stage` is the
+    stage that will run rather than be served, and `compare` names the field to compare the two records on --
+    `output_digest_timeless`, because a calc log carries each SCF's `seconds` and two identical measurements of one
+    geometry never share a plain `output_digest`.
+    """
+
+    task: Task
+    out: str
+    stage: str
+    compare: str = "output_digest_timeless"
+
+
+class RunReuse(BaseModel):
+    """What a run reused and stored, as its record holds it.
+
+    `reuse` is the record's `results.reuse` block unchanged, `stages` and `scf` included. It is None when the run
+    was made without a stage store; `present` then says so and `reason` says why, because a run that reused nothing
+    and a run that was never offered a store are different facts.
+    """
+
+    present: bool
+    reuse: dict[str, Any] | None
+    reason: str | None = None
 
 
 class CampaignIn(BaseModel):
@@ -464,6 +584,46 @@ class Comparison(BaseModel):
     candidates_note: str | None
 
 
+class ConfigDiffLine(BaseModel):
+    """One line of the text diff: `tag` is "+", "-" or " ", and an unchanged line is kept so a reader sees it in
+    context."""
+
+    tag: str
+    text: str
+
+
+class ConfigChange(BaseModel):
+    """One setting that differs, as a dotted key with the value each run used. A side that does not set the key at
+    all reads `"<unset>"`, which is a different fact from setting it to null."""
+
+    key: str
+    a: Any = None
+    b: Any = None
+
+
+class ConfigDiff(BaseModel):
+    """What differs between two runs' configs.
+
+    `same` is True only when both texts were read and are identical, so a run whose config was not kept beside it
+    is never reported as matching anything. `changed` is None when either config will not parse, because "nothing
+    differs" is a claim about two configs that were both read; `lines` is None when either text is missing.
+    """
+
+    a: RunConfig
+    b: RunConfig
+    same: bool
+    changed: list[ConfigChange] | None
+    lines: list[ConfigDiffLine] | None
+    reason: str | None = None
+    rebuilt: str = Field(
+        default="",
+        description=(
+            "a sentence when a side's config was rebuilt from a record rather than copied, because then the "
+            'differences are real and still not edits somebody made; "" otherwise'
+        ),
+    )
+
+
 class ParamOut(BaseModel):
     name: str
     kind: str
@@ -524,9 +684,9 @@ class CatalogOut(BaseModel):
 
 class LineagePose(BaseModel):
     pose: int
-    value: float
-    parent_value: float
-    difference: float
+    value: float | None = Field(description="None only when unpaired: the parent has more conformers")
+    parent_value: float | None = Field(description="None only when unpaired: the candidate has more conformers")
+    difference: float | None = Field(description="None when the run's values are not paired")
 
 
 class LineageStep(BaseModel):
@@ -556,14 +716,19 @@ class Lineage(BaseModel):
     """What made one candidate's paired ΔΔE: its poses, the steps that ran, and what the run recorded about itself."""
 
     candidate: str
-    quantity: str
+    quantity: str = Field(description="what the cut ranked on: dE_int, or an excited-state run's target_offset_nm")
+    unit: str
     parent: str
     mean: float
     sem: float
     n: int
+    paired: bool = Field(
+        description="False for an excited-state run: each molecule's conformers are its own, so `mean` is a "
+        "difference of means and a row's two values have nothing to do with each other"
+    )
     poses: list[LineagePose]
     steps: list[LineageStep]
-    field: LineageField
+    field: LineageField | None = Field(description="None for a run whose method has no pocket field")
     engine: dict[str, Any]
     smeltery: dict[str, Any] | None
     digest: str

@@ -66,7 +66,7 @@
   ]
  },
  "examples/mwe_docking.toml": {
-  "input_digest": "1a841ad89f2e0f2e7abb495aa0126e562209abea7013596f58d89856a7c891c6",
+  "input_digest": "3e90824e5a07c6101ad4c023d7b715c43d4254f30534b512e058d0219dc38d12",
   "inputs": {
    "candidates": {
     "butanol": "CCCCO",
@@ -102,7 +102,7 @@
     "posebusters": true,
     "xtb": false
    },
-   "parent": "ethanol",
+   "parent": "butanol",
    "pocket": {
     "center_ang": null,
     "cutoff_ang": null,
@@ -148,7 +148,7 @@
     "max_iters": 2000,
     "name": "forcefield",
     "path": "mmff",
-    "rdkit": "2026.03.6",
+    "rdkit": "2026.09.3",
     "variant": "MMFF94"
    },
    {
@@ -174,7 +174,7 @@
   ]
  },
  "examples/mwe_structure.toml": {
-  "input_digest": "bc3482ef4170810fced726a207ac434bcec15b2f59e886d922600719bf7642b2",
+  "input_digest": "5e747450db0a112e1c3618eaa2f93f1701e5387ceff01f0691dde7a5a338d3c8",
   "inputs": {
    "candidates": {
     "butanol": "CCCCO",
@@ -210,7 +210,7 @@
     "posebusters": true,
     "xtb": false
    },
-   "parent": "ethanol",
+   "parent": "butanol",
    "pocket": {
     "center_ang": [
      0.4,
@@ -309,7 +309,7 @@
     "max_iters": 2000,
     "name": "forcefield",
     "path": "mmff",
-    "rdkit": "2026.03.6",
+    "rdkit": "2026.09.3",
     "variant": "MMFF94"
    },
    {
@@ -335,6 +335,210 @@
     "max_iter": null,
     "method": "RHF",
     "name": "field_interaction"
+   }
+  ]
+ },
+ "src/smeltery/prebuilt/benzoic-2tier/pipeline.toml": {
+  "input_digest": "99637d86f32f553e5a2b3bdf5e096f94615a4cd61299caa3a783bd8b2e684b63",
+  "inputs": {
+   "candidates": {
+    "4-Cl": "OC(=O)c1ccc(Cl)cc1",
+    "4-F": "OC(=O)c1ccc(F)cc1",
+    "4-NH2": "OC(=O)c1ccc(N)cc1",
+    "4-NO2": "OC(=O)c1ccc([N+](=O)[O-])cc1",
+    "4-OMe": "OC(=O)c1ccc(OC)cc1",
+    "benzoic": "OC(=O)c1ccccc1"
+   },
+   "cut": {
+    "keep": 2,
+    "z": 2.0
+   },
+   "field": [
+    [
+     1.0,
+     [
+      5.993808793359463,
+      -0.2761981157284704,
+      0.7755020615449685
+     ]
+    ]
+   ],
+   "floor": {
+    "source": "config [cut] floor (explicit; the tier's own is unmeasured)",
+    "value": 0.0
+   },
+   "gates": {
+    "forcefield": true,
+    "max_strain_kcal": 25.0,
+    "posebusters": false,
+    "xtb": false
+   },
+   "parent": "benzoic"
+  },
+  "tiers": [
+   {
+    "analogue_poses_given": false,
+    "jitter_ang": 0.5,
+    "jitter_deg": 15.0,
+    "mcs_timeout_s": 10,
+    "min_core_heavy": 3,
+    "n_poses": 4,
+    "name": "paired_poses",
+    "parent_poses_given": false,
+    "relax_unmapped": false,
+    "seed": 20261005
+   },
+   {
+    "max_iters": 2000,
+    "name": "forcefield",
+    "path": "mmff",
+    "rdkit": "2026.09.3",
+    "variant": "MMFF94"
+   },
+   {
+    "basis": "sto-3g",
+    "density_conv": 1e-08,
+    "dispersion": "D3(BJ), reported as E_d3; cancels in dE_int at fixed geometry",
+    "energy_conv": 1e-10,
+    "engine": "ferric",
+    "field": null,
+    "functional": "PBE",
+    "max_iter": null,
+    "memory_budget_gb": 8.0,
+    "method": "KS-DFT PBE + D3(BJ)",
+    "name": "field_dft_interaction",
+    "require_free_gb": null
+   }
+  ]
+ },
+ "src/smeltery/prebuilt/benzoic-funnel/pipeline.toml": {
+  "input_digest": "1be14d5ee41baa6c421474ea0a0554e7af291bcced0f9b1bb40f20b7e9180845",
+  "inputs": {
+   "candidates": {
+    "4-Cl": "OC(=O)c1ccc(Cl)cc1",
+    "4-F": "OC(=O)c1ccc(F)cc1",
+    "benzoic": "OC(=O)c1ccccc1"
+   },
+   "cut": {
+    "keep": 1,
+    "z": 2.0
+   },
+   "docking": {
+    "box": {
+     "center": [
+      0.4,
+      -0.1,
+      -0.1
+     ],
+     "size": [
+      22.0,
+      16.0,
+      16.0
+     ]
+    },
+    "receptor": "pocket_pep5.pdbqt",
+    "receptor_sha256": "08cf9e58e976e8cd8b4d3523a897d40513c0eca2ac4dc6602fa7b5d3c713bbca"
+   },
+   "floor": {
+    "source": "config [cut] floor (explicit; the tier's own is unmeasured)",
+    "value": 0.0
+   },
+   "gates": {
+    "forcefield": true,
+    "posebusters": true,
+    "xtb": true
+   },
+   "parent": "benzoic",
+   "pocket": {
+    "center_ang": null,
+    "cutoff_ang": null,
+    "drop_waters": false,
+    "input": "pocket_pep5.pdb",
+    "input_sha256": "79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb",
+    "n_charges": 81,
+    "n_total": 81,
+    "pdb2pqr_ff": "AMBER",
+    "pdb2pqr_version": "pdb2pqr 3.8.0"
+   }
+  },
+  "tiers": [
+   {
+    "exhaustiveness": 4,
+    "name": "docking",
+    "provider": "vina",
+    "provider_settings": {
+     "cpu": 1,
+     "engine": "vina",
+     "exhaustiveness": 4,
+     "n_poses": 3,
+     "scoring": "vina"
+    },
+    "score_unit": "kcal/mol",
+    "seeds": [
+     7
+    ]
+   },
+   {
+    "analogue_poses_given": false,
+    "jitter_ang": 0.5,
+    "jitter_deg": 15.0,
+    "mcs_timeout_s": 10,
+    "min_core_heavy": 3,
+    "n_poses": 6,
+    "name": "paired_poses",
+    "parent_poses_given": true,
+    "relax_unmapped": true,
+    "seed": 20261005
+   },
+   {
+    "max_iters": 2000,
+    "name": "forcefield",
+    "path": "mmff",
+    "rdkit": "2026.09.3",
+    "variant": "MMFF94"
+   },
+   {
+    "engine": "xtb subprocess, threads=1",
+    "field": {
+     "center_ang": null,
+     "cutoff_ang": null,
+     "drop_waters": false,
+     "input": "pocket_pep5.pdb",
+     "input_sha256": "79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb",
+     "n_charges": 81,
+     "n_total": 81,
+     "pdb2pqr_ff": "AMBER",
+     "pdb2pqr_version": "pdb2pqr 3.8.0"
+    },
+    "method": "GFN2-xTB",
+    "name": "gfn2",
+    "point_charge_unit": "bohr",
+    "role": "gate, not ranker",
+    "xtb_version": "6.7.1"
+   },
+   {
+    "basis": "sto-3g",
+    "density_conv": 1e-08,
+    "dispersion": "D3(BJ), reported as E_d3; cancels in dE_int at fixed geometry",
+    "energy_conv": 1e-10,
+    "engine": "ferric",
+    "field": {
+     "center_ang": null,
+     "cutoff_ang": null,
+     "drop_waters": false,
+     "input": "pocket_pep5.pdb",
+     "input_sha256": "79c82e94c241b62cf757d5b9bbe81b4b5adce9676574fb83491e8530c2829fcb",
+     "n_charges": 81,
+     "n_total": 81,
+     "pdb2pqr_ff": "AMBER",
+     "pdb2pqr_version": "pdb2pqr 3.8.0"
+    },
+    "functional": "PBE",
+    "max_iter": null,
+    "memory_budget_gb": 8.0,
+    "method": "KS-DFT PBE + D3(BJ)",
+    "name": "field_dft_interaction",
+    "require_free_gb": null
    }
   ]
  },
@@ -475,7 +679,6 @@
   ]
  },
  "src/smeltery/prebuilt/danuglipron-halogen/pipeline.toml": {
-  "input_digest": "4abb6eef3f889acc77467ee17ab5e684206c0accf06ad916d98db276b203fb69",
   "inputs": {
    "bound_pose": {
     "file": {
@@ -521,6 +724,10 @@
     "n_total": 6458,
     "pdb2pqr_ff": "AMBER",
     "pdb2pqr_version": "pdb2pqr 3.8.0"
+   },
+   "pocket_relax": {
+    "k_kcal_per_ang2": 100.0,
+    "wall_ang": 1.75
    }
   },
   "tiers": [
@@ -571,7 +778,7 @@
   ]
  },
  "src/smeltery/prebuilt/docking/pipeline.toml": {
-  "input_digest": "1a841ad89f2e0f2e7abb495aa0126e562209abea7013596f58d89856a7c891c6",
+  "input_digest": "3e90824e5a07c6101ad4c023d7b715c43d4254f30534b512e058d0219dc38d12",
   "inputs": {
    "candidates": {
     "butanol": "CCCCO",
@@ -607,7 +814,7 @@
     "posebusters": true,
     "xtb": false
    },
-   "parent": "ethanol",
+   "parent": "butanol",
    "pocket": {
     "center_ang": null,
     "cutoff_ang": null,
@@ -653,7 +860,7 @@
     "max_iters": 2000,
     "name": "forcefield",
     "path": "mmff",
-    "rdkit": "2026.03.6",
+    "rdkit": "2026.09.3",
     "variant": "MMFF94"
    },
    {
@@ -679,7 +886,7 @@
   ]
  },
  "src/smeltery/prebuilt/structure/pipeline.toml": {
-  "input_digest": "bc3482ef4170810fced726a207ac434bcec15b2f59e886d922600719bf7642b2",
+  "input_digest": "5e747450db0a112e1c3618eaa2f93f1701e5387ceff01f0691dde7a5a338d3c8",
   "inputs": {
    "candidates": {
     "butanol": "CCCCO",
@@ -715,7 +922,7 @@
     "posebusters": true,
     "xtb": false
    },
-   "parent": "ethanol",
+   "parent": "butanol",
    "pocket": {
     "center_ang": [
      0.4,
@@ -814,7 +1021,7 @@
     "max_iters": 2000,
     "name": "forcefield",
     "path": "mmff",
-    "rdkit": "2026.03.6",
+    "rdkit": "2026.09.3",
     "variant": "MMFF94"
    },
    {

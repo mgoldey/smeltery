@@ -243,7 +243,7 @@ def validate_results(rec: dict) -> PlbResults:
 
 def load_results(path: str | Path) -> PlbResults:
     try:
-        rec = json.loads(Path(path).read_text())
+        rec = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
         raise PlbResultsError(f"cannot read {path}: {e}") from e
     return validate_results(rec)

@@ -218,7 +218,7 @@ class DecisionSet:
     def load(cls, path: str | Path) -> DecisionSet:
         """Read and validate a decisions file. Unreadable file or invalid JSON: ValueError naming the path."""
         try:
-            data = json.loads(Path(path).read_text())
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as e:
             raise ValueError(f"cannot read decisions file {str(path)!r}: {e}") from e
         try:

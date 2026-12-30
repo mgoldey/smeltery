@@ -42,10 +42,10 @@ def _place(name: str) -> Place:
     # One component per `joinpath` call: `MultiplexedPath.joinpath` took a single argument until Python 3.12,
     # so the two-argument form raises TypeError on 3.11 and every prebuilt route 500s there. CI's bench (3.11)
     # job caught what a 3.12 venv cannot.
-    f = root().joinpath(name).joinpath(GALLERY_FILE)
+    f = root(name).joinpath(name).joinpath(GALLERY_FILE)
     if not f.is_file():
         raise RuntimeError(f"{name} ships no {GALLERY_FILE}: an example nobody placed has no place on the page")
-    data = tomllib.loads(f.read_text())
+    data = tomllib.loads(f.read_text(encoding="utf-8"))
     rank, tier = data.get("rank"), data.get("tier")
     if not isinstance(rank, int) or isinstance(rank, bool):
         raise RuntimeError(f"{name}/{GALLERY_FILE}: rank must be a whole number, got {rank!r}")
@@ -64,12 +64,47 @@ def places() -> dict[str, Place]:
     return {n: _place(n) for n in names()}
 
 
-def root() -> Traversable:
-    return resources.files("smeltery.prebuilt")
+def _roots() -> tuple[Traversable, ...]:
+    """Every package an example can ship in, in the order a name is looked up.
+
+    Two, because the CLI already treats them as one catalogue. `smeltery new --from <name>` resolves a name
+    against the prebuilts and the workflow examples alike (`pipeline_new._workflow_examples`), so until now the
+    terminal offered eleven examples and the landing page offered eight: a benchmark or a reaction path could be
+    copied by somebody who knew its name and by nobody who did not.
+    """
+    return (
+        resources.files("smeltery.prebuilt"),
+        resources.files("smeltery.workflows").joinpath("examples"),
+    )
+
+
+def root(name: str | None = None) -> Traversable:
+    """The package an example ships in; the prebuilts when no name is given.
+
+    A name is answered by the root that holds it, so a caller never has to know which package an example came
+    from. Two roots cannot hold the same name: `names()` refuses that outright rather than letting a lookup
+    depend on the order they are searched in.
+    """
+    if name is None:
+        return _roots()[0]
+    for r in _roots():
+        if r.joinpath(name).joinpath("pipeline.toml").is_file():
+            return r
+    return _roots()[0]
 
 
 def names() -> list[str]:
-    return sorted(p.name for p in root().iterdir() if p.is_dir() and p.joinpath("pipeline.toml").is_file())
+    found: dict[str, Traversable] = {}
+    for r in _roots():
+        for p in r.iterdir():
+            if not (p.is_dir() and p.joinpath("pipeline.toml").is_file()):
+                continue
+            if p.name in found:
+                raise RuntimeError(
+                    f"two packages ship an example named {p.name!r}: a name has to say which example it means"
+                )
+            found[p.name] = p
+    return sorted(found)
 
 
 def ordered_names() -> list[str]:
@@ -95,7 +130,7 @@ def ordered_names() -> list[str]:
 
 
 def folder(name: str) -> Traversable | None:
-    return root().joinpath(name) if name in names() else None
+    return root(name).joinpath(name) if name in names() else None
 
 
 def _walk(node: Traversable, prefix: str = "") -> list[tuple[str, Traversable]]:
@@ -152,7 +187,7 @@ def example_record(name: str) -> dict[str, Any] | None:
         if d.is_dir():
             records = [c for c in d.iterdir() if c.name.startswith("run-") and c.name.endswith(".json")]
             if records:
-                return json.loads(records[0].read_text())
+                return json.loads(records[0].read_text(encoding="utf-8"))
     return None
 
 
@@ -160,7 +195,7 @@ def about(name: str) -> list[str]:
     """The non-blank lines of `about.md`, stripped."""
     f = folder(name)
     assert f is not None
-    return [ln.strip() for ln in f.joinpath("about.md").read_text().strip().splitlines() if ln.strip()]
+    return [ln.strip() for ln in f.joinpath("about.md").read_text(encoding="utf-8").strip().splitlines() if ln.strip()]
 
 
 class PackagedPrebuilts:

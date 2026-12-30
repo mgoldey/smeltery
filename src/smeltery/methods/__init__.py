@@ -7,6 +7,13 @@ hierarchy (`rung`, `role`), which step of the pipeline drawing holds it (`step`)
 them), the tier it runs, whether every pipeline needs it (`required`) or it excludes another (`exclusive`), and a
 `hook` of its slot's protocol.
 
+What it measures is two declarations, not one. `measures` is the physical quantity, and it is what the rigour
+ladder compares on (`catalog.Method.comparable_rigour`): it must be a key the tier's own `produces()` writes,
+which `tests/test_catalog_conformance.py` asserts for every wired method. `ranks_on` is what a downstream cut
+may consume, and it is None for a stage whose number is a gate or a descriptor rather than an order -- GFN2 and
+MMFF94 measure an energy and rank on nothing, while the field tiers do both. `rank_evidence` carries the
+correlation that settles which of the two it is, so "no ordering information" is data rather than prose.
+
 Everything that used to list methods by hand derives from `registry()`: the method catalog (`smeltery.methods.catalog`),
 the execution order and steps (`smeltery.gui.pipeline`, `smeltery.gui.steps`), the config's top-level keys and section
 validation (`smeltery.config`) and input staging (`smeltery.run_inputs`). Today's methods are registrations in
@@ -125,12 +132,32 @@ class MethodSpec:
     params: tuple = ()
     extras: tuple[str, ...] = ()
     order: int | None = None
-    quantity: str | None = None
+    declares_engines: tuple[str, ...] = ()
+    declares_task: str | None = None
+    engine_note: str = ""
+    asks_for: str = ""
+    geometry: str | None = None
+    measures: str | None = None
+    ranks_on: str | None = None
+    rank_evidence: str = ""
     validate: Callable[[dict], None] | None = None
     cost_model: Callable[[], str] | None = None
     memory_model: Callable[[], str] | None = None
 
     def __post_init__(self) -> None:
+        # A block with no tier -- a hook or a gate -- has nothing for the catalog to read an engine from, so it
+        # declares them here instead. A tier's own declaration still wins (`Method.engines`), because that is what
+        # the stage cache keys on; these are checked the same way, so a typo cannot become a second answer.
+        from ..engines import ENGINES as _ENGINES
+        from ..engines import check_geometry as _check_geometry
+        from ..engines import check_task as _check_task
+        from ..engines import known as _known
+
+        unknown = [n for n in self.declares_engines if n not in _ENGINES]
+        if unknown:
+            raise ValueError(f"method {self.key!r}: unknown engine(s) {unknown}; one of {list(_known())}")
+        _check_task(self.declares_task, f"method {self.key!r}")
+        _check_geometry(self.geometry, f"method {self.key!r}")
         if self.slot is not None and self.slot not in SLOTS:
             raise ValueError(f"method {self.key!r}: unknown slot {self.slot!r}; slots: {SLOTS}")
         if self.step is not None and self.step not in STEP_KEYS:
@@ -147,6 +174,13 @@ class MethodSpec:
         unknown = sorted(set(self.file_knobs) - set(self.knob_names()))
         if unknown:
             raise ValueError(f"method {self.key!r}: file knob(s) {unknown} are not among its knobs")
+        if self.measures is None and (self.ranks_on or self.rank_evidence):
+            raise ValueError(f"method {self.key!r}: ranks_on / rank_evidence describe a measurement; give measures too")
+
+    @property
+    def quantity(self) -> str | None:
+        """Compatibility name for `measures`, kept for the API and the UI that read `quantity`."""
+        return self.measures
 
     def knob_names(self) -> tuple[str, ...]:
         """The keys its config section accepts: the `knobs` dataclass's init fields, else the `params` names."""

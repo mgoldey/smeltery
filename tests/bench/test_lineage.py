@@ -60,6 +60,35 @@ def test_an_incomplete_run_is_refused(incomplete_run_dir, client_for):
     assert client.get("/api/runs/0/lineage", params={"candidate": "4-Br"}).status_code == 409
 
 
+def test_the_run_s_own_half_is_served_without_naming_a_candidate(run_dir, client_for):
+    """`candidate` is optional. The steps, their seconds and the run's provenance belong to the run and not to any
+    candidate, so a screen that wants the ladder's timings no longer has to name one it has no other use for."""
+    client, _ = client_for(run_dir)
+    got = client.get("/api/runs/0/lineage")
+    assert got.status_code == 200, got.text
+    j = got.json()
+    assert j["candidate"] is None  # what tells this body from a candidate's
+    assert {s["stage"]: s["seconds"] for s in j["steps"]} == {"poses": 0.5, "pocket": 0.01, "field_interaction": 1.5}
+
+
+def test_the_run_s_own_half_is_exactly_what_a_candidate_s_answer_already_carried(run_dir, client_for):
+    """Naming no candidate takes nothing else away and adds nothing: it is the same join, minus the four fields
+    that belong to a candidate."""
+    client, _ = client_for(run_dir)
+    j = client.get("/api/runs/0/lineage").json()
+    named = client.get("/api/runs/0/lineage", params={"candidate": "4-Br"}).json()
+    assert set(named) - set(j) == {"mean", "sem", "n", "poses"}
+    assert set(j) - set(named) == set()
+    for key in set(j) - {"candidate"}:
+        assert j[key] == named[key], key
+
+
+def test_the_run_s_own_half_refuses_an_incomplete_run(incomplete_run_dir, client_for):
+    """An incomplete record is refused whether or not a candidate is named: the run itself is the reason."""
+    client, _ = client_for(incomplete_run_dir)
+    assert client.get("/api/runs/0/lineage").status_code == 409
+
+
 def _lineage_with(run_dir, client_for, edit):
     p = record_path(run_dir)
     rec = json.loads(p.read_text())

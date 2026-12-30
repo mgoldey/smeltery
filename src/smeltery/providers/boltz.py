@@ -215,7 +215,7 @@ class BoltzProvider:
     def _run(self, sequence: str, ligand_smiles: str | None, tmp: Path) -> StructureResult | None:
         stem = "query"
         yaml_path = tmp / f"{stem}.yaml"
-        yaml_path.write_text(self._yaml(sequence, ligand_smiles))
+        yaml_path.write_text(self._yaml(sequence, ligand_smiles), encoding="utf-8")
         out_dir = tmp / "out"
         try:
             outcome = self._runner(self._argv(yaml_path, out_dir), self.timeout_s)
@@ -246,7 +246,7 @@ class BoltzProvider:
                 self.last_error = f"boltz exited 0 but did not write {p.relative_to(tmp)}"
                 return None
         try:
-            conf = json.loads(conf_path.read_text())
+            conf = json.loads(conf_path.read_text(encoding="utf-8"))
             if not isinstance(conf, dict):
                 raise ValueError("confidence json is not an object")
             for key in ("confidence_score", "complex_plddt"):
@@ -254,7 +254,7 @@ class BoltzProvider:
                     raise ValueError(f"confidence json lacks {key!r}")
             confidence = {k: _unit(conf[k], k) for k in ("confidence_score", "complex_plddt")}
             confidence.update({k: _unit(conf[k], k) for k in ("ptm", "iptm") if k in conf})
-            text = pdb_path.read_text()
+            text = pdb_path.read_text(encoding="utf-8")
             plddt = plddt_from_pdb(text)
         except (ValueError, OSError) as e:  # JSONDecodeError is a ValueError
             self.last_error = f"unusable boltz output: {type(e).__name__}: {e}"

@@ -56,7 +56,7 @@ def read_values(path: Path, what: str) -> dict[str, float]:
     are skipped. A name twice, or a value that is not a finite number, is an error naming the line."""
     out: dict[str, float] = {}
     first = True
-    for i, raw in enumerate(path.read_text().splitlines(), 1):
+    for i, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         line = raw.split("#", 1)[0].strip()
         if not line:
             continue
@@ -160,6 +160,11 @@ def register_methods() -> None:
             "Baseline control (logP, MM/GBSA)",
             "empirical",
             "recorded",
+            # properties read from the molecular graph
+            geometry="reads",
+            asks_for="logP, and MM/GBSA when a file gives it",
+            declares_engines=("rdkit",),
+            declares_task="descriptors",
             step="cut",
             slot="analysis",
             section="baseline",

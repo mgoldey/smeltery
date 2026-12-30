@@ -126,6 +126,10 @@ An interrupted run (no `run-*.json` yet) is not refused: rerunning the same comm
 since, that checkpoint is refused (`... calcs.partial.jsonl holds ... SCF line(s) of another run ...`);
 use a fresh `--out`, or `--force` to discard it and start over.
 
+That checkpoint belongs to pocket runs. An `[excited_states]` run (dyes) keeps its finished molecules only in a stage
+store: start it with `--stage-cache DIR` and repeat the same command to continue. Without one, an interrupted run starts
+again from the first molecule ([pipelines.md](pipelines.md#run-it-keep-what-it-computes)).
+
 ### Unknown or missing config keys
 
 ```text

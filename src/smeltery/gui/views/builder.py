@@ -21,7 +21,7 @@ def initial_pipeline(run) -> Pipeline:
     tomls = sorted(Path(run.out_dir).glob("*.toml"))
     if len(tomls) == 1:
         try:
-            return Pipeline.from_toml(tomls[0].read_text())
+            return Pipeline.from_toml(tomls[0].read_text(encoding="utf-8"))
         except Exception:  # a broken file: fall back, the user can paste it into the TOML box to see why
             pass
     p = Pipeline.minimal(run.campaign, run.parent, run.candidates)

@@ -1,0 +1,69 @@
+# The smallest honest funnel: two scoring tiers, one gate and one ranker, on a plain install.
+#
+#   uv run smeltery run pipeline.toml --plan          # ~1 s, no SCF: lists atom indices and cost
+#   OPENBLAS_NUM_THREADS=1 uv run smeltery run pipeline.toml --out run
+#
+# Needs nothing but the base install: MMFF94 is RDKit (a core dependency) and the SCFs are ferric.
+# No extras, no binary on PATH, no receptor file.
+#
+# The two tiers, in the order the funnel runs them:
+#   1. forcefield  MMFF94 strain per pose. A GATE: it refuses a pose it cannot type or relax,
+#                  and `max_strain_kcal` rejects a pose that is strained relative to its own
+#                  relaxed geometry. It never sees the point charges, so it cannot rank binding.
+#   2. field_dft_interaction   dE_int = E_PBE(field) - E_PBE(vacuum) per pose, the quantity the
+#                  cut actually orders. This is the only tier here that sees the field.
+#
+# To make it xTB-then-ferric instead, set `xtb = true` below and drop `forcefield`. That needs the
+# xtb 6.7.x binary on PATH (it is a pinned external binary, not a Python dependency), which is why
+# MMFF is the default here: this example is meant to run from a clean checkout with nothing added.
+campaign = "benzoic-2tier"
+parent = "benzoic"
+
+# A para-substituted series spanning the Hammett sigma_p range, so the ranking has an external
+# check: sigma_p is NH2 -0.66, OCH3 -0.27, H 0.00, F +0.06, Cl +0.23, NO2 +0.78 (Hansch, Leo and
+# Taft, Chem. Rev. 91, 165 (1991)). Electron-withdrawing groups pull density off the carboxyl
+# oxygens and should weaken the attraction to a cationic site, so dE_int should rise with sigma_p.
+# That is a trend to check, not a calibration: nothing here was fitted to it.
+[candidates]
+benzoic = "OC(=O)c1ccccc1"
+4-NH2 = "OC(=O)c1ccc(N)cc1"
+4-OMe = "OC(=O)c1ccc(OC)cc1"
+4-F = "OC(=O)c1ccc(F)cc1"
+4-Cl = "OC(=O)c1ccc(Cl)cc1"
+4-NO2 = "OC(=O)c1ccc([N+](=O)[O-])cc1"
+
+[poses]
+n_poses = 4
+
+# One +1 charge on the carboxylate's own symmetry axis, 4.0 A beyond the carboxyl carbon: where the
+# CZ carbon of an arginine guanidinium sits in a bidentate salt bridge, and about 3.6 A from each
+# carboxyl oxygen. Atom 1 is the carboxyl carbon and atom 3 the ipso ring carbon of the parent
+# SMILES with explicit H, so the direction is ring -> carboxyl, pointing out of the ring.
+#
+# This is deliberately ONE charge of +1, not two. benzoic-rhf and benzoic-pbe put +1 beyond each
+# oxygen along its own C-O bond, which is +2 in total and leaves the two charges about 7.5 A apart
+# -- further apart than the carboxylate is wide, so they clamp nothing. A guanidinium's two
+# N-eta atoms are 2.3 A apart. A single axial charge is the coarsest placement that is still a
+# geometry a protein could hold. examples/mwe_benzoic_clamp.py places the two-nitrogen pair instead.
+[[pocket.site]]
+q = 1.0
+atom = 1
+from_atom = 3
+distance = 4.0
+
+[gates]
+forcefield = true
+# xtb = true          # GFN2-xTB in the field; needs the xtb binary on PATH
+max_strain_kcal = 25.0
+
+# PBE/STO-3G to stay inside a minute. def2-SVP is the accuracy variant and is NOT a drop-in: the
+# tier's cost and memory model counts basis functions from an STO-3G table only and raises on any
+# other basis, so a def2-SVP run also needs `check_memory = false`. See about.md for the timing.
+[field_dft_interaction]
+functional = "PBE"
+basis = "sto-3g"
+
+[cut]
+keep = 2
+z = 2.0
+floor = 0.0

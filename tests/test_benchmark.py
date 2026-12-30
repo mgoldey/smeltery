@@ -317,3 +317,36 @@ def test_fetch_script_refuses_without_opt_in(tmp_path, monkeypatch):
 def test_live_download_matches_pinned_digests(bench, tmp_path):
     paths = bm.fetch_files(bench, tmp_path, targets=["cdk2"], kinds=("protein_pdb", "ligands_sdf", "ligands_yml"))
     assert len(paths) == 3
+
+
+def test_the_table_lines_its_summary_up_with_the_figures_it_summarises():
+    """A column wide enough for the entry names was not wide enough for the labels below them.
+
+    "mean |error|" is twelve characters and an entry name is often six, so the averages sat a few spaces right of
+    the numbers they average. Found by looking at a real run's table on the page that now shows it.
+    """
+    from smeltery.workflows import benchmark_set
+
+    results = {
+        "benchmark": {
+            "set": {
+                "title": "set",
+                "unit": "kcal/mol",
+                "entries": 2,
+                "entries_sharing_a_structure": 0,
+                "source": "somewhere",
+            },
+            "levels": [{"level": "gfn2", "mae": 1.42, "mean_error": -0.31, "rmsd": 1.77, "max_abs_error": 3.1}],
+            "entries": [
+                {"name": "e1", "reference": -12.4, "errors": {"gfn2": 1.2}},
+                {"name": "e2", "reference": -18.9, "errors": {"gfn2": -1.7}},
+            ],
+            "comparisons": [],
+            "failures": [],
+        }
+    }
+    lines = benchmark_set.format_results(results).splitlines()
+    by_start = {ln.split()[0]: ln for ln in lines if ln.strip()}
+    # Every figure in the rightmost column ends at the same place, entries and summary alike.
+    ends = {name: len(by_start[name].rstrip()) for name in ("e1", "e2", "mean", "RMSD", "max")}
+    assert len(set(ends.values())) == 1, ends

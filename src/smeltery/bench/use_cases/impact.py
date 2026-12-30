@@ -17,11 +17,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
-from rdkit import Chem
 
 # Read through the module, not imported by name: build_plan reaches docking (`planning._dock_parent`) and
 # memory_estimate reads `planning.available_memory_gb`, and tests patch those on `smeltery.planning`.
-from smeltery import planning
+from smeltery import planning, sdf_io
 from smeltery.config import validate_config
 from smeltery.gui.pipeline import Pipeline
 from smeltery.gui.steps import steps
@@ -64,7 +63,7 @@ def _read_sdfs(directory: Path, entries: dict[str, dict], smiles: dict[str, str]
         if not path.is_file():
             return None
         cand = Candidate(name, smiles[name])
-        for mol in Chem.SDMolSupplier(str(path), removeHs=False):
+        for mol in sdf_io.read_sdf(path):
             if mol is None:
                 return None
             xyz = np.array(mol.GetConformer().GetPositions(), dtype=float)
@@ -81,7 +80,7 @@ def _recorded_poses(src: SourceRun, key: str, base: Path, smiles: dict[str, str]
         return None
     cfg_file = src.out_dir / cfg_info["file"]
     try:
-        recorded = tomllib.loads(cfg_file.read_text())
+        recorded = tomllib.loads(cfg_file.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError):
         return None
     if poses_key(recorded, cfg_file.parent) != key:
@@ -91,7 +90,7 @@ def _recorded_poses(src: SourceRun, key: str, base: Path, smiles: dict[str, str]
 
 def _preview_poses(preview_dir: Path, key: str, smiles: dict[str, str]) -> list[Candidate] | None:
     try:
-        plan = json.loads((preview_dir / "plan.json").read_text())
+        plan = json.loads((preview_dir / "plan.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if plan.get("poses_key") != key or not isinstance(plan.get("poses"), dict):

@@ -214,7 +214,7 @@ def load_pocket(
     prov: dict = {"input": path.name, "input_sha256": file_digest(path), "pdb2pqr_version": None}
     suffix = path.suffix.lower()
     if suffix == ".pqr":
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
     elif suffix == ".pdb":
         version = pdb2pqr_version()
         if version is None:
@@ -234,7 +234,7 @@ def load_pocket(
         with tempfile.TemporaryDirectory() as tmp:
             pqr = Path(tmp) / "out.pqr"
             subprocess.run([exe, f"--ff={ff}", str(path), str(pqr)], capture_output=True, text=True, check=True)
-            text = pqr.read_text()
+            text = pqr.read_text(encoding="utf-8")
     else:
         raise ValueError(f"unsupported pocket file {path.name!r}: expected .pqr or .pdb")
     charges = parse_pqr(text)

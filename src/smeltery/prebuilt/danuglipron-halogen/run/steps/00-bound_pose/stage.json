@@ -1,0 +1,18 @@
+{
+  "funnel": {
+    "candidates_in": 1,
+    "candidates_out": 1,
+    "kind": "search",
+    "stage": "bound_pose"
+  },
+  "log": [
+    {
+      "candidates_in": 1,
+      "candidates_out": 1,
+      "kind": "search",
+      "seconds": 0.011710127990227193,
+      "stage": "bound_pose",
+      "summary": "Bound conformer (parent poses): 4 parent pose(s)"
+    }
+  ]
+}

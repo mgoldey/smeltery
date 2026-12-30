@@ -39,6 +39,7 @@ from pathlib import Path
 import numpy as np
 from rdkit import Chem
 
+from .. import sdf_io
 from ..config import ConfigError, _validate_section
 from ..model import Candidate, Pose
 from ..tiers import PairedPoses, _mol_with_h
@@ -83,9 +84,8 @@ def poses_from_sdf(path: Path, smiles_by_name: dict[str, str]) -> dict[str, Pose
     Refuses a candidate with no record, a record whose element sequence is not the SMILES-with-hydrogens order
     (a permuted record would pair the wrong atoms), and a record with no conformer.
     """
-    supplier = Chem.SDMolSupplier(str(path), removeHs=False, sanitize=True)
     records: dict[str, Chem.Mol] = {}
-    for mol in supplier:
+    for mol in sdf_io.read_sdf(path):
         if mol is None:
             continue
         name = mol.GetProp("_Name") if mol.HasProp("_Name") else ""
@@ -127,6 +127,9 @@ class SharedMotionPoses(PairedPoses):
     #: test_tier_registry.py` scans the source for it), so an instance-only name would both
     #: collide with `paired_poses` in the registry and hide this tier from the source scan.
     name = "given_poses"
+    #: The geometry is read from an SDF, not searched; RDKit parses it and applies the shared rigid motion.
+    engines = ("rdkit",)
+    task = "prepare"
 
     def __init__(self, given: dict[str, Pose], pivot: str = "parent_centroid", **kw):
         super().__init__(**kw)
@@ -247,6 +250,9 @@ def register_methods() -> None:
             "Given poses (every candidate)",
             "geometry",
             "search",
+            # given_poses: pose k is ONE shared rigid motion of each candidate's own conformer
+            geometry="rigid",
+            asks_for="move every candidate's own conformer as one rigid set",
             step="poses",
             slot="candidate_poses",
             section="given_poses",

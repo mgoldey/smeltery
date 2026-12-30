@@ -1,0 +1,15 @@
+# How does a proton get from the nitrogen of formamide to its oxygen? On its own it has to cross a strained
+# four-membered ring. A water molecule can take that proton and hand over one of its own, and is water again afterwards.
+campaign = "proton-relay"
+
+[reaction]
+reactant = "inputs/3df73a1dec282cc4cfe34b6eebb1f5c706e58e5b4c25489b5b8b89877e032d77/reactant.xyz"     # rough geometries are enough, with the same atoms in the same order
+product = "inputs/257ab39a2c0a20c6ea52ae92571e111496d2a8c142e269288c3f036457a92b25/product.xyz"
+search = "hf/sto-3g"          # cheap: finds the neighbourhood of the transition state
+level = "b3lyp/6-31g(d,p)"    # finds the transition state itself
+
+[catalyst]
+name = "water"
+molecule = "inputs/632bd733567e79020586374ef84349d554d7707c6e1c4f7cef875ff8a905b857/water.xyz"
+reactant = "inputs/59d4f3cfea39d1df05a291519145295815f41f638a9521a9f852c208a46dee9c/reactant-water.xyz"
+product = "inputs/ababfcae5a126efe0e693f9f00df0389b9ad3ab282f15c67f845088db112b20c/product-water.xyz"

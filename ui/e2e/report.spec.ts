@@ -48,9 +48,24 @@ test("nothing on the report edits the method or starts work", async ({ page }) =
     for (const v of values) await sel.selectOption(v);
   }
   for (const ta of await page.locator("main textarea").all()) await ta.fill("checking controls");
-  // Controls can disable or disappear once used (a submitted comment form); click each that is still enabled.
-  for (const b of await page.locator("main button").all()) {
-    if ((await b.count()) && (await b.isVisible()) && (await b.isEnabled())) await b.click({ timeout: 5_000 });
+  // Controls can disable or disappear once used: a submitted comment form, or a mark-read button once there is
+  // nothing left to mark. An index-bound locator is the wrong tool for that, because removing one button
+  // renumbers every button after it and `nth(i)` then waits for an element that will never attach.
+  //
+  // Element handles stay bound to their own node, so a node that has gone fails at once instead of being waited
+  // for, and the loop cannot be renumbered underneath it. A detached node was removed by an earlier click, which
+  // is the thing this loop was already trying to allow for; any other click failure is still an error.
+  const handles = await page.locator("main button").elementHandles();
+  for (const [i, h] of handles.entries()) {
+    const name = ((await h.textContent().catch(() => "")) ?? "").trim().slice(0, 40);
+    if (!(await h.isVisible().catch(() => false))) continue;
+    if (!(await h.isEnabled().catch(() => false))) continue;
+    await h.click({ timeout: 5_000 }).catch((e: unknown) => {
+      const text = String(e);
+      if (!/detached|not attached|Node is detached/i.test(text)) {
+        throw new Error(`button ${i} (${name || "no text"}) could not be clicked: ${text}`);
+      }
+    });
   }
   await page.waitForLoadState("networkidle");
   expect(forbidden).toEqual([]);

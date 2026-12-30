@@ -453,7 +453,7 @@ def _write_config(run_dir: Path, cfg: dict, changed: list[Override]) -> Path:
         doc[k] = v
     run_dir.mkdir(parents=True, exist_ok=True)
     dest = run_dir / "config.toml"
-    dest.write_text(tomlkit.dumps(doc))
+    dest.write_text(tomlkit.dumps(doc), encoding="utf-8")
     return dest
 
 
@@ -600,12 +600,12 @@ def _scf_progress(run_dir: Path, state: str) -> TierProgress | None:
     from ..checkpoint import PARTIAL, PROGRESS
 
     try:
-        doc = json.loads((run_dir / PROGRESS).read_text())
+        doc = json.loads((run_dir / PROGRESS).read_text(encoding="utf-8"))
         total = int(doc["total_scfs"])
     except (OSError, ValueError, KeyError, TypeError):
         return None
     try:
-        done = sum(1 for line in (run_dir / PARTIAL).read_text().splitlines() if line.strip())
+        done = sum(1 for line in (run_dir / PARTIAL).read_text(encoding="utf-8").splitlines() if line.strip())
     except OSError:
         done = 0
     return TierProgress(
@@ -667,6 +667,24 @@ def _logged_tiers(run_dir: Path) -> list[TierProgress]:
     return out
 
 
+def _workflow_tiers(run_dir: Path, state: str) -> list[TierProgress]:
+    """A live or stopped workflow's calculations, counted by stage from its stage log, against how many it planned
+    (`smeltery.workflows.PROGRESS`; unknown when that depends on the answers). Empty for a screen."""
+    from ..reuse import read_progress
+    from ..workflows import PROGRESS
+
+    try:
+        doc = json.loads((run_dir / PROGRESS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    done: dict[str, int] = {}
+    for e in read_progress(run_dir) or []:
+        done[str(e["stage"])] = done.get(str(e["stage"]), 0) + 1
+    rows = [TierProgress(s, state, n, None, "calculations", "finished so far") for s, n in done.items()]
+    note = "Everything planned." if doc["planned"] else "How many there will be depends on what the earlier ones find."
+    return [*rows, TierProgress(str(doc["workflow"]), state, sum(done.values()), doc["planned"], "calculations", note)]
+
+
 def status(handle: str, *, settings, root: str | None = None, backend=None) -> Status:
     """A screen's state, plus progress per stage where it is knowable.
 
@@ -688,9 +706,11 @@ def status(handle: str, *, settings, root: str | None = None, backend=None) -> S
     tiers: list[TierProgress] = []
     if record is not None:
         try:
-            tiers = _finished_tiers(json.loads(record.read_text()))
+            tiers = _finished_tiers(json.loads(record.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             tiers = []
+    if not tiers:
+        tiers = _workflow_tiers(run_dir, st.state.value)
     if not tiers:
         logged = _logged_tiers(run_dir)
         measured = any(t.stage in ("field_interaction", "field_dft_interaction") for t in logged)
@@ -775,7 +795,7 @@ def explain(candidate: str, handle: str, *, settings, root: str | None = None, b
             "yet; call run_status(handle) and try again when it is complete"
         )
     try:
-        record = json.loads(record_path.read_text())
+        record = json.loads(record_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise Refusal(f"cannot read the run record {record_path}: {e}") from e
     results = record.get("results") or {}
