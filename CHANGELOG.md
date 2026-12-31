@@ -7,6 +7,10 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+- **The lockfile clears 91 of 92 open dependency alerts.** pillow 12.3.0 -> 13.0.0 (5 critical), filelock 4.1.0 ->
+  4.7.0, docutils 0.23 -> 0.23.2, numcodecs 0.15.1 -> 0.15.2 and setuptools 84.0.0 -> 84.2.1. One pillow alert has no
+  patched release yet and stays open. Pillow is a major bump; the bench gate, ruff and ty pass on it.
+
 - **The README's quick start can be done in the app, and its last step works while the demo runs.** It now opens with the
   three steps in Bench. The terminal version is one block; its last command asked for the port the demo was holding, and
   exited 1. It also says what to do when pip refuses a system Python, and names `smeltery new --bench`.
