@@ -7,6 +7,8 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-31
+
 - **The README has a dye quickstart.** Dyes had four lines pointing at two long pages, though the absorption screen is
   a first-class path. A new "Dyes and quenchers" section reads the finished `azo-dyes` run first (its floor, its
   verdict, its two failing calibration checks), then starts one from it with `--add` and `--set`, then states the cost
