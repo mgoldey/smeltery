@@ -7,6 +7,11 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+- **The README has a dye quickstart.** Dyes had four lines pointing at two long pages, though the absorption screen is
+  a first-class path. A new "Dyes and quenchers" section reads the finished `azo-dyes` run first (its floor, its
+  verdict, its two failing calibration checks), then starts one from it with `--add` and `--set`, then states the cost
+  and the two settings that decide the answer. Its commands compute nothing.
+
 - **The lockfile clears 91 of 92 open dependency alerts.** pillow 12.3.0 -> 13.0.0 (5 critical), filelock 4.1.0 ->
   4.7.0, docutils 0.23 -> 0.23.2, numcodecs 0.15.1 -> 0.15.2 and setuptools 84.0.0 -> 84.2.1. One pillow alert has no
   patched release yet and stays open. Pillow is a major bump; the bench gate, ruff and ty pass on it.
