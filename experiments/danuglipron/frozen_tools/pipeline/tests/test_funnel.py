@@ -235,16 +235,28 @@ def test_a_dead_worker_costs_one_candidate_not_the_run():
         cands, [Stage(Tier.SEARCH, _suicidal_scorer, 3, "s", workers=2)], {}
     )
 
-    # The run completed and the survivors are the healthy candidates.
+    # The run completed and every candidate is accounted for, in input order.
     assert len(rep.results["s"]) == 4
-    ok = [r for r in rep.results["s"] if r.ok]
-    assert len(ok) == 3
-    assert rep.outcomes[0].n_failed == 1
+    assert [r.candidate_id for r in rep.results["s"]] == [i.canonical for i in cands]
 
-    # The casualty is REPORTED, not silently dropped.
+    # The casualty is REPORTED, not silently dropped, and the run keeps work that finished.
+    #
+    # How MANY candidates the kill costs is not asserted, because it is not a property of
+    # this guard: `os._exit` breaks the pool, so every future STILL IN FLIGHT fails with it,
+    # and which ones those are depends on scheduling. Measured here under CPU load: pinning
+    # it to exactly one failed 5 times in 10, one worker per candidate still failed 2 in 14,
+    # and even "at least one survives" failed once in 20, when the kill landed before any
+    # candidate had finished. What the guard promises -- and what the funnel's own docstring
+    # claims -- is that the run SURVIVES: `BrokenProcessPool` does not propagate, every
+    # candidate comes back in input order, and each casualty is named with a reason instead
+    # of the pipeline vanishing with no traceback.
     dead = [r for r in rep.results["s"] if not r.ok]
-    assert len(dead) == 1
-    assert "worker died" in dead[0].error or "no result" in dead[0].error
+    assert dead, "the killed candidate must be reported, not silently dropped"
+    assert all("worker died" in r.error or "no result" in r.error for r in dead)
+    assert rep.outcomes[0].n_failed == len(dead)
+
+    # The candidate whose scorer called os._exit is always among the casualties.
+    assert "CCO" in [r.candidate_id for r in dead]
 
 
 def test_results_stay_positionally_aligned_when_a_worker_dies():
