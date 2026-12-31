@@ -84,10 +84,8 @@ self-contained run directory: the config as it was run, copies of every input, t
 per-SCF log. To edit and run a pipeline in Bench as well, make it with `smeltery new NAME --bench --from ...`, which puts
 it in Bench's own workspace.
 
-**Dyes and quenchers.** A pipeline with an `[excited_states]` table instead of a pocket ranks molecules by how close they
-absorb to a wavelength you choose, calibrated on dyes you have measured. `smeltery bench --demo --open` includes a
-finished one, `azo-dyes`. Recomputing it is an estimated 14 to 26 hours, so read
-[docs/pipelines.md](docs/pipelines.md) before you start one.
+**Dyes and quenchers** work the same way, ranking by absorption rather than binding: see
+[Dyes and quenchers](#dyes-and-quenchers) below.
 
 From here: `smeltery new --list` shows every example and what it needs; `--set` changes any setting by its dotted name
 (`excited_states.preset=tda-camb3lyp-svp`); and `--candidates-from RUN --top N` takes the best N of a finished run or
@@ -95,6 +93,42 @@ active-learning loop. To start from nothing, `smeltery golden init --out myrun.t
 [docs/golden-path.md](docs/golden-path.md) goes from there to a shareable bundle, and
 [docs/pipelines.md](docs/pipelines.md) walks one pipeline from a calibrated screen through an active-learning loop to a
 rescore with a better method.
+
+### Dyes and quenchers
+
+A pipeline with an `[excited_states]` table instead of a pocket ranks molecules by how close they absorb to a
+wavelength you choose, calibrated on dyes you have measured. Nothing below computes anything.
+
+**1. Read a finished dye run first.** `smeltery bench --demo --open` seeds `azo-dyes`: eight azo dyes ranked against
+520 nm. Open it and you get each dye's absorption band, the verdict, and a calibration panel. It is worth reading
+before you start your own, because it shows the two things that decide whether a dye screen means anything:
+
+- **The verdict is "Does not resolve."** The floor is 49 nm, measured by the run itself, and most of the candidates
+  sit inside it. It rejects the dye 143 nm off target and declines to order the rest. A screen that always returns
+  a winner is hiding this.
+- **Two of its four calibration checks fail**, and the page says which. Four of the eight candidates have no
+  close match in the reference set, so their calibration is an extrapolation.
+
+**2. Start your own from it**, with your dye added and your own target wavelength:
+
+```
+smeltery new my-dyes --from azo-dyes --add mine="CCN(CC)c1ccc(N=Nc2ccc(C#N)cc2)cc1"
+smeltery new my-dyes-620 --from azo-dyes --set excited_states.target_nm=620
+smeltery run my-dyes/pipeline.toml --plan
+```
+
+`--plan` prints the method, the candidate count and the objective without computing. Put your own measured dyes in
+`my-dyes/reference.csv` (`name,smiles,lambda_max_nm`): the floor is measured from them, so the defaults calibrate
+against someone else's dyes until you do.
+
+**3. Before you run it, know the cost.** A full run is an estimated 14 to 26 hours and needs up to about 9 GB for one
+solve, most of it the geometry optimization each dye needs. Pass `--stage-cache DIR` on any run started from a
+terminal, or finished dyes are lost if it stops partway. Bench always passes one.
+
+Two settings decide the quality of the answer, and both are in
+[docs/excited-state-campaign.md](docs/excited-state-campaign.md): keep `geometry_optimization = "pbe-svp"` (without it
+the error goes from 31 nm to 111 nm and the ranking stops correlating with the lab), and calibrate your method on
+your own measured dyes before trusting an order.
 
 ### From a checkout
 
