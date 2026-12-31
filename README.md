@@ -39,33 +39,35 @@ Either way you get Bench on a workspace with finished runs in it; no quantum che
 `--demo` never overwrites your edits. [docs/install.md](docs/install.md) has the details, including what each system
 can and cannot run.
 
+If pip answers `externally-managed-environment`, or your Python is not 3.11 or 3.12, let [uv](https://docs.astral.sh/uv/)
+bring its own: `uvx --python 3.12 --from 'smeltery[bench]' smeltery bench --demo --open`.
+
 With Docker instead: `docker compose up --build` in a checkout, then read the sign-in URL from
 `docker compose logs bench` ([Docker](docs/bench.md#docker)).
 
 ## Quickstart
 
-After the `pip install` above. A pipeline is one `pipeline.toml` plus the files it reads, and the quickest way to one
-is to copy an example that works and change it. Bench's **Start here** does the same with buttons.
+Rank two analogues of benzoic acid in a two-charge, arginine-like pocket, by copying an example and swapping its chlorine
+for a methyl. It computes for about a minute.
 
-**1. Copy an example.** This one ranks analogues of benzoic acid in a two-charge, arginine-like pocket. Swap the chlorine
-for a methyl:
+**In the app** (or the browser tab `--demo` opened):
+
+1. Choose **Bench** in the sidebar, then **Start from benzoic-rhf**. You get your own copy.
+2. Open step 2, **Ligands**. Remove `4-Cl`, then add a candidate named `4-Me` with the SMILES `Cc1ccc(C(=O)O)cc1`.
+3. Press **Keep** to save the change, then **Run pipeline**. **Open the result** appears when it finishes.
+
+**Or in a terminal**, after the `pip install` above. A pipeline is one `pipeline.toml` plus the files it reads. If the
+demo is still running, leave it and open a second terminal.
 
 ```bash
 smeltery new my-acids --from benzoic-rhf --drop 4-Cl --add 4-Me="Cc1ccc(C(=O)O)cc1"
-```
-
-**2. Check it (about a second).** `--plan` builds the poses and the pocket and estimates the cost. It computes no
-energies, and should end with an `input_digest`.
-
-```bash
 smeltery run my-acids/pipeline.toml --plan
-```
-
-**3. Run it (about 15 s on four cores, 40 s on one).** 6 paired poses per candidate at RHF/STO-3G.
-
-```bash
 smeltery run my-acids/pipeline.toml --out my-acids/run
+smeltery bench my-acids --open --port 8766
 ```
+
+`--plan` checks the pipeline and estimates its cost without computing; you can skip it. The last command opens the result,
+on its own port because the demo has 8765. The run prints, among other things:
 
 ```
 candidate    formula         paired ddE (kcal/mol)  unpaired SEM
@@ -79,13 +81,8 @@ survivors (keep=1): 4-Me
 draws electrons away and weakens binding to the cationic pocket, methyl gives them and strengthens it, in line with
 their Hammett σp values. The paired error bars are 19 and 34 times smaller than the unpaired ones. `my-acids/run/` is a
 self-contained run directory: the config as it was run, copies of every input, the run record (`run-*.json`) and a
-per-SCF log.
-
-**4. Look at it.** Point Bench at the folder:
-
-```bash
-smeltery bench my-acids --open
-```
+per-SCF log. To edit and run a pipeline in Bench as well, make it with `smeltery new NAME --bench --from ...`, which puts
+it in Bench's own workspace.
 
 **Dyes and quenchers.** A pipeline with an `[excited_states]` table instead of a pocket ranks molecules by how close they
 absorb to a wavelength you choose, calibrated on dyes you have measured. `smeltery bench --demo --open` includes a

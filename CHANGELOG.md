@@ -7,6 +7,13 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+- **The README's quick start can be done in the app, and its last step works while the demo runs.** It now opens with the
+  three steps in Bench. The terminal version is one block; its last command asked for the port the demo was holding, and
+  exited 1. It also says what to do when pip refuses a system Python, and names `smeltery new --bench`.
+- **Two Bench forms fit a narrow window.** On the home page the analogues box spilled out of its card. In the Ligands
+  step the wide candidate table scrolled the whole column, which hid the form that adds a candidate; now only the table
+  scrolls.
+
 ## [0.2.0] - 2026-12-31
 
 - **The dye docs say what a first run costs and needs.** The `azo-dyes` example counted eight geometry optimizations;
