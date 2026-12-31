@@ -78,6 +78,7 @@ button, .button { font: inherit; padding: 6px 12px; border: 1px solid var(--hair
 button.primary, .button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 input, select, textarea { font: inherit; padding: 5px 8px; border: 1px solid var(--hairline); background: var(--panel); color: var(--ink); border-radius: 3px; }
+textarea { max-width: 100%; } /* `cols` sets a width in characters, which a narrow column cannot hold */
 label { display: block; font-size: 12px; color: var(--ink-muted); margin: 10px 0 4px; }
 .field-error { color: var(--bad); font-size: 12.5px; margin-top: 4px; }
 
@@ -132,6 +133,8 @@ label { display: block; font-size: 12px; color: var(--ink-muted); margin: 10px 0
 .col-divider:hover::before, .col-divider:focus-visible::before { inset: 0 2px; background: var(--accent); }
 .col-divider:focus-visible { outline: none; }
 .step-cols > section { padding: 12px 14px; min-width: 0; margin: 0; overflow-x: auto; }
+/* A wide table scrolls by itself, so it does not carry the controls under it out of view. */
+.table-scroll { overflow-x: auto; }
 .step-cols h3 { font-size: 11px; letter-spacing: 0.02em; color: var(--ink-muted); margin: 0 0 6px; font-weight: 600; text-transform: uppercase; }
 .flow-item { border: 1px solid var(--hairline); border-radius: 4px; padding: 6px 8px; margin: 0 0 6px; background: var(--ground); }
 .flow-item .from { font-size: 11px; color: var(--ink-muted); }

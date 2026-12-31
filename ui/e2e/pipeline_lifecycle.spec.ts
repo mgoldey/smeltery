@@ -34,3 +34,14 @@ test("a bundle with a bad entry is refused and the reason is shown", async ({ pa
   await page.setInputFiles("#import-bundle", { name: "x.zip", mimeType: "application/zip", buffer: Buffer.from("nope") });
   await expect(page.getByRole("alert").filter({ hasText: "not a zip" })).toBeVisible();
 });
+
+test("in a narrow window the blank pipeline form stays inside its column", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/bench");
+  const box = page.getByLabel("Analogues, one per line: name, then SMILES");
+  await expect(box).toBeVisible();
+  const spill = await box.evaluate(
+    (t) => t.getBoundingClientRect().right - t.closest(".start-way")!.getBoundingClientRect().right,
+  );
+  expect(spill).toBeLessThanOrEqual(0.5);
+});

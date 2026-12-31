@@ -186,25 +186,27 @@ export function LigandsView({ pipeline, toml: live, onToml }: LigandsViewProps) 
           {error}
         </p>
       ) : null}
-      <table className="grid" aria-label="Candidates">
-        <thead>
-          <tr>
-            <th>Structure</th>
-            <th>Name</th>
-            <th>SMILES</th>
-            <th>Parses</th>
-            <th className="num">Charge</th>
-            <th>Electrons</th>
-            <th>STO-3G</th>
-            <th className="num">Core</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.candidates.map((c) => (
-            <Row key={c.name} c={c} heavy={heavy(c.smiles)} busy={busy} canEdit={canEdit} onCommit={onCommit} />
-          ))}
-        </tbody>
-      </table>
+      <div className="table-scroll">
+        <table className="grid" aria-label="Candidates">
+          <thead>
+            <tr>
+              <th>Structure</th>
+              <th>Name</th>
+              <th>SMILES</th>
+              <th>Parses</th>
+              <th className="num">Charge</th>
+              <th>Electrons</th>
+              <th>STO-3G</th>
+              <th className="num">Core</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.candidates.map((c) => (
+              <Row key={c.name} c={c} heavy={heavy(c.smiles)} busy={busy} canEdit={canEdit} onCommit={onCommit} />
+            ))}
+          </tbody>
+        </table>
+      </div>
       {data.candidates.length === 0 ? <p className="empty-state">No candidates yet. Add the parent first.</p> : null}
       {data.candidates.some((c) => c.problems.length) || data.problems.length ? (
         <ul data-testid="ligands-problems">

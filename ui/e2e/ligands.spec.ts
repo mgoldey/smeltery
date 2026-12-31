@@ -54,3 +54,18 @@ test("add, rename, change a SMILES and pick the parent write the text; removing 
   await page.getByRole("button", { name: "Remove benzoic" }).click();
   await expect(row(page, "benzoic")).toHaveCount(0);
 });
+
+test("in a narrow window the wide table scrolls by itself, and the add form stays in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const { name } = await newPipeline(page);
+  await openWorkspace(page, name, "ligands");
+  const table = page.getByRole("table", { name: "Candidates" });
+  await expect(table).toBeVisible();
+  // The table is wider than its column here; the column holding the form must have nothing to scroll sideways.
+  const over = await table.evaluate((t) => {
+    const column = t.closest("section")!;
+    return { table: t.scrollWidth - column.clientWidth, column: column.scrollWidth - column.clientWidth };
+  });
+  expect(over.table).toBeGreaterThan(0);
+  expect(over.column).toBeLessThanOrEqual(0);
+});
