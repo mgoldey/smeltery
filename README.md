@@ -39,9 +39,6 @@ Either way you get Bench on a workspace with finished runs in it; no quantum che
 `--demo` never overwrites your edits. [docs/install.md](docs/install.md) has the details, including what each system
 can and cannot run.
 
-> The app and these commands need smeltery 0.2.0. PyPI's 0.1.0 has neither `--demo` nor `smeltery new`; until 0.2.0 is
-> released, use [a checkout](#from-a-checkout).
-
 With Docker instead: `docker compose up --build` in a checkout, then read the sign-in URL from
 `docker compose logs bench` ([Docker](docs/bench.md#docker)).
 
