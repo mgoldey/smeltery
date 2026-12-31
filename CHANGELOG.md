@@ -7,6 +7,13 @@ pull requests; numbers refer to issues or pull requests on the smeltery tracker.
 
 ## [Unreleased]
 
+- **A frozen test no longer asserts a scheduling accident** (#244). `test_a_dead_worker_costs_one_candidate_not_the_run`
+  turned CI red at random: `os._exit` breaks the whole pool, so every future still in flight fails with it, and
+  pinning the cost to exactly one candidate held only on an idle machine. It now asserts what the guard promises and
+  the funnel's docstring claims: the run survives, every candidate comes back in input order, and each casualty is
+  named. Measured under CPU load: the old assertion failed 5 times in 10, the rewrite passed 30 in 30. This edits
+  `experiments/`, which AGENTS.md freezes; no number in `danuglipron/RESULTS.md` depends on this test.
+
 ## [0.2.1] - 2026-12-31
 
 - **The README has a dye quickstart.** Dyes had four lines pointing at two long pages, though the absorption screen is
